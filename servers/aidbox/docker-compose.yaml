@@ -1,0 +1,31 @@
+name: fhirtone-aidbox
+services:
+  db:
+    image: postgres:18
+    environment: { POSTGRES_USER: aidbox, POSTGRES_PASSWORD: fhirtone, POSTGRES_DB: aidbox, PGDATA: /pgtmp/data }
+    tmpfs: ["/pgtmp:size=2g"]
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U aidbox"], interval: 2s, timeout: 3s, retries: 30 }
+  aidbox:
+    image: healthsamurai/aidboxone:edge
+    depends_on: { db: { condition: service_healthy } }
+    ports: ["${FHIRTONE_AIDBOX_PORT:-18080}:8080"]
+    environment:
+      AIDBOX_LICENSE: ${AIDBOX_LICENSE}
+      BOX_BOOTSTRAP_FHIR_PACKAGES: hl7.fhir.r4.core#4.0.1
+      BOX_DB_HOST: db
+      BOX_DB_PORT: "5432"
+      BOX_DB_USER: aidbox
+      BOX_DB_PASSWORD: fhirtone
+      BOX_DB_DATABASE: aidbox
+      BOX_WEB_PORT: "8080"
+      BOX_WEB_BASE_URL: http://localhost:${FHIRTONE_AIDBOX_PORT:-18080}
+      BOX_ROOT_CLIENT_SECRET: fhirtone-root
+      BOX_SECURITY_DEV_MODE: "true"
+      BOX_SETTINGS_MODE: read-write
+      BOX_FHIR_COMPLIANT_MODE: "true"
+      BOX_FHIR_CORRECT_AIDBOX_FORMAT: "true"
+      BOX_FHIR_SCHEMA_VALIDATION: "true"
+      BOX_FHIR_SEARCH_COMPARISONS: "true"
+      BOX_SEARCH_DATE_MULTIRANGE: "true"
+      BOX_SEARCH_INCLUDE_CONFORMANT: "true"
