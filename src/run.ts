@@ -1,4 +1,5 @@
-// The runner: sources → suites × servers → framework.run per cell → plan.json, results.ndjson, run.json, matrix.html
+// The runner: sources → suites × servers → framework.run per cell. Run, plan, cells and results go to a Store;
+// live progress (events.ndjson), scratch (work/) and matrix.html stay in <outDir>/<runId>/.
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { makeHttp } from "./http";
@@ -6,6 +7,7 @@ import { readCaps } from "./caps";
 import { discover, resolveSource } from "./sources";
 import { renderMatrix } from "./report";
 import { bunFramework } from "./frameworks/bun";
+import { openStore, type CellRecord, type Store } from "./store";
 import type { Framework, PlannedTest, Result, RunInfo, SourceInfo } from "./types";
 
 const frameworks: Record<string, Framework> = { bun: bunFramework };
@@ -19,6 +21,8 @@ export interface RunOpts {
   log?: (m: string) => void;
   /** fixed run id (a UI that started the run knows where to look); default = timestamp */
   runId?: string;
+  /** where results go; default = files in outDir */
+  store?: Store;
 }
 
 export async function run(o: RunOpts) {
@@ -31,14 +35,15 @@ export async function run(o: RunOpts) {
   const eventsFile = join(dir, "events.ndjson");
   writeFileSync(eventsFile, "");
   const event = (e: Record<string, unknown>) => appendFileSync(eventsFile, JSON.stringify({ t: Date.now(), ...e }) + "\n");
-  const save = () => writeFileSync(join(dir, "run.json"), JSON.stringify(info, null, 2));
+  const store = o.store ?? await openStore("files", o.baseDir, o.outDir);
+  const save = () => store.saveRun(info);
   const log0 = log;
   const logE = (m: string) => { log0(m); event({ type: "log", msg: m }); };
-  save();
+  await save();
   try {
     return await runInner();
   } catch (e) {
-    info.status = "failed"; info.error = (e as Error).message; info.finishedAt = new Date().toISOString(); save();
+    info.status = "failed"; info.error = (e as Error).message; info.finishedAt = new Date().toISOString(); await save().catch(() => {});
     logE(`run failed: ${info.error}`);
     throw e;
   }
@@ -55,7 +60,7 @@ export async function run(o: RunOpts) {
   }));
   const suites = allSuites.filter(s => !o.suites?.length || o.suites.includes(s.id));
   const servers = allServers.filter(s => !o.servers?.length || o.servers.includes(s.id));
-  info.current = "planning"; save();
+  info.current = "planning"; await save();
   log(`suites: ${suites.map(s => s.id).join(", ") || "none"} · servers: ${servers.map(s => s.id).join(", ") || "none"}`);
 
   // 1. plan — collect tests without any server
@@ -64,28 +69,35 @@ export async function run(o: RunOpts) {
     const fw = frameworks[s.framework];
     if (!fw) throw new Error(`suite ${s.id}: unknown framework "${s.framework}"`);
     plans[s.id] = await fw.plan(s, join(dir, "work", "plan", s.id));
-    info.suites.push({ id: s.id, title: s.title, framework: s.framework, source: s.source, tests: plans[s.id].length });
+    info.suites.push({ id: s.id, title: s.title, framework: s.framework, source: s.source, spec: s.spec, tests: plans[s.id].length });
     log(`plan ${s.id}: ${plans[s.id].length} tests`);
   }
-  writeFileSync(join(dir, "plan.json"), JSON.stringify(plans, null, 2));
+  await store.savePlan(runId, plans);
   for (const sv of servers) info.servers.push({ id: sv.id, title: sv.def.title, source: sv.source });
-  save();
+  await save();
 
-  const resultsFile = join(dir, "results.ndjson");
-  writeFileSync(resultsFile, "");
   const results: Result[] = [];
-  const emit = (r: Result) => { results.push(r); appendFileSync(resultsFile, JSON.stringify(r) + "\n"); };
+  let batch: Result[] = [];
+  const emit = (r: Result) => { results.push(r); batch.push(r); };
+  const flush = async () => { const b = batch; batch = []; await store.addResults(runId, b); };
+  await flush();
 
   // 2. servers — start (or take <ID>_URL), read CapabilityStatement, run every suite, stop what we started
   for (const server of servers) {
     const entry = info.servers.find(e => e.id === server.id)!;
-    info.current = `${server.id}: starting`; save();
+    info.current = `${server.id}: starting`; await save();
     const errorAll = (why: string) => {
       entry.error = why;
       for (const s of suites) for (const t of plans[s.id]) emit({ suite: s.id, server: server.id, test: t.id, status: "error", reason: why, anchors: t.anchors, ms: 0 });
     };
+    const cellOf = (suite: (typeof suites)[number], startedAt: string): CellRecord => ({
+      runId, suite: suite.id, server: server.id, suiteSha: suite.source.sha, suiteSpec: suite.source.spec, specVersion: suite.spec?.version,
+      serverSha: server.source.sha, software: entry.software?.name, softwareVersion: entry.software?.version, fhirVersion: entry.fhirVersion,
+      startedAt, counts: {},
+    });
     const envKey = server.id.toUpperCase().replace(/[^A-Z0-9]/g, "_") + "_URL";
     let started = false;
+    const savedCells = new Set<string>();
     try {
       let baseUrl = process.env[envKey];
       if (!baseUrl) {
@@ -99,12 +111,13 @@ export async function run(o: RunOpts) {
       const caps = await readCaps(makeHttp(baseUrl, server.def.headers));
       entry.software = caps.software;
       entry.fhirVersion = caps.fhirVersion ?? server.def.fhirVersion;
-      save();
+      await save();
       log(`[${server.id}] ${baseUrl} · ${caps.software?.name ?? "?"} ${caps.software?.version ?? ""} · FHIR ${entry.fhirVersion}`);
 
       for (const suite of suites) {
         const t0 = Date.now();
-        info.current = `${server.id}: ${suite.id}`; save();
+        const cell = cellOf(suite, new Date().toISOString());
+        info.current = `${server.id}: ${suite.id}`; await save();
         event({ type: "cell", server: server.id, suite: suite.id, state: "running" });
         let rs: Result[] = [];
         try {
@@ -120,14 +133,26 @@ export async function run(o: RunOpts) {
         for (const r of rs) if (!plans[suite.id].some(t => t.id === r.test)) emit(r); // tests that appear only at run time
         const mine = results.filter(r => r.suite === suite.id && r.server === server.id);
         const c = (s: string) => mine.filter(r => r.status === s).length;
+        await flush();
+        for (const st of ["pass", "fail", "unsupported", "skip", "error"] as const) if (c(st)) cell.counts[st] = c(st);
+        cell.finishedAt = new Date().toISOString();
+        await store.saveCell(cell); savedCells.add(suite.id);
         event({ type: "cell", server: server.id, suite: suite.id, state: "done" });
         log(`[${server.id}] ${suite.id}: ${c("pass")} pass, ${c("fail")} fail, ${c("unsupported")} unsupported, ${c("skip")} skip, ${c("error")} error (${Date.now() - t0} ms)`);
       }
     } catch (e) {
       errorAll((e as Error).message);
+      await flush();
+      // servers that never came up still get cells, so "latest per server" shows the error
+      for (const suite of suites) if (!savedCells.has(suite.id)) {
+        const cell = cellOf(suite, new Date().toISOString());
+        cell.counts = { error: results.filter(r => r.server === server.id && r.suite === suite.id && r.status === "error").length };
+        cell.finishedAt = cell.startedAt;
+        await store.saveCell(cell);
+      }
     } finally {
       if (started && server.def.stop && !process.env.FHIRTONE_KEEP) {
-        info.current = `${server.id}: stopping`; save();
+        info.current = `${server.id}: stopping`; await save();
         try { await server.def.stop(); } catch (e) { log(`[${server.id}] stop failed: ${(e as Error).message}`); }
       }
     }
@@ -136,7 +161,7 @@ export async function run(o: RunOpts) {
   info.finishedAt = new Date().toISOString();
   info.status = "done"; info.current = undefined;
   writeFileSync(join(dir, "matrix.html"), renderMatrix(info, plans, results));
-  save();
+  await save();
   event({ type: "done" });
   return { dir, info, results };
   }

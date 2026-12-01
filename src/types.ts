@@ -146,6 +146,6 @@ export interface RunInfo {
   startedAt: string;
   finishedAt?: string;
   fhirtone: string;
-  suites: { id: string; title?: string; framework: string; source: SourceInfo; tests: number }[];
+  suites: { id: string; title?: string; framework: string; source: SourceInfo; spec?: SuiteDef["spec"]; tests: number }[];
   servers: { id: string; title?: string; source: SourceInfo; baseUrl?: string; software?: Capabilities["software"]; fhirVersion?: string; error?: string }[];
 }

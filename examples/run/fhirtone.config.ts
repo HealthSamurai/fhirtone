@@ -4,4 +4,6 @@ export default {
   registry: "git+file:///Users/niquola/fhirtone-registry#main",
   sources: [],
   out: ".fhirtone/reports",
+  // where results are kept: "files" (the out folder), "sqlite:<file>", "postgres://…", or a list to write to several
+  store: ["sqlite:.fhirtone/results.db", "files"],
 };

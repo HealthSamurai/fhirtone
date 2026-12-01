@@ -2,10 +2,11 @@
 // fhirtone UI: start runs, watch them live, browse the matrix.
 //   bun src/ui/server.ts [--config examples/run/fhirtone.config.ts] [--port 4790]
 // Runs are ordinary `fhirtone run` processes; the UI only reads their files
-// (run.json, plan.json, results.ndjson, events.ndjson) from the reports folder.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+// through the configured store; live progress comes from <out>/<runId>/events.ndjson.
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { PAGE } from "./page";
+import { openStore, serverVersion, type CellRecord } from "../store";
 
 const argv = process.argv.slice(2);
 const flag = (n: string) => { const i = argv.indexOf(`--${n}`); return i < 0 ? undefined : argv[i + 1]; };
@@ -18,25 +19,26 @@ const port = Number(flag("port") ?? process.env.PORT ?? 4790);
 const CLI = join(ROOT, "src/cli.ts");
 
 const readJson = (p: string, d: any = null) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return d; } };
-const readNd = (p: string) => { try { return readFileSync(p, "utf8").split("\n").filter(Boolean).map(l => JSON.parse(l)); } catch { return []; } };
 const safeId = (id: string) => /^[\w.-]+$/.test(id) ? id : null;
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { "content-type": "application/json" } });
+const store = await openStore(config.store, baseDir, outDir);
 
 const live = new Map<string, ReturnType<typeof Bun.spawn>>();
 
-function listRuns() {
-  if (!existsSync(outDir)) return [];
-  return readdirSync(outDir).filter(d => existsSync(join(outDir, d, "run.json"))).map(d => {
-    const info = readJson(join(outDir, d, "run.json"), {});
-    const results = readNd(join(outDir, d, "results.ndjson"));
-    const c: Record<string, number> = {};
-    for (const r of results) c[r.status] = (c[r.status] ?? 0) + 1;
-    const total = (info.suites ?? []).reduce((a: number, s: any) => a + (s.tests ?? 0), 0) * (info.servers?.length ?? 0);
-    // a "running" run whose process is gone was killed
-    const status = info.status === "running" && !live.has(d) && Date.now() - statSync(join(outDir, d, "run.json")).mtimeMs > 120_000 ? "aborted" : info.status ?? "done";
-    return { id: d, startedAt: info.startedAt, finishedAt: info.finishedAt, status, current: info.current,
-      suites: (info.suites ?? []).map((s: any) => s.id), servers: (info.servers ?? []).map((s: any) => s.id), counts: c, done: results.length, total };
-  }).sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)));
+// a "running" run whose process is gone and whose events stopped was killed
+function statusOf(id: string, info: any) {
+  if (info.status !== "running" || live.has(id)) return info.status ?? "done";
+  const ev = join(outDir, id, "events.ndjson");
+  const last = existsSync(ev) ? statSync(ev).mtimeMs : Date.parse(info.startedAt);
+  return Date.now() - last > 120_000 ? "aborted" : "running";
+}
+
+async function listRuns() {
+  return (await store.listRuns()).map(({ id, info, counts, done }) => ({
+    id, startedAt: info.startedAt, finishedAt: info.finishedAt, status: statusOf(id, info), current: info.current,
+    suites: (info.suites ?? []).map(s => s.id), servers: (info.servers ?? []).map(s => s.id), counts, done,
+    total: (info.suites ?? []).reduce((a, s) => a + (s.tests ?? 0), 0) * (info.servers?.length ?? 0),
+  }));
 }
 
 async function catalog() {
@@ -45,6 +47,7 @@ async function catalog() {
   const envUrl = (id: string) => process.env[id.toUpperCase().replace(/[^A-Z0-9]/g, "_") + "_URL"];
   return {
     registry: config.registry ?? null,
+    store: store.name,
     error: (reg as any).error,
     suites: reg.entries.filter((e: any) => e.kind === "suite"),
     servers: reg.entries.filter((e: any) => e.kind === "server").map((e: any) => ({ ...e, url: envUrl(e.id) ?? null })),
@@ -61,10 +64,43 @@ function startRun(body: { suites?: string[]; servers?: string[] }) {
   return runId;
 }
 
-function runData(id: string) {
-  const d = join(outDir, id);
-  if (!existsSync(join(d, "run.json"))) return null;
-  return { info: readJson(join(d, "run.json"), {}), plan: readJson(join(d, "plan.json"), {}), results: readNd(join(d, "results.ndjson")), running: live.has(id) };
+async function runData(id: string) {
+  const d = await store.getRun(id);
+  if (!d) return null;
+  return { ...d, info: { ...d.info, status: statusOf(id, d.info) }, running: live.has(id) };
+}
+
+// Results across runs. `pick` = columns: "hapi" (latest of every suite) or "hapi@<runId>" (that run).
+// The same server may appear twice with different runs to compare versions.
+async function results(pick: string[]) {
+  const all = await store.cells();
+  const servers = [...new Set(all.map(c => c.server))].sort();
+  const versions: Record<string, { runId: string; at: string; label: string; suites: string[] }[]> = {};
+  for (const c of all) {
+    const list = (versions[c.server] ??= []);
+    let v = list.find(x => x.runId === c.runId);
+    if (!v) list.push(v = { runId: c.runId, at: c.finishedAt ?? c.startedAt, label: serverVersion(c), suites: [] });
+    v.suites.push(c.suite);
+  }
+  const cols = (pick.length ? pick : servers).map(p => {
+    const [server, runId] = p.split("@");
+    const cells: Record<string, CellRecord> = {};
+    for (const c of all) if (c.server === server && (!runId || c.runId === runId) && !cells[c.suite]) cells[c.suite] = c; // newest first
+    return { key: p, server, runId: runId ?? null, cells };
+  }).filter(c => Object.keys(c.cells).length);
+  // rows: per suite, the plan of the newest run among the chosen cells
+  const suites: Record<string, { plan: any[]; source?: any; runId: string }> = {};
+  const runs = new Map<string, Awaited<ReturnType<typeof store.getRun>>>();
+  const getRun = async (id: string) => { if (!runs.has(id)) runs.set(id, await store.getRun(id)); return runs.get(id)!; };
+  const res: any[] = [];
+  for (const col of cols) for (const c of Object.values(col.cells)) {
+    for (const r of await store.results(c.runId, c.suite, c.server)) res.push({ ...r, col: col.key });
+    if (!suites[c.suite] || suites[c.suite].runId < c.runId) {
+      const d = await getRun(c.runId);
+      suites[c.suite] = { plan: d?.plan[c.suite] ?? [], source: d?.info.suites.find(s => s.id === c.suite)?.source, runId: c.runId };
+    }
+  }
+  return { servers, versions, cols, suites, results: res };
 }
 
 // Server-sent events: tail events.ndjson from a byte offset.
@@ -74,7 +110,7 @@ function stream(id: string, req: Request) {
   const enc = new TextEncoder();
   return new Response(new ReadableStream({
     start(ctl) {
-      const tick = () => {
+      const tick = async () => {
         try {
           if (existsSync(file)) {
             const buf = readFileSync(file);
@@ -87,7 +123,7 @@ function stream(id: string, req: Request) {
               }
             }
           }
-          const info = readJson(join(outDir, id, "run.json"), {});
+          const info = await store.getRun(id).then(d => d?.info ?? {}).catch(() => ({})) as any;
           if (info.status && info.status !== "running" && !live.has(id)) { ctl.enqueue(enc.encode(`event: end\ndata: {}\n\n`)); clearInterval(timer); ctl.close(); return; }
           ctl.enqueue(enc.encode(`: ping\n\n`));
         } catch { clearInterval(timer); try { ctl.close(); } catch {} }
@@ -105,9 +141,10 @@ Bun.serve({
   async fetch(req) {
     const url = new URL(req.url);
     const p = url.pathname;
-    if (p === "/" || p.startsWith("/run/")) return new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8" } });
+    if (p === "/" || p === "/results" || p.startsWith("/run/")) return new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8" } });
     if (p === "/api/catalog") return json(await catalog());
-    if (p === "/api/runs" && req.method === "GET") return json(listRuns());
+    if (p === "/api/runs" && req.method === "GET") return json(await listRuns());
+    if (p === "/api/results") return json(await results((url.searchParams.get("pick") ?? "").split(",").filter(Boolean)));
     if (p === "/api/runs" && req.method === "POST") return json({ id: startRun(await req.json().catch(() => ({}))) });
     const m = p.match(/^\/api\/runs\/([^/]+)(\/events|\/stop)?$/);
     if (m) {
@@ -115,7 +152,7 @@ Bun.serve({
       if (!id) return json({ error: "bad id" }, 400);
       if (m[2] === "/events") return stream(id, req);
       if (m[2] === "/stop" && req.method === "POST") { live.get(id)?.kill(); return json({ ok: true }); }
-      const d = runData(id);
+      const d = await runData(id);
       return d ? json(d) : json({ error: "not found" }, 404);
     }
     return new Response("not found", { status: 404 });

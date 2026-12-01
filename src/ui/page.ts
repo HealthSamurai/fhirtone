@@ -51,7 +51,7 @@ h1{font-size:18px;margin:0 0 2px}.sub{color:var(--mute);font-size:12px}
 table.mx{border-collapse:separate;border-spacing:0;width:100%}
 .mx th,.mx td{border-bottom:1px solid var(--line);padding:5px 8px;vertical-align:middle}
 .mx thead th{position:sticky;top:0;background:var(--card);z-index:1;text-align:center;font-size:12px;border-bottom:2px solid var(--line)}
-.mx thead th .sw{color:var(--mute);font-weight:400;font-size:11px}
+.mx thead th .sw,.mx td.sum .sw{color:var(--mute);font-weight:400;font-size:11px}
 .mx th.tt{text-align:left}.mx td.tt{max-width:620px}
 .mx tr.suite td{background:#f2f5fb;font-weight:700;font-size:13px;padding-top:10px}
 .mx tr.grp td{color:var(--mute);font-size:11.5px;background:#fafbfc}
@@ -65,12 +65,21 @@ table.mx{border-collapse:separate;border-spacing:0;width:100%}
 .why td{background:#fffdf7;padding:8px 12px}.why pre{margin:0;white-space:pre-wrap;font:11.5px/1.5 ui-monospace,Menlo,monospace;color:#5b3a00}
 .empty{color:var(--mute);padding:30px;text-align:center}
 .src{font:11px ui-monospace,Menlo,monospace;color:var(--mute)}
+.nav{display:flex;flex-direction:column;padding:0 8px 4px}.nav a{padding:7px 10px;border-radius:8px;font-weight:600}.nav a.on{background:var(--runbg);color:var(--run)}.nav a:hover{background:var(--bg)}
+.sect{padding:10px 18px 4px;color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.cols{display:flex;flex-wrap:wrap;gap:8px}
+.col{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--card)}
+.col.on{border-color:#9db8ff;background:var(--runbg)}.col select{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:6px;padding:2px 4px;max-width:330px}
+.add{border:1px dashed #b9c2d3;background:transparent;border-radius:8px;padding:6px 10px;color:var(--mute)}
+a.cell{display:block}a.cell:hover{border-color:#9db8ff}
 .stop{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px}
 </style></head>
 <body><div class="app">
 <aside>
   <div class="brand"><i></i>fhirtone</div>
   <button class="newbtn" onclick="go('/')">+ New run</button>
+  <div class="nav"><a href="/results" id="navres" onclick="event.preventDefault();go('/results')">Results</a></div>
+  <div class="sect">Runs</div>
   <div class="runs" id="runs"></div>
 </aside>
 <main><div class="wrap" id="main"></div></main>
@@ -103,6 +112,8 @@ async function route(){
   if (state.es) { state.es.close(); state.es = null; }
   clearInterval(state.tick);
   await loadRuns();
+  $("#navres").className = location.pathname === "/results" ? "on" : "";
+  if (location.pathname === "/results") return showResults();
   if (location.pathname.startsWith("/run/")) return showRun(decodeURIComponent(location.pathname.slice(5)));
   showNew();
 }
@@ -176,8 +187,8 @@ function draw(){
     bar(c, total, "pbar")+'</div>'+
     '<div class="card"><h2>Servers × suites</h2><div class="cells" id="cells"></div></div>'+
     (running || v.log.length ? '<div class="card"><h2>Live</h2><div class="log" id="log"></div></div>' : "")+
-    '<div class="card"><h2>Matrix</h2><div class="tools" id="tools"></div><div id="mx"></div></div>';
-  drawLive(); drawTools(); drawMatrix();
+    (running ? "" : '<div style="margin:4px 0 20px"><a class="chip on" href="'+runResultsHref(v)+'" onclick="event.preventDefault();go(this.getAttribute(\\'href\\'))">Open results of this run →</a></div>');
+  drawLive();
 }
 
 function drawLive(){
@@ -191,70 +202,106 @@ function drawLive(){
     const st = v.cellState[k] || (rs.length ? "done" : (info.current === sv.id+": "+su.id ? "running" : "pending"));
     const items = rs.length ? rs.map(r => r.status) : live.map(t => t.status);
     const c = {}; for (const s of items) c[s] = (c[s]||0)+1;
-    cells.push('<div class="cell '+(st==="running"?"running":"")+'"><div class="k">'+esc(sv.id)+' · '+esc(su.id)+'</div>'+
+    const href = "/results?pick="+encodeURIComponent(sv.id+"@"+v.id);
+    cells.push('<a class="cell '+(st==="running"?"running":"")+'" href="'+href+'" onclick="event.preventDefault();'+(st==="done"?'go(this.getAttribute(\\'href\\'))':"")+'"><div class="k">'+esc(sv.id)+' · '+esc(su.id)+'</div>'+
       '<div class="v">'+(st==="pending"?"waiting":st==="running"?"running · "+items.length+" / "+su.tests:
         ST.filter(s=>c[s]).map(s=>c[s]+" "+s).join(" · "))+(sv.error?' <span style="color:var(--fail)">'+esc(sv.error)+'</span>':"")+'</div>'+
-      '<div class="dots">'+Array.from({length: su.tests}, (_,i) => '<i class="'+(items[i]||"")+'"></i>').join("")+'</div></div>');
+      '<div class="dots">'+Array.from({length: su.tests}, (_,i) => '<i class="'+(items[i]||"")+'"></i>').join("")+'</div></a>');
   }
   const el = $("#cells"); if (el) el.innerHTML = cells.join("") || '<div class="empty">planning…</div>';
   const lg = $("#log");
   if (lg) { lg.innerHTML = v.log.slice(-300).map(l => '<div class="'+l.cls+'">'+(l.cls==="m"?"":(ICON[l.cls]||"")+" ")+esc(l.text)+'</div>').join(""); lg.scrollTop = lg.scrollHeight; }
-  // live marks in the matrix
-  for (const [k, list] of Object.entries(v.liveTests)) for (const t of list) {
-    const td = document.querySelector('td[data-k="'+CSS.escape(k+"|"+t.name)+'"]');
-    if (td && td.classList.contains("pending")) { td.className = "c " + (t.status==="skip"?"unsupported":t.status); td.innerHTML = ICON[t.status==="skip"?"unsupported":t.status]; }
-  }
+}
+
+const runResultsHref = v => "/results?pick="+encodeURIComponent((v.info.servers||[]).map(sv => sv.id+"@"+v.id).join(","));
+
+// ---------------- results: choose servers (and versions), see the matrix ----------------
+// A column is "server" (latest result of every suite) or "server@runId" (one run = one version).
+const pickOf = () => (new URLSearchParams(location.search).get("pick") || "").split(",").filter(Boolean);
+function setPick(p){ history.replaceState(null, "", "/results" + (p.length ? "?pick="+encodeURIComponent(p.join(",")) : "")); loadResults(); }
+
+async function showResults(){
+  $("#main").innerHTML = '<h1>Results</h1><div class="sub" id="rsub">loading…</div>'+
+    '<div class="card"><h2>Servers</h2><div class="cols" id="cols"></div></div>'+
+    '<div class="card"><h2>Matrix</h2><div class="tools" id="tools"></div><div id="mx"></div></div>';
+  drawTools();
+  await loadResults();
+}
+
+async function loadResults(){
+  const pick = pickOf();
+  const d = await (await fetch("/api/results?pick="+encodeURIComponent(pick.join(",")))).json();
+  state.res = d;
+  $("#rsub").textContent = d.servers.length ? "latest result per server and suite, or pick a version to compare" : "no results yet — start a run";
+  drawCols(); drawMatrix();
+}
+
+const vlabel = v => fmtT(v.at)+" · "+v.label+" · "+v.suites.join(", ");
+function drawCols(){
+  const d = state.res, pick = d.cols.map(c => c.key);
+  const shown = new Set(d.cols.map(c => c.server));
+  const box = (c, i) => '<div class="col on"><input type="checkbox" checked onchange="setPick(state.res.cols.map(c=>c.key).filter((_,j)=>j!=='+i+'))"><b>'+esc(c.server)+'</b>'+
+    '<select onchange="const p=state.res.cols.map(c=>c.key);p['+i+']=this.value;setPick(p)">'+
+    '<option value="'+esc(c.server)+'"'+(c.runId?"":" selected")+'>latest</option>'+
+    (d.versions[c.server]||[]).map(v => '<option value="'+esc(c.server+"@"+v.runId)+'"'+(c.runId===v.runId?" selected":"")+'>'+esc(vlabel(v))+'</option>').join("")+'</select></div>';
+  const off = d.servers.filter(s => !shown.has(s)).map(s => '<label class="col"><input type="checkbox" onchange="setPick([...state.res.cols.map(c=>c.key),\\''+esc(s)+'\\'])"><b>'+esc(s)+'</b></label>').join("");
+  const again = d.cols.length ? '<select class="add" onchange="if(this.value)setPick([...state.res.cols.map(c=>c.key),this.value])"><option value="">+ compare another version…</option>'+
+    d.servers.map(s => '<optgroup label="'+esc(s)+'">'+(d.versions[s]||[]).map(v => '<option value="'+esc(s+"@"+v.runId)+'">'+esc(vlabel(v))+'</option>').join("")+'</optgroup>').join("")+'</select>' : "";
+  $("#cols").innerHTML = d.cols.map(box).join("") + off + again || '<div class="empty">no servers</div>';
 }
 
 function drawTools(){
   const f = state.filter;
-  $("#tools").innerHTML = [["all","all"],["problems","fail / error"],["differs","differs between servers"],["unsupported","unsupported"]]
+  $("#tools").innerHTML = [["all","all"],["problems","fail / error"],["differs","differs between columns"],["unsupported","unsupported"]]
     .map(([k,l]) => '<button class="chip'+(f===k?" on":"")+'" onclick="state.filter=\\''+k+'\\';drawTools();drawMatrix()">'+l+'</button>').join("")+
     '<input placeholder="filter tests…" value="'+esc(state.q)+'" oninput="state.q=this.value;drawMatrix()">';
 }
 
 function drawMatrix(){
-  const v = state.view, info = v.info, servers = (info.servers||[]);
-  const by = new Map(v.results.map(r => [r.suite+"|"+r.test+"|"+r.server, r]));
+  const d = state.res; if (!d) return;
+  const cols = d.cols;
+  const by = new Map(d.results.map(r => [r.suite+"|"+r.test+"|"+r.col, r]));
   const q = state.q.toLowerCase();
-  let html = '<table class="mx"><thead><tr><th class="tt">test</th>'+servers.map(s => '<th>'+esc(s.id)+'<div class="sw">'+esc([s.software?.name, s.software?.version].filter(Boolean).join(" ") || "")+'</div><div class="sw">FHIR '+esc(s.fhirVersion||"?")+'</div></th>').join("")+'</tr></thead><tbody>';
+  const head = c => { const any = Object.values(c.cells)[0] || {};
+    return '<th>'+esc(c.server)+'<div class="sw">'+esc([any.software, any.softwareVersion].filter(Boolean).join(" "))+'</div><div class="sw">FHIR '+esc(any.fhirVersion||"?")+'</div>'+
+      '<div class="sw">'+(c.runId ? "run "+esc(fmtT(any.finishedAt||any.startedAt)) : "latest")+'</div></th>'; };
+  let html = '<table class="mx"><thead><tr><th class="tt">test</th>'+cols.map(head).join("")+'</tr></thead><tbody>';
   let shown = 0;
-  for (const su of info.suites || []) {
-    const tests = (v.plan[su.id] || []).filter(t => {
+  for (const [sid, su] of Object.entries(d.suites).sort()) {
+    const tests = su.plan.filter(t => {
       if (q && !t.id.toLowerCase().includes(q)) return false;
-      const st = servers.map(s => by.get(su.id+"|"+t.id+"|"+s.id)?.status);
+      const st = cols.map(c => by.get(sid+"|"+t.id+"|"+c.key)?.status);
       if (state.filter === "problems") return st.some(x => x==="fail"||x==="error");
       if (state.filter === "differs") return new Set(st).size > 1;
       if (state.filter === "unsupported") return st.some(x => x==="unsupported");
       return true;
     });
     if (!tests.length) continue;
-    html += '<tr class="suite"><td>'+esc(su.id)+' <span class="src">'+esc((su.source?.spec||"").replace(/^git\\+/,""))+' @ '+esc((su.source?.sha||"").slice(0,7))+'</span></td>'+
-      servers.map(s => { const c = counts(v.results, r => r.suite===su.id && r.server===s.id); return '<td class="sum"><span style="color:var(--pass)">'+(c.pass||0)+'✔</span> <span style="color:var(--fail)">'+(c.fail||0)+'✘</span> <span style="color:var(--uns)">'+(c.unsupported||0)+'–</span>'+(c.error?' <span style="color:var(--err)">'+c.error+'!</span>':"")+'</td>'; }).join("")+'</tr>';
+    html += '<tr class="suite"><td>'+esc(sid)+' <span class="src">'+esc((su.source?.spec||"").replace(/^git\\+/,""))+' @ '+esc((su.source?.sha||"").slice(0,7))+'</span></td>'+
+      cols.map(c => { const cell = c.cells[sid]; if (!cell) return '<td class="sum" style="color:var(--mute)">not run</td>';
+        const n = cell.counts||{}; const other = cell.suiteSha && su.source?.sha && cell.suiteSha !== su.source.sha;
+        return '<td class="sum"><span style="color:var(--pass)">'+(n.pass||0)+'✔</span> <span style="color:var(--fail)">'+(n.fail||0)+'✘</span> <span style="color:var(--uns)">'+(n.unsupported||0)+'–</span>'+(n.error?' <span style="color:var(--err)">'+n.error+'!</span>':"")+
+          (other?'<div class="sw" title="this column ran another version of the suite">suite @ '+esc(cell.suiteSha.slice(0,7))+'</div>':"")+'</td>'; }).join("")+'</tr>';
     let grp = "";
     for (const t of tests) {
       const g = [t.file, ...t.path].join(" › ");
-      if (g !== grp) { html += '<tr class="grp"><td colspan="'+(servers.length+1)+'">'+esc(g)+'</td></tr>'; grp = g; }
+      if (g !== grp) { html += '<tr class="grp"><td colspan="'+(cols.length+1)+'">'+esc(g)+'</td></tr>'; grp = g; }
       const title = esc(t.title).replace(/\\[([\\w.-]+)\\]\\s*/g, '<span class="anc">$1</span>');
-      const name = [...t.path, t.title].join(" > ");
-      html += '<tr><td class="tt">'+title+'</td>'+servers.map(s => {
-        const r = by.get(su.id+"|"+t.id+"|"+s.id);
-        const k = s.id+"|"+su.id+"|"+name;
-        if (!r) return '<td class="c pending" data-k="'+esc(k)+'">'+ICON.pending+'</td>';
-        const key = su.id+"|"+t.id+"|"+s.id;
+      html += '<tr><td class="tt">'+title+'</td>'+cols.map(c => {
+        const key = sid+"|"+t.id+"|"+c.key, r = by.get(key);
+        if (!r) return '<td class="c pending">'+(c.cells[sid]?"?":"")+'</td>';
         const clk = r.status !== "pass" ? ' onclick="toggle(\\''+esc(key.replace(/'/g,"\\\\'"))+'\\')"' : "";
         return '<td class="c '+r.status+'"'+clk+' title="'+esc(r.reason||r.message||"")+'">'+ICON[r.status]+(r.ms?'<span class="ms">'+r.ms+'ms</span>':"")+'</td>';
       }).join("")+'</tr>';
-      for (const s of servers) {
-        const key = su.id+"|"+t.id+"|"+s.id, r = by.get(key);
-        if (r && state.open.has(key)) html += '<tr class="why"><td colspan="'+(servers.length+1)+'"><b>'+esc(s.id)+' · '+esc(r.status)+'</b><pre>'+esc([r.reason, r.message].filter(Boolean).join("\\n\\n"))+'</pre></td></tr>';
+      for (const c of cols) {
+        const key = sid+"|"+t.id+"|"+c.key, r = by.get(key);
+        if (r && state.open.has(key)) html += '<tr class="why"><td colspan="'+(cols.length+1)+'"><b>'+esc(c.key)+' · '+esc(r.status)+'</b><pre>'+esc([r.reason, r.message].filter(Boolean).join("\\n\\n"))+'</pre></td></tr>';
       }
       shown++;
     }
   }
   html += '</tbody></table>';
-  $("#mx").innerHTML = shown ? html : '<div class="empty">'+(Object.keys(v.plan).length?"nothing matches":"planning…")+'</div>';
-  drawLive();
+  $("#mx").innerHTML = shown ? html : '<div class="empty">'+(cols.length ? "nothing matches" : "choose servers above")+'</div>';
 }
 function toggle(k){ state.open.has(k) ? state.open.delete(k) : state.open.add(k); drawMatrix(); }
 

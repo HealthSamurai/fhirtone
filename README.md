@@ -30,7 +30,22 @@ bun ../../src/cli.ts run                        # all suites × all servers
 bun ../../src/cli.ts run fhir-search --server hapi
 ```
 
-A run writes `.fhirtone/reports/<runId>/`: `plan.json`, `results.ndjson`, `run.json`, `matrix.html`.
+Results go to a **store**, set by `store` in the config or `--store`:
+
+- `"files"` (default) — `.fhirtone/reports/<runId>/`: `run.json`, `plan.json`, `cells.json`, `results.ndjson`, `matrix.html`
+- `"sqlite:.fhirtone/results.db"` — one SQLite file
+- `"postgres://user:pw@host/db"` — a Postgres database
+- a list, e.g. `["sqlite:…", "files"]` — write to all, read from the first
+
+`fhirtone copy --from files --to sqlite:results.db` moves history between stores.
+
+**Versions.** Each server × suite pair of a run is a *cell*. A cell records the suite's git sha and spec
+version, the server software name and version (from its CapabilityStatement) and the adapter's git sha.
+Every result belongs to a cell, so it can always be traced to the versions that produced it.
+
+**UI** (`bun src/ui/server.ts --config …`): *Runs* shows progress of a run; *Results* is the matrix,
+where you choose servers and, for each, "latest" or a specific run — the same server can be shown
+twice to compare two versions.
 Set `<SERVER>_URL` (e.g. `HAPI_URL`) to test a running instance instead of starting one.
 
 Prototype repos: `~/fhirtone-registry`, `~/fhirtone-suite-crud`, `~/fhirtone-suite-search`,
