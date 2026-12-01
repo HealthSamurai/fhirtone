@@ -23,6 +23,11 @@ export default defineServer(({ dir, log, http }) => ({
   },
 
   admin: {
+    // Throwaway container: wiping everything is allowed. Aidbox has no reset — tests needing it are "unsupported" there.
+    async reset() {
+      const r = await http().callPOST("/$expunge", { resourceType: "Parameters", parameter: [{ name: "expungeEverything", valueBoolean: true }] });
+      if (r.status >= 300) throw new Error(`reset: ${r.status} ${r.body.slice(0, 300)}`);
+    },
     async load(resources: Resource[]) {
       const r = await http().callPOST("/", {
         resourceType: "Bundle", type: "transaction",

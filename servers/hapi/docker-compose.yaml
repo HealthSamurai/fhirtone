@@ -10,3 +10,5 @@ services:
       hapi.fhir.allow_multiple_delete: "true"
       hapi.fhir.reuse_cached_search_results_millis: "-1"
       hapi.fhir.client_id_strategy: ANY
+      hapi.fhir.expunge_enabled: "true"
+      hapi.fhir.delete_expunge_enabled: "true"
