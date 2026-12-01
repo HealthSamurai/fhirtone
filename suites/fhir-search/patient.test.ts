@@ -22,7 +22,7 @@ requires("admin.load", "interaction:Patient.search-type").describe("Patient sear
       expect(ids(b)).toEqual(["p1", "p2"]);
     });
     test("[search-string] prefix of a longer name matches", async () => {
-      const b = (await server.callGET("/Patient", { query: { family: "Smythe" + tag.slice(0, 3), _count: "50" } })).json();
+      const b = (await server.callGET("/Patient", { query: { family: "Smythe" + tag.slice(0, 3), identifier: `${SYS}|` } })).json();
       expect(ids(b)).toEqual(["p3"]);
     });
     test("[search-string-exact] :exact is case-sensitive full match", async () => {
