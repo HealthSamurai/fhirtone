@@ -1,20 +1,25 @@
 name: fhirtone-aidbox
+# network_mode: bridge — no new docker network per run; aidbox reaches postgres via the host port.
 services:
   db:
     image: postgres:18
+    network_mode: bridge
+    ports: ["${FHIRTONE_AIDBOX_DB_PORT:-18081}:5432"]
     environment: { POSTGRES_USER: aidbox, POSTGRES_PASSWORD: fhirtone, POSTGRES_DB: aidbox, PGDATA: /pgtmp/data }
     tmpfs: ["/pgtmp:size=2g"]
     command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U aidbox"], interval: 2s, timeout: 3s, retries: 30 }
   aidbox:
     image: healthsamurai/aidboxone:edge
+    network_mode: bridge
     depends_on: { db: { condition: service_healthy } }
     ports: ["${FHIRTONE_AIDBOX_PORT:-18080}:8080"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
     environment:
       AIDBOX_LICENSE: ${AIDBOX_LICENSE}
       BOX_BOOTSTRAP_FHIR_PACKAGES: hl7.fhir.r4.core#4.0.1
-      BOX_DB_HOST: db
-      BOX_DB_PORT: "5432"
+      BOX_DB_HOST: host.docker.internal
+      BOX_DB_PORT: ${FHIRTONE_AIDBOX_DB_PORT:-18081}
       BOX_DB_USER: aidbox
       BOX_DB_PASSWORD: fhirtone
       BOX_DB_DATABASE: aidbox

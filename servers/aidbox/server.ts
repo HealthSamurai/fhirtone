@@ -15,7 +15,8 @@ export default defineServer(({ dir, log, http }) => {
     async start() {
       if (!process.env.AIDBOX_LICENSE) throw new Error("AIDBOX_LICENSE is not set");
       log("docker compose up (aidbox + postgres)…");
-      await $`docker compose -f ${dir}/docker-compose.yaml up -d`.quiet();
+      const up = await $`docker compose -f ${dir}/docker-compose.yaml up -d`.quiet().nothrow();
+      if (up.exitCode) throw new Error(`docker compose up: ${up.stderr.toString().trim().split("\n").pop()}`);
       const health = `http://localhost:${port}/health`;
       for (let i = 0; i < 180; i++) {
         try { if ((await fetch(health)).ok) break; } catch {}
