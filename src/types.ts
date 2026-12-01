@@ -109,6 +109,7 @@ export interface PlannedTest {
   path: string[];        // describe titles
   title: string;
   anchors: string[];     // from "[exp-6]" in titles
+  line?: number;
 }
 /** One cell of the matrix as the framework receives it. */
 export interface Cell {
@@ -136,6 +137,22 @@ export interface Result {
   message?: string;
   anchors: string[];
   ms: number;
+  /** line of the test in its file (1-based) */
+  line?: number;
+  /** HTTP calls the test made, in order (bodies truncated) */
+  exchanges?: Exchange[];
+}
+/** One HTTP request/response pair made by a test. */
+export interface Exchange {
+  method: string;
+  url: string;
+  reqHeaders?: Record<string, string>;
+  reqBody?: string;
+  status?: number;
+  resHeaders?: Record<string, string>;
+  resBody?: string;
+  ms: number;
+  error?: string;
 }
 export interface RunInfo {
   runId: string;

@@ -43,9 +43,15 @@ Results go to a **store**, set by `store` in the config or `--store`:
 version, the server software name and version (from its CapabilityStatement) and the adapter's git sha.
 Every result belongs to a cell, so it can always be traced to the versions that produced it.
 
-**UI** (`bun src/ui/server.ts --config …`): *Runs* shows progress of a run; *Results* is the matrix,
-where you choose servers and, for each, "latest" or a specific run — the same server can be shown
-twice to compare two versions.
+**UI** (`bun src/ui/server.ts --config …`) has separate screens:
+- *Results* — the matrix. Columns are servers, each "latest" or a specific run; the same server can be
+  added twice to compare versions. Opens on failing tests; a failed cell shows a short "expected / got".
+- *Test* — one test: why it failed (expected / received), the test code with the failing line marked,
+  and every HTTP call the test made (request and response with headers and body), one tab per column.
+- *Runs* — list of runs; *Run* — live progress; *New run*.
+
+HTTP calls are recorded by the client that tests use (`server.callGET` …): credentials are hidden,
+bodies are cut at 20 KB, and they are stored with the result.
 Set `<SERVER>_URL` (e.g. `HAPI_URL`) to test a running instance instead of starting one.
 
 Prototype repos: `~/fhirtone-registry`, `~/fhirtone-suite-crud`, `~/fhirtone-suite-search`,

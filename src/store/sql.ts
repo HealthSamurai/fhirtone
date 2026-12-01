@@ -11,7 +11,7 @@ const DDL = [
      started_at text, finished_at text, counts text, primary key (run_id, suite, server))`,
   `create index if not exists cells_pair on cells (suite, server, finished_at)`,
   `create table if not exists results (run_id text not null, suite text not null, server text not null, test text not null,
-     status text not null, reason text, message text, anchors text, ms integer, primary key (run_id, suite, server, test))`,
+     status text not null, reason text, message text, anchors text, ms integer, line integer, exchanges text, primary key (run_id, suite, server, test))`,
   `create index if not exists results_test on results (suite, test, server)`,
 ];
 
@@ -22,6 +22,8 @@ export async function sqlStore(o: { sqlite?: string; postgres?: string }): Promi
   const q = (sql: string, p: unknown[] = [], ex: SQL = db): Promise<any[]> => { let i = 0; return ex.unsafe(pg ? sql.replace(/\?/g, () => "$" + ++i) : sql, p as any[]) as any; };
   if (!pg) { await q("pragma journal_mode=wal"); await q("pragma busy_timeout=5000"); }
   for (const d of DDL) await q(d);
+  // columns added later; ignore "already exists"
+  for (const c of ["line integer", "exchanges text"]) await q(`alter table results add column ${c}`).catch(() => {});
 
   const toCell = (r: any): CellRecord => ({
     runId: r.run_id, suite: r.suite, server: r.server, suiteSha: r.suite_sha ?? undefined, suiteSpec: r.suite_spec ?? undefined,
@@ -32,6 +34,7 @@ export async function sqlStore(o: { sqlite?: string; postgres?: string }): Promi
   const toResult = (r: any): Result => ({
     suite: r.suite, server: r.server, test: r.test, status: r.status, anchors: JSON.parse(r.anchors ?? "[]"), ms: Number(r.ms ?? 0),
     ...(r.reason != null ? { reason: r.reason } : {}), ...(r.message != null ? { message: r.message } : {}),
+    ...(r.line != null ? { line: Number(r.line) } : {}), ...(r.exchanges ? { exchanges: JSON.parse(r.exchanges) } : {}),
   });
   const countsByRun = async (ids?: string[]) => {
     const rows = await q(`select run_id, status, count(*) as n from results ${ids ? `where run_id in (${ids.map(() => "?").join(",")})` : ""} group by run_id, status`, ids ?? []);
@@ -65,9 +68,9 @@ export async function sqlStore(o: { sqlite?: string; postgres?: string }): Promi
       if (!rs.length) return;
       await db.begin(async tx => {
         for (const r of rs)
-          await q(`insert into results (run_id, suite, server, test, status, reason, message, anchors, ms) values (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            on conflict (run_id, suite, server, test) do update set status = excluded.status, reason = excluded.reason, message = excluded.message, ms = excluded.ms`,
-            [id, r.suite, r.server, r.test, r.status, r.reason ?? null, r.message ?? null, JSON.stringify(r.anchors ?? []), Math.round(r.ms ?? 0)], tx);
+          await q(`insert into results (run_id, suite, server, test, status, reason, message, anchors, ms, line, exchanges) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            on conflict (run_id, suite, server, test) do update set status = excluded.status, reason = excluded.reason, message = excluded.message, ms = excluded.ms, line = excluded.line, exchanges = excluded.exchanges`,
+            [id, r.suite, r.server, r.test, r.status, r.reason ?? null, r.message ?? null, JSON.stringify(r.anchors ?? []), Math.round(r.ms ?? 0), r.line ?? null, r.exchanges?.length ? JSON.stringify(r.exchanges) : null], tx);
       });
     },
     async listRuns() {

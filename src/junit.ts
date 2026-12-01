@@ -1,5 +1,5 @@
 // Minimal reader for bun test's JUnit XML: nested <testsuite> = file / describe, <testcase> = test.
-export interface JCase { file: string; path: string[]; title: string; ms: number; status: "pass" | "fail" | "skip"; message?: string }
+export interface JCase { file: string; path: string[]; title: string; line?: number; ms: number; status: "pass" | "fail" | "skip"; message?: string }
 
 const unesc = (s: string) => s.replace(/&#10;/g, "\n").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const attr = (tag: string, name: string) => { const m = tag.match(new RegExp(`\\s${name}="([^"]*)"`)); return m ? unesc(m[1]) : undefined; };
@@ -19,7 +19,7 @@ export function parseJUnit(xml: string, rootDir = ""): JCase[] {
     if (tag === "testcase") {
       if (close) { if (cur) out.push(cur); cur = null; continue; }
       const file = (attr(attrs, "file") ?? stack[0] ?? "").replace(rootDir ? rootDir.replace(/\/?$/, "/") : "", "");
-      const c: JCase = { file, path: stack.slice(1), title: attr(attrs, "name") ?? "", ms: Math.round(Number(attr(attrs, "time") ?? 0) * 1000), status: "pass" };
+      const c: JCase = { file, path: stack.slice(1), title: attr(attrs, "name") ?? "", line: Number(attr(attrs, "line")) || undefined, ms: Math.round(Number(attr(attrs, "time") ?? 0) * 1000), status: "pass" };
       if (selfClose) out.push(c); else cur = c;
       continue;
     }
