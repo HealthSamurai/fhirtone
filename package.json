@@ -1,0 +1,10 @@
+{
+  "name": "fhirtone",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Conformance testing toolkit for FHIR specs and IGs: suites × servers → matrix",
+  "exports": { ".": "./src/sdk.ts" },
+  "bin": { "fhirtone": "./src/cli.ts" },
+  "scripts": { "test": "bun test src" }
+}

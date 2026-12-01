@@ -1,0 +1,145 @@
+// Core abstractions of fhirtone: Suite, Server, Framework, and what a run produces.
+
+export type Status = "pass" | "fail" | "skip" | "unsupported" | "error";
+
+/** Where a suite or server came from, pinned. */
+export interface SourceInfo {
+  spec: string;          // as written in config: "../fhirtone-suite-crud" or "git+file:///…#main"
+  dir: string;           // local directory after resolution
+  sha?: string;          // git commit
+  dirty?: boolean;       // uncommitted changes in a path source
+}
+
+// ---------- Suite ----------
+
+/** Contents of fhirtone/suites/<id>/suite.ts */
+export interface SuiteDef {
+  title?: string;
+  spec?: { canonical: string; version: string };
+  framework?: string;    // default "bun" (plain bun:test files)
+  tests?: string[];      // paths passed to bun test, default ["."] (the suite folder)
+}
+export interface Suite extends SuiteDef {
+  id: string;
+  dir: string;
+  framework: string;
+  source: SourceInfo;
+}
+
+// ---------- Server ----------
+
+export interface Res {
+  status: number;
+  headers: Headers;
+  body: string;
+  json<T = any>(): T;
+}
+export interface CallOpts {
+  headers?: Record<string, string>;
+  query?: Record<string, string | string[]>;
+}
+/** Raw HTTP client bound to a base URL: no retries, no redirects. */
+export interface Http {
+  baseUrl: string;
+  call(method: string, path: string, body?: unknown, opts?: CallOpts): Promise<Res>;
+  callGET(path: string, opts?: CallOpts): Promise<Res>;
+  callPOST(path: string, body?: unknown, opts?: CallOpts): Promise<Res>;
+  callPUT(path: string, body?: unknown, opts?: CallOpts): Promise<Res>;
+  callDELETE(path: string, opts?: CallOpts): Promise<Res>;
+}
+
+export type Resource = { resourceType: string; id?: string; [k: string]: unknown };
+
+/** Things the FHIR spec does not standardise. Every method optional. */
+export interface ServerAdmin {
+  reset?(): Promise<void>;
+  load?(resources: Resource[]): Promise<void>;
+  installPackage?(pkg: { name: string; version: string }): Promise<void>;
+}
+
+export interface ServerEnv {
+  /** Directory of the server folder (for docker-compose files etc.). */
+  dir: string;
+  runId: string;
+  log(msg: string): void;
+  /** Raw client with the server's auth, made after start(). */
+  http(): Http;
+}
+
+/** Contents of fhirtone/servers/<id>/server.ts (default export, or a function of env). */
+export interface ServerDef {
+  title?: string;
+  fhirVersion: string;
+  /** Called by the runner once per run. Return the FHIR base URL. If absent, <ID>_URL env is used. */
+  start?(): Promise<{ baseUrl: string }>;
+  stop?(): Promise<void>;
+  /** Extra headers for every request (auth). */
+  headers?(): Record<string, string>;
+  admin?: ServerAdmin;
+}
+export interface Server {
+  id: string;
+  dir: string;
+  source: SourceInfo;
+  def: ServerDef;
+}
+
+/** Capabilities read from CapabilityStatement. */
+export interface Capabilities {
+  software?: { name?: string; version?: string };
+  fhirVersion?: string;
+  interactions: Record<string, string[]>;   // "Patient" → ["read","create",…]
+  searchParams: Record<string, string[]>;   // "Patient" → ["family","gender",…]
+  operations: string[];
+}
+
+/** What a test sees as `server`. */
+export interface BoundServer extends Http {
+  id: string;
+  fhirVersion: string;
+  caps: Capabilities;
+  admin: Required<ServerAdmin>;
+}
+
+// ---------- Framework ----------
+
+export interface PlannedTest {
+  id: string;            // "<file> > describe > … > title"
+  file: string;
+  path: string[];        // describe titles
+  title: string;
+  anchors: string[];     // from "[exp-6]" in titles
+}
+/** One cell of the matrix as the framework receives it. */
+export interface Cell {
+  suite: Suite;
+  server: { id: string; dir: string; baseUrl: string; caps: Capabilities; fhirVersion: string };
+  runId: string;
+  workDir: string;       // scratch dir for this cell (junit, sidecar)
+}
+export interface Framework {
+  id: string;
+  plan(suite: Suite, workDir: string): Promise<PlannedTest[]>;
+  run(cell: Cell): Promise<Result[]>;
+}
+
+// ---------- Run ----------
+
+export interface Result {
+  suite: string;
+  server: string;
+  test: string;
+  status: Status;
+  reason?: string;
+  message?: string;
+  anchors: string[];
+  ms: number;
+}
+export interface RunInfo {
+  runId: string;
+  startedAt: string;
+  finishedAt?: string;
+  fhirtone: string;
+  suites: { id: string; title?: string; framework: string; source: SourceInfo; tests: number }[];
+  servers: { id: string; title?: string; source: SourceInfo; baseUrl?: string; software?: Capabilities["software"]; fhirVersion?: string; error?: string }[];
+}

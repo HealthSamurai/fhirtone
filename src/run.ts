@@ -1,0 +1,111 @@
+// The runner: sources → suites × servers → framework.run per cell → plan.json, results.ndjson, run.json, matrix.html
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { makeHttp } from "./http";
+import { readCaps } from "./caps";
+import { discover, resolveSource } from "./sources";
+import { renderMatrix } from "./report";
+import { bunFramework } from "./frameworks/bun";
+import type { Framework, PlannedTest, Result, RunInfo, SourceInfo } from "./types";
+
+const frameworks: Record<string, Framework> = { bun: bunFramework };
+
+export interface RunOpts {
+  sources: string[];
+  baseDir: string;
+  outDir: string;
+  suites?: string[];
+  servers?: string[];
+  log?: (m: string) => void;
+}
+
+export async function run(o: RunOpts) {
+  const log = o.log ?? ((m: string) => console.error(m));
+  const runId = new Date().toISOString().replace(/[:.]/g, "-");
+  const dir = join(o.outDir, runId);
+  mkdirSync(dir, { recursive: true });
+  const info: RunInfo = { runId, startedAt: new Date().toISOString(), fhirtone: "0.0.1", suites: [], servers: [] };
+
+  const sources: SourceInfo[] = [];
+  for (const s of o.sources) sources.push(await resolveSource(s, o.baseDir, join(o.outDir, "..", "cache")));
+  const { suites: allSuites, servers: allServers } = await discover(sources, server => ({
+    dir: server.dir, runId, log: m => log(`[${server.id}] ${m}`),
+    http: () => { if (!urls.has(server.id)) throw new Error(`${server.id}: http() before start`); return makeHttp(urls.get(server.id)!, server.def.headers); },
+  }));
+  const urls = new Map<string, string>();
+  const suites = allSuites.filter(s => !o.suites?.length || o.suites.includes(s.id));
+  const servers = allServers.filter(s => !o.servers?.length || o.servers.includes(s.id));
+  log(`suites: ${suites.map(s => s.id).join(", ") || "none"} · servers: ${servers.map(s => s.id).join(", ") || "none"}`);
+
+  // 1. plan — collect tests without any server
+  const plans: Record<string, PlannedTest[]> = {};
+  for (const s of suites) {
+    const fw = frameworks[s.framework];
+    if (!fw) throw new Error(`suite ${s.id}: unknown framework "${s.framework}"`);
+    plans[s.id] = await fw.plan(s, join(dir, "work", "plan", s.id));
+    info.suites.push({ id: s.id, title: s.title, framework: s.framework, source: s.source, tests: plans[s.id].length });
+    log(`plan ${s.id}: ${plans[s.id].length} tests`);
+  }
+  writeFileSync(join(dir, "plan.json"), JSON.stringify(plans, null, 2));
+
+  const resultsFile = join(dir, "results.ndjson");
+  writeFileSync(resultsFile, "");
+  const results: Result[] = [];
+  const emit = (r: Result) => { results.push(r); appendFileSync(resultsFile, JSON.stringify(r) + "\n"); };
+
+  // 2. servers — start (or take <ID>_URL), read CapabilityStatement, run every suite, stop what we started
+  for (const server of servers) {
+    const entry: RunInfo["servers"][number] = { id: server.id, title: server.def.title, source: server.source };
+    info.servers.push(entry);
+    const errorAll = (why: string) => {
+      entry.error = why;
+      for (const s of suites) for (const t of plans[s.id]) emit({ suite: s.id, server: server.id, test: t.id, status: "error", reason: why, anchors: t.anchors, ms: 0 });
+    };
+    const envKey = server.id.toUpperCase().replace(/[^A-Z0-9]/g, "_") + "_URL";
+    let started = false;
+    try {
+      let baseUrl = process.env[envKey];
+      if (!baseUrl) {
+        if (!server.def.start) throw new Error(`no ${envKey} and the server has no start()`);
+        log(`[${server.id}] starting…`);
+        started = true;
+        baseUrl = (await server.def.start()).baseUrl;
+      }
+      urls.set(server.id, baseUrl);
+      entry.baseUrl = baseUrl;
+      const caps = await readCaps(makeHttp(baseUrl, server.def.headers));
+      entry.software = caps.software;
+      entry.fhirVersion = caps.fhirVersion ?? server.def.fhirVersion;
+      log(`[${server.id}] ${baseUrl} · ${caps.software?.name ?? "?"} ${caps.software?.version ?? ""} · FHIR ${entry.fhirVersion}`);
+
+      for (const suite of suites) {
+        const t0 = Date.now();
+        let rs: Result[] = [];
+        try {
+          rs = await frameworks[suite.framework].run({
+            suite, runId, workDir: join(dir, "work", server.id, suite.id),
+            server: { id: server.id, dir: server.dir, baseUrl, caps, fhirVersion: entry.fhirVersion! },
+          });
+        } catch (e) { log(`[${server.id}] ${suite.id}: ${(e as Error).message}`); }
+        // every planned test ends with exactly one result; missing ones are errors, never silence
+        const got = new Map(rs.map(r => [r.test, r]));
+        for (const t of plans[suite.id]) emit(got.get(t.id) ?? { suite: suite.id, server: server.id, test: t.id, status: "error", reason: "no result reported", anchors: t.anchors, ms: 0 });
+        for (const r of rs) if (!plans[suite.id].some(t => t.id === r.test)) emit(r); // tests that appear only at run time
+        const mine = results.filter(r => r.suite === suite.id && r.server === server.id);
+        const c = (s: string) => mine.filter(r => r.status === s).length;
+        log(`[${server.id}] ${suite.id}: ${c("pass")} pass, ${c("fail")} fail, ${c("unsupported")} unsupported, ${c("skip")} skip, ${c("error")} error (${Date.now() - t0} ms)`);
+      }
+    } catch (e) {
+      errorAll((e as Error).message);
+    } finally {
+      if (started && server.def.stop && !process.env.FHIRTONE_KEEP) {
+        try { await server.def.stop(); } catch (e) { log(`[${server.id}] stop failed: ${(e as Error).message}`); }
+      }
+    }
+  }
+
+  info.finishedAt = new Date().toISOString();
+  writeFileSync(join(dir, "run.json"), JSON.stringify(info, null, 2));
+  writeFileSync(join(dir, "matrix.html"), renderMatrix(info, plans, results));
+  return { dir, info, results };
+}
