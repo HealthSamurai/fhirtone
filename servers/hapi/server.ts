@@ -9,7 +9,8 @@ export default defineServer(({ dir, log, http }) => ({
 
   async start() {
     log("docker compose up (hapi)…");
-    await $`docker compose -f ${dir}/docker-compose.yaml up -d`.quiet();
+    const up = await $`docker compose -f ${dir}/docker-compose.yaml up -d`.quiet().nothrow();
+    if (up.exitCode) throw new Error(`docker compose up: ${up.stderr.toString().trim().split("\n").pop()}`);
     const meta = `http://localhost:${port}/fhir/metadata`;
     for (let i = 0; i < 240; i++) {
       try { if ((await fetch(meta)).ok) break; } catch {}

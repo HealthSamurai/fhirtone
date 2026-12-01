@@ -2,6 +2,7 @@ name: fhirtone-hapi
 services:
   hapi:
     image: hapiproject/hapi:v8.8.0-1
+    network_mode: bridge   # no new docker network per run
     ports: ["${FHIRTONE_HAPI_PORT:-18090}:8080"]
     environment:
       hapi.fhir.fhir_version: R4
