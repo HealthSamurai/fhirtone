@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 420" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs>
+  <rect width="880" height="420" fill="#fff"/>
+  <text x="20" y="28" font-size="16" font-weight="bold">fhirtone run — one cell (module × server)</text>
+  <g font-weight="bold">
+    <text x="60" y="60">runner</text><text x="250" y="60">bun test (child)</text><text x="460" y="60">SDK preload</text><text x="640" y="60">adapter → server</text>
+  </g>
+  <g stroke="#bbb" stroke-dasharray="4 4"><line x1="80" y1="70" x2="80" y2="400"/><line x1="290" y1="70" x2="290" y2="400"/><line x1="500" y1="70" x2="500" y2="400"/><line x1="700" y1="70" x2="700" y2="400"/></g>
+  <g stroke="#555" marker-end="url(#a)" fill="none">
+    <line x1="80" y1="95" x2="698" y2="95"/>
+    <line x1="80" y1="140" x2="288" y2="140"/>
+    <line x1="290" y1="180" x2="498" y2="180"/>
+    <line x1="500" y1="215" x2="698" y2="215"/>
+    <line x1="290" y1="260" x2="498" y2="260"/>
+    <line x1="500" y1="295" x2="698" y2="295"/>
+    <line x1="500" y1="335" x2="288" y2="335"/>
+    <line x1="290" y1="375" x2="82" y2="375"/>
+  </g>
+  <rect x="90" y="78" width="420" height="16" fill="#fff"/><text x="95" y="90">1. GET /metadata → capabilities (once per server, cached)</text>
+  <rect x="90" y="122" width="190" height="16" fill="#fff"/><text x="95" y="134">2. spawn: bun test --preload</text>
+  <text x="95" y="157" fill="#666">env FHIRTONE_CELL=cell.json</text>
+  <rect x="300" y="163" width="190" height="16" fill="#fff"/><text x="305" y="175">3. preload reads cell.json</text>
+  <rect x="510" y="198" width="180" height="16" fill="#fff"/><text x="515" y="210">4. import adapter, connect()</text>
+  <rect x="300" y="243" width="195" height="16" fill="#fff"/><text x="305" y="255">5. test file: await connect()</text>
+  <text x="305" y="275" fill="#666">it.requires / skipIf by caps</text>
+  <rect x="510" y="278" width="180" height="16" fill="#fff"/><text x="515" y="290">6. sof.load / run / export</text>
+  <rect x="300" y="318" width="195" height="16" fill="#fff"/><text x="305" y="330">7. afterEach → results.ndjson</text>
+  <rect x="90" y="358" width="195" height="16" fill="#fff"/><text x="95" y="370">8. exit code + ndjson merged</text>
+</svg>
