@@ -1,34 +1,35 @@
-import { describe, test, beforeAll, expect } from "fhirtone";
+import { describe, test, expect } from "bun:test";
+import { server, requires } from "fhirtone";
 
 const patient = (family: string) => ({ resourceType: "Patient", name: [{ family, given: ["Test"] }], gender: "female", birthDate: "1990-02-03" });
 
-describe("Patient lifecycle", { needs: ["interaction:Patient.create", "interaction:Patient.read"] }, () => {
+requires("interaction:Patient.create", "interaction:Patient.read").describe("Patient lifecycle", () => {
   let id = "";
   let version = "";
 
-  test("create returns 201 with id, Location and meta.versionId", { anchors: ["http-create"] }, async ({ server, check }) => {
+  test("[http-create] create returns 201 with id, Location and meta.versionId", async () => {
     const r = await server.callPOST("/Patient", patient("CrudLifecycle"), { headers: { Prefer: "return=representation" } });
     expect(r.status).toBe(201);
     const body = r.json();
     expect(body.resourceType).toBe("Patient");
     expect(typeof body.id).toBe("string");
     id = body.id; version = body.meta?.versionId;
-    check("Location header points to the new resource", (r.headers.get("location") ?? "").includes(`Patient/${id}`), r.headers.get("location"));
-    check("meta.versionId is set", !!version, body.meta);
-    check("meta.lastUpdated is set", !!body.meta?.lastUpdated, body.meta);
+    expect(r.headers.get("location")).toContain(`Patient/${id}`);
+    expect(version).toBeTruthy();
+    expect(body.meta?.lastUpdated).toBeTruthy();
   });
 
-  test("read returns 200 and the same content", { anchors: ["http-read"] }, async ({ server, check }) => {
+  test("[http-read] read returns 200 and the same content", async () => {
     const r = await server.callGET(`/Patient/${id}`);
     expect(r.status).toBe(200);
     const body = r.json();
     expect(body.id).toBe(id);
     expect(body.name[0].family).toBe("CrudLifecycle");
     expect(body.birthDate).toBe("1990-02-03");
-    check("ETag header is W/\"<versionId>\"", r.headers.get("etag") === `W/"${body.meta?.versionId}"`, r.headers.get("etag"));
+    expect(r.headers.get("etag")).toBe(`W/"${body.meta?.versionId}"`);
   });
 
-  test("update returns 200 and increments versionId", { needs: ["interaction:Patient.update"], anchors: ["http-update"] }, async ({ server }) => {
+  requires("interaction:Patient.update").test("[http-update] update returns 200 and increments versionId", async () => {
     const r = await server.callPUT(`/Patient/${id}`, { ...patient("CrudUpdated"), id }, { headers: { Prefer: "return=representation" } });
     expect(r.status).toBe(200);
     const body = r.json();
@@ -36,13 +37,13 @@ describe("Patient lifecycle", { needs: ["interaction:Patient.create", "interacti
     expect(body.meta.versionId).not.toBe(version);
   });
 
-  test("vread returns the first version", { needs: ["interaction:Patient.vread"], anchors: ["http-vread"] }, async ({ server }) => {
+  requires("interaction:Patient.vread").test("[http-vread] vread returns the first version", async () => {
     const r = await server.callGET(`/Patient/${id}/_history/${version}`);
     expect(r.status).toBe(200);
     expect(r.json().name[0].family).toBe("CrudLifecycle");
   });
 
-  test("instance history lists both versions", { needs: ["interaction:Patient.history-instance"], anchors: ["http-history"] }, async ({ server }) => {
+  requires("interaction:Patient.history-instance").test("[http-history] instance history lists both versions", async () => {
     const r = await server.callGET(`/Patient/${id}/_history`);
     expect(r.status).toBe(200);
     const b = r.json();
@@ -51,62 +52,62 @@ describe("Patient lifecycle", { needs: ["interaction:Patient.create", "interacti
     expect(b.entry.length).toBe(2);
   });
 
-  test("update with a stale If-Match is 412", { needs: ["interaction:Patient.update"], anchors: ["http-concurrency"] }, async ({ server }) => {
+  requires("interaction:Patient.update").test("[http-concurrency] update with a stale If-Match is 412", async () => {
     const r = await server.callPUT(`/Patient/${id}`, { ...patient("CrudStale"), id }, { headers: { "If-Match": `W/"${version}"` } });
     expect(r.status).toBe(412);
   });
 
-  test("delete returns 200 or 204", { needs: ["interaction:Patient.delete"], anchors: ["http-delete"] }, async ({ server }) => {
+  requires("interaction:Patient.delete").test("[http-delete] delete returns 200 or 204", async () => {
     const r = await server.callDELETE(`/Patient/${id}`);
     expect([200, 204]).toContain(r.status);
   });
 
-  test("read after delete is 410 Gone", { needs: ["interaction:Patient.delete"], anchors: ["http-delete"] }, async ({ server }) => {
+  requires("interaction:Patient.delete").test("[http-delete] read after delete is 410 Gone", async () => {
     const r = await server.callGET(`/Patient/${id}`);
     expect(r.status).toBe(410);
   });
 });
 
-describe("errors", { needs: ["interaction:Patient.read"] }, () => {
-  test("read of an unknown id is 404 with OperationOutcome", { anchors: ["http-read"] }, async ({ server }) => {
+requires("interaction:Patient.read").describe("errors", () => {
+  test("[http-read] read of an unknown id is 404 with OperationOutcome", async () => {
     const r = await server.callGET("/Patient/fhirtone-does-not-exist-42");
     expect(r.status).toBe(404);
     expect(r.json().resourceType).toBe("OperationOutcome");
   });
 
-  test("create with a wrong resourceType in body is 400", { needs: ["interaction:Patient.create"], anchors: ["http-create"] }, async ({ server }) => {
+  requires("interaction:Patient.create").test("[http-create] create with a wrong resourceType in body is 400", async () => {
     const r = await server.callPOST("/Patient", { resourceType: "Observation", status: "final", code: { text: "x" } });
     expect(r.status).toBe(400);
   });
 
-  test("create of an invalid resource is 400 or 422 with OperationOutcome", { needs: ["interaction:Patient.create"], anchors: ["http-create"] }, async ({ server }) => {
+  requires("interaction:Patient.create").test("[http-create] create of an invalid resource is 400 or 422 with OperationOutcome", async () => {
     const r = await server.callPOST("/Patient", { resourceType: "Patient", gender: "not-a-gender" });
     expect([400, 422]).toContain(r.status);
     expect(r.json().resourceType).toBe("OperationOutcome");
   });
 
-  test("unknown resource type is 404 or 400", async ({ server }) => {
+  test("unknown resource type is 404 or 400", async () => {
     const r = await server.callGET("/NoSuchType/1");
     expect([400, 404]).toContain(r.status);
   });
 });
 
-describe("Prefer header", { needs: ["interaction:Patient.create"] }, () => {
-  test("return=minimal gives an empty body", { anchors: ["http-prefer"] }, async ({ server }) => {
+requires("interaction:Patient.create").describe("Prefer header", () => {
+  test("[http-prefer] return=minimal gives an empty body", async () => {
     const r = await server.callPOST("/Patient", patient("CrudMinimal"), { headers: { Prefer: "return=minimal" } });
     expect(r.status).toBe(201);
     expect(r.body.trim()).toBe("");
   });
 
-  test("return=OperationOutcome gives an OperationOutcome", { anchors: ["http-prefer"] }, async ({ server }) => {
+  test("[http-prefer] return=OperationOutcome gives an OperationOutcome", async () => {
     const r = await server.callPOST("/Patient", patient("CrudOO"), { headers: { Prefer: "return=OperationOutcome" } });
     expect(r.status).toBe(201);
     expect(r.json().resourceType).toBe("OperationOutcome");
   });
 });
 
-describe("transaction", { needs: ["admin.load"] }, () => {
-  test("transaction Bundle resolves urn:uuid references", { anchors: ["http-transaction"] }, async ({ server }) => {
+requires("admin.load").describe("transaction", () => {
+  test("[http-transaction] transaction Bundle resolves urn:uuid references", async () => {
     const r = await server.callPOST("/", {
       resourceType: "Bundle", type: "transaction",
       entry: [
