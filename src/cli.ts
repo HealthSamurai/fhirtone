@@ -12,11 +12,12 @@ if (cmd !== "run" && cmd !== "ls") {
   console.log(`usage:
   fhirtone ls                                     suites and servers in the registry / sources
   fhirtone run [suite…] [--server a,b]            run suites × servers, write report
-options: --config fhirtone.config.ts  --out dir  --registry <git url or path>`);
+options: --config fhirtone.config.ts  --out dir  --registry <git url or path>  --run-id <id>`);
   process.exit(cmd ? 1 : 0);
 }
 const configPath = resolve(flag("config") ?? "fhirtone.config.ts");
 const servers = flag("server")?.split(",");
+const runId = flag("run-id");
 const config = existsSync(configPath) ? (await import(configPath)).default : {};
 const baseDir = dirname(configPath);
 const outDir = resolve(baseDir, flag("out") ?? config.out ?? ".fhirtone/reports");
@@ -41,7 +42,7 @@ if (!sources.length) sources.push(".");
 
 const { run } = await import("./run");
 if (cmd === "ls") { console.log("ls needs a registry (--registry or config.registry)"); process.exit(1); }
-const r = await run({ sources, baseDir, outDir, suites: args, servers });
+const r = await run({ sources, baseDir, outDir, suites: args, servers, runId });
 const c = (s: string) => r.results.filter(x => x.status === s).length;
 console.log(`\n${r.results.length} results: ${c("pass")} pass, ${c("fail")} fail, ${c("unsupported")} unsupported, ${c("error")} error`);
 console.log(`report: ${join(r.dir, "matrix.html")}`);

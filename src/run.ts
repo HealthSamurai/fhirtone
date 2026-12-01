@@ -17,24 +17,45 @@ export interface RunOpts {
   suites?: string[];
   servers?: string[];
   log?: (m: string) => void;
+  /** fixed run id (a UI that started the run knows where to look); default = timestamp */
+  runId?: string;
 }
 
 export async function run(o: RunOpts) {
   const log = o.log ?? ((m: string) => console.error(m));
-  const runId = new Date().toISOString().replace(/[:.]/g, "-");
+  const runId = o.runId ?? new Date().toISOString().replace(/[:.]/g, "-");
   const dir = join(o.outDir, runId);
   mkdirSync(dir, { recursive: true });
-  const info: RunInfo = { runId, startedAt: new Date().toISOString(), fhirtone: "0.0.1", suites: [], servers: [] };
+  const info: RunInfo = { runId, status: "running", startedAt: new Date().toISOString(), fhirtone: "0.0.1", suites: [], servers: [] };
+  // Live progress for UIs: run.json is rewritten on every step, events.ndjson gets one line per event.
+  const eventsFile = join(dir, "events.ndjson");
+  writeFileSync(eventsFile, "");
+  const event = (e: Record<string, unknown>) => appendFileSync(eventsFile, JSON.stringify({ t: Date.now(), ...e }) + "\n");
+  const save = () => writeFileSync(join(dir, "run.json"), JSON.stringify(info, null, 2));
+  const log0 = log;
+  const logE = (m: string) => { log0(m); event({ type: "log", msg: m }); };
+  save();
+  try {
+    return await runInner();
+  } catch (e) {
+    info.status = "failed"; info.error = (e as Error).message; info.finishedAt = new Date().toISOString(); save();
+    logE(`run failed: ${info.error}`);
+    throw e;
+  }
 
+  async function runInner() {
+  const log = logE;
+
+  const urls = new Map<string, string>();
   const sources: SourceInfo[] = [];
   for (const s of o.sources) sources.push(await resolveSource(s, o.baseDir, join(o.outDir, "..", "cache")));
   const { suites: allSuites, servers: allServers } = await discover(sources, server => ({
     dir: server.dir, runId, log: m => log(`[${server.id}] ${m}`),
     http: () => { if (!urls.has(server.id)) throw new Error(`${server.id}: http() before start`); return makeHttp(urls.get(server.id)!, server.def.headers); },
   }));
-  const urls = new Map<string, string>();
   const suites = allSuites.filter(s => !o.suites?.length || o.suites.includes(s.id));
   const servers = allServers.filter(s => !o.servers?.length || o.servers.includes(s.id));
+  info.current = "planning"; save();
   log(`suites: ${suites.map(s => s.id).join(", ") || "none"} · servers: ${servers.map(s => s.id).join(", ") || "none"}`);
 
   // 1. plan — collect tests without any server
@@ -47,6 +68,8 @@ export async function run(o: RunOpts) {
     log(`plan ${s.id}: ${plans[s.id].length} tests`);
   }
   writeFileSync(join(dir, "plan.json"), JSON.stringify(plans, null, 2));
+  for (const sv of servers) info.servers.push({ id: sv.id, title: sv.def.title, source: sv.source });
+  save();
 
   const resultsFile = join(dir, "results.ndjson");
   writeFileSync(resultsFile, "");
@@ -55,8 +78,8 @@ export async function run(o: RunOpts) {
 
   // 2. servers — start (or take <ID>_URL), read CapabilityStatement, run every suite, stop what we started
   for (const server of servers) {
-    const entry: RunInfo["servers"][number] = { id: server.id, title: server.def.title, source: server.source };
-    info.servers.push(entry);
+    const entry = info.servers.find(e => e.id === server.id)!;
+    info.current = `${server.id}: starting`; save();
     const errorAll = (why: string) => {
       entry.error = why;
       for (const s of suites) for (const t of plans[s.id]) emit({ suite: s.id, server: server.id, test: t.id, status: "error", reason: why, anchors: t.anchors, ms: 0 });
@@ -76,15 +99,19 @@ export async function run(o: RunOpts) {
       const caps = await readCaps(makeHttp(baseUrl, server.def.headers));
       entry.software = caps.software;
       entry.fhirVersion = caps.fhirVersion ?? server.def.fhirVersion;
+      save();
       log(`[${server.id}] ${baseUrl} · ${caps.software?.name ?? "?"} ${caps.software?.version ?? ""} · FHIR ${entry.fhirVersion}`);
 
       for (const suite of suites) {
         const t0 = Date.now();
+        info.current = `${server.id}: ${suite.id}`; save();
+        event({ type: "cell", server: server.id, suite: suite.id, state: "running" });
         let rs: Result[] = [];
         try {
           rs = await frameworks[suite.framework].run({
             suite, runId, workDir: join(dir, "work", server.id, suite.id),
             server: { id: server.id, dir: server.dir, baseUrl, caps, fhirVersion: entry.fhirVersion! },
+            onTest: t => event({ type: "test", server: server.id, suite: suite.id, ...t }),
           });
         } catch (e) { log(`[${server.id}] ${suite.id}: ${(e as Error).message}`); }
         // every planned test ends with exactly one result; missing ones are errors, never silence
@@ -93,19 +120,24 @@ export async function run(o: RunOpts) {
         for (const r of rs) if (!plans[suite.id].some(t => t.id === r.test)) emit(r); // tests that appear only at run time
         const mine = results.filter(r => r.suite === suite.id && r.server === server.id);
         const c = (s: string) => mine.filter(r => r.status === s).length;
+        event({ type: "cell", server: server.id, suite: suite.id, state: "done" });
         log(`[${server.id}] ${suite.id}: ${c("pass")} pass, ${c("fail")} fail, ${c("unsupported")} unsupported, ${c("skip")} skip, ${c("error")} error (${Date.now() - t0} ms)`);
       }
     } catch (e) {
       errorAll((e as Error).message);
     } finally {
       if (started && server.def.stop && !process.env.FHIRTONE_KEEP) {
+        info.current = `${server.id}: stopping`; save();
         try { await server.def.stop(); } catch (e) { log(`[${server.id}] stop failed: ${(e as Error).message}`); }
       }
     }
   }
 
   info.finishedAt = new Date().toISOString();
-  writeFileSync(join(dir, "run.json"), JSON.stringify(info, null, 2));
+  info.status = "done"; info.current = undefined;
   writeFileSync(join(dir, "matrix.html"), renderMatrix(info, plans, results));
+  save();
+  event({ type: "done" });
   return { dir, info, results };
+  }
 }

@@ -8,7 +8,23 @@ import type { Cell, Framework, PlannedTest, Result, Suite } from "../types";
 const PRELOAD = resolve(import.meta.dir, "../preload.ts");
 const NO_MATCH = "__fhirtone_plan_only_matches_nothing__";
 
-async function bunTest(suite: Suite, workDir: string, cellJson: object, extra: string[]) {
+// bun test prints "(pass) a > b > title [12.00ms]" per test as it finishes
+const LINE = /^\((pass|fail|skip|todo)\) (.+?)(?: \[([\d.]+)(m?s)\])?$/;
+
+async function lines(stream: ReadableStream<Uint8Array>, onLine: (l: string) => void) {
+  let all = "", buf = "";
+  const dec = new TextDecoder();
+  for await (const chunk of stream) {
+    const s = dec.decode(chunk, { stream: true });
+    all += s; buf += s;
+    let i;
+    while ((i = buf.indexOf("\n")) >= 0) { onLine(buf.slice(0, i).replace(/\x1b\[[0-9;]*m/g, "")); buf = buf.slice(i + 1); }
+  }
+  if (buf) onLine(buf);
+  return all;
+}
+
+async function bunTest(suite: Suite, workDir: string, cellJson: object, extra: string[], onTest?: Cell["onTest"]) {
   mkdirSync(workDir, { recursive: true });
   const cellFile = join(workDir, "cell.json");
   const junit = join(workDir, "junit.xml");
@@ -18,7 +34,11 @@ async function bunTest(suite: Suite, workDir: string, cellJson: object, extra: s
     env: { ...process.env, FHIRTONE_CELL: cellFile },
     stdout: "pipe", stderr: "pipe",
   });
-  const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
+  const onLine = (l: string) => {
+    const m = onTest && l.match(LINE);
+    if (m) onTest!({ status: m[1], name: m[2], ms: m[3] ? Math.round(Number(m[3]) * (m[4] === "s" ? 1000 : 1)) : undefined });
+  };
+  const [out, err] = await Promise.all([lines(p.stdout, onLine), lines(p.stderr, onLine)]);
   await p.exited;
   writeFileSync(join(workDir, "bun-test.log"), out + err);
   if (!existsSync(junit)) throw new Error(`bun test produced no report (exit ${p.exitCode}): ${(out + err).trim().split("\n").slice(-5).join(" | ")}`);
@@ -43,7 +63,7 @@ export const bunFramework: Framework = {
     const { cases, log } = await bunTest(cell.suite, cell.workDir, {
       plan: false, sidecar,
       server: { ...cell.server, runId: cell.runId },
-    }, []);
+    }, [], cell.onTest);
     // Why a test was skipped: requires() notes, matched by title (test-level) or by describe title.
     const notes: { title: string; kind: string; reason?: string }[] = existsSync(sidecar) ? JSON.parse(readFileSync(sidecar, "utf8")) : [];
     const why = (c: JCase) => {

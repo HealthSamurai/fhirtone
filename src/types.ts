@@ -116,6 +116,8 @@ export interface Cell {
   server: { id: string; dir: string; baseUrl: string; caps: Capabilities; fhirVersion: string };
   runId: string;
   workDir: string;       // scratch dir for this cell (junit, sidecar)
+  /** live progress: called as each test finishes (from the framework's console output) */
+  onTest?: (t: { status: string; name: string; ms?: number }) => void;
 }
 export interface Framework {
   id: string;
@@ -137,6 +139,10 @@ export interface Result {
 }
 export interface RunInfo {
   runId: string;
+  status?: "running" | "done" | "failed";
+  /** what is happening right now, e.g. "hapi: fhir-search" */
+  current?: string;
+  error?: string;
   startedAt: string;
   finishedAt?: string;
   fhirtone: string;
