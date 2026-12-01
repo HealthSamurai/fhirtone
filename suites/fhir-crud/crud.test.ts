@@ -118,9 +118,9 @@ requires("admin.load").describe("transaction", () => {
     expect(r.status).toBe(200);
     const b = r.json();
     expect(b.type).toBe("transaction-response");
-    const patLoc = b.entry[0].response.location as string;
-    const obsLoc = b.entry[1].response.location as string;
-    const obs = (await server.callGET("/" + obsLoc.split("/_history")[0])).json();
-    expect(obs.subject.reference).toBe(patLoc.split("/_history")[0]);
+    const ref = (loc: string) => loc.replace(/^.*?\/?([A-Z][A-Za-z]+\/[^/]+)(\/_history.*)?$/, "$1"); // "Patient/123"
+    const patRef = ref(b.entry[0].response.location);
+    const obs = (await server.callGET("/" + ref(b.entry[1].response.location))).json();
+    expect(obs.subject.reference).toBe(patRef);
   });
 });
