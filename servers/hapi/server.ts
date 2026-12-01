@@ -1,0 +1,33 @@
+import { defineServer, type Resource } from "fhirtone";
+import { $ } from "bun";
+
+const port = process.env.FHIRTONE_HAPI_PORT ?? "18090";
+
+export default defineServer(({ dir, log, http }) => ({
+  title: "HAPI FHIR JPA 8.8.0",
+  fhirVersion: "4.0.1",
+
+  async start() {
+    log("docker compose up (hapi)…");
+    await $`docker compose -f ${dir}/docker-compose.yaml up -d`.quiet();
+    const meta = `http://localhost:${port}/fhir/metadata`;
+    for (let i = 0; i < 240; i++) {
+      try { if ((await fetch(meta)).ok) break; } catch {}
+      await Bun.sleep(1000);
+    }
+    return { baseUrl: `http://localhost:${port}/fhir` };
+  },
+  async stop() {
+    await $`docker compose -f ${dir}/docker-compose.yaml down -v`.quiet();
+  },
+
+  admin: {
+    async load(resources: Resource[]) {
+      const r = await http().callPOST("/", {
+        resourceType: "Bundle", type: "transaction",
+        entry: resources.map(res => ({ resource: res, request: { method: "PUT", url: `${res.resourceType}/${res.id}` } })),
+      });
+      if (r.status >= 300) throw new Error(`load: ${r.status} ${r.body.slice(0, 300)}`);
+    },
+  },
+}));

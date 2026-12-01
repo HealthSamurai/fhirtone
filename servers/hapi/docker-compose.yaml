@@ -1,0 +1,11 @@
+name: fhirtone-hapi
+services:
+  hapi:
+    image: hapiproject/hapi:v8.8.0-1
+    ports: ["${FHIRTONE_HAPI_PORT:-18090}:8080"]
+    environment:
+      hapi.fhir.fhir_version: R4
+      hapi.fhir.allow_external_references: "true"
+      hapi.fhir.allow_multiple_delete: "true"
+      hapi.fhir.reuse_cached_search_results_millis: "-1"
+      hapi.fhir.client_id_strategy: ANY
