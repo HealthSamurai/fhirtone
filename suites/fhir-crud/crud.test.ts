@@ -124,3 +124,15 @@ requires("admin.load").describe("transaction", () => {
     expect(obs.subject.reference).toBe(patRef);
   });
 });
+
+// Needs an empty server: only runs where the server can be wiped.
+requires("admin.reset", "interaction:Patient.history-type").describe("type history on an empty server", () => {
+  test("[http-history] _history on a type lists exactly what was written", async () => {
+    await server.admin.reset();
+    await server.callPOST("/Patient", patient("HistA"));
+    await server.callPOST("/Patient", patient("HistB"));
+    const b = (await server.callGET("/Patient/_history")).json();
+    expect(b.type).toBe("history");
+    expect(b.entry.length).toBe(2);
+  });
+});
