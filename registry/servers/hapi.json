@@ -1,0 +1,7 @@
+{
+  "repo": "git+file:///Users/niquola/fhirtone-server-hapi",
+  "ref": "main",
+  "title": "HAPI FHIR JPA 8.8.0",
+  "owner": "fhirtone",
+  "tags": ["docker", "open-source"]
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fhirtone registry entry",
+  "type": "object",
+  "required": ["repo", "title", "owner"],
+  "properties": {
+    "repo":   { "type": "string", "description": "git URL (git+https://… or git+file://…)" },
+    "ref":    { "type": "string", "default": "main" },
+    "title":  { "type": "string" },
+    "owner":  { "type": "string", "description": "person or organisation responsible" },
+    "spec":   { "type": "object", "properties": { "canonical": { "type": "string" }, "version": { "type": "string" } } },
+    "tags":   { "type": "array", "items": { "type": "string" } },
+    "public": { "type": "object", "description": "servers only: a public endpoint anyone may test", "properties": { "url": { "type": "string" } } }
+  }
+}
