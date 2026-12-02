@@ -23,6 +23,9 @@ export interface TestCtx {
   expect: typeof bunExpect;
   /** 2xx → the parsed body; otherwise a SetupError (the test ends as "error", not "fail"). */
   ok<T = any>(r: FHIRResponse): T;
+  /** Matcho-style check (src/match.ts), fails the test listing every mismatch:
+   *  ctx.match(r, { status: 201, headers: { location: "#Patient/" }, body: { meta: { versionId: "present?" } } }) */
+  match(actual: unknown, pattern: unknown): void;
   /** End the test as "unsupported" with this reason. */
   unsupported(why: string): never;
   /** Retry fn until it does not throw (default 10 s, every 500 ms); then rethrow the last error. */
@@ -57,12 +60,19 @@ export interface TestDef {
   test(ctx: TestCtx): unknown | Promise<unknown>;
 }
 
-/** Setup shared by tests: runs once per server, on first use. Failure → the tests that need it are "error". */
+/** Setup shared by tests: runs once per server, on first use. Failure → the tests that need it are "error".
+ *  Steps, in this order, each optional:
+ *    truncate  — delete all resources of these types first
+ *    resources — create these resources, in key order. A reference "@key" points to an earlier one and is
+ *                replaced with "Type/<id the server gave>". Created resources come back by key: ctx.deps.<fixture>.<key>
+ *    setup     — any code; it sees the created resources in ctx.resources. Its return value (if any) is the result. */
 export interface FixtureDef {
   title?: string;
   features?: string[];
   deps?: string[];
-  setup(ctx: TestCtx): unknown | Promise<unknown>;
+  truncate?: string[];
+  resources?: Record<string, Resource>;
+  setup?(ctx: TestCtx & { resources: Record<string, Resource> }): unknown | Promise<unknown>;
 }
 
 

@@ -1,7 +1,8 @@
 // FHIR R4 RESTful API: create / read / vread / update / delete / history, errors, Prefer, transaction.
 // One flat level of tests: id → { title, features?, deps?, after?, test(ctx) }. Everything comes in ctx:
 //   ctx.server  — the server under test (exact interactions: create/read/…/request; calls are recorded)
-//   ctx.expect  — bun's expect
+//   ctx.match   — Aidbox Matcho-style partial match: ctx.match(r, { status: 200, body: { id: "present?" } })
+//   ctx.expect  — bun's expect, for anything else
 //   ctx.gen     — test data: ctx.gen.patient({ gender: "male" }) → a valid Patient, unique per run
 //   ctx.deps.X  — what test or fixture X returned (X listed in deps runs first; if it did not pass → skip)
 //   after: [X]  — run after X whatever its result (order only)
@@ -16,8 +17,15 @@ export default {
 
   fixtures: {
     // An empty Patient table: for tests that count what is there.
-    "empty-patients": {
-      setup: async ctx => { await ctx.server.truncate(["Patient"]); },
+    "empty-patients": { truncate: ["Patient"] },
+
+    // Resources as data: created in this order; "@pt" becomes "Patient/<id the server gave>".
+    chart: {
+      resources: {
+        pt:  { resourceType: "Patient", name: [{ family: "Chart", given: ["Test"] }], gender: "male" },
+        enc: { resourceType: "Encounter", status: "finished", class: { system: "http://terminology.hl7.org/CodeSystem/v3-ActCode", code: "AMB" }, subject: { reference: "@pt" } },
+        hr:  { resourceType: "Observation", status: "final", code: { text: "heart rate" }, subject: { reference: "@pt" }, encounter: { reference: "@enc" } },
+      },
     },
   },
 
@@ -27,12 +35,11 @@ export default {
       features: ["interaction:Patient.create"],
       test: async ctx => {
         const r = await ctx.server.create(ctx.gen.patient(), representation);
-        ctx.expect(r.status).toBe(201);
-        ctx.expect(r.body.resourceType).toBe("Patient");
-        ctx.expect(typeof r.body.id).toBe("string");
-        ctx.expect(r.headers.get("location")).toContain(`Patient/${r.body.id}`);
-        ctx.expect(r.body.meta?.versionId).toBeTruthy();
-        ctx.expect(r.body.meta?.lastUpdated).toBeTruthy();
+        ctx.match(r, {
+          status: 201,
+          headers: { location: `#Patient/${r.body?.id}` },
+          body: { resourceType: "Patient", id: "not-blank?", meta: { versionId: "present?", lastUpdated: "present?" } },
+        });
         return r.body;                      // → ctx.deps.create in the tests below
       },
     },
@@ -44,11 +51,11 @@ export default {
       test: async ctx => {
         const pt = ctx.deps.create;
         const r = await ctx.server.read("Patient", pt.id);
-        ctx.expect(r.status).toBe(200);
-        ctx.expect(r.body.id).toBe(pt.id);
-        ctx.expect(r.body.name[0].family).toBe(pt.name[0].family);
-        ctx.expect(r.body.birthDate).toBe(pt.birthDate);
-        ctx.expect(r.headers.get("etag")).toContain(pt.meta.versionId);
+        ctx.match(r, {
+          status: 200,
+          headers: { etag: `#${pt.meta.versionId}` },
+          body: { id: pt.id, name: [{ family: pt.name[0].family }], birthDate: pt.birthDate },
+        });
       },
     },
 
@@ -84,10 +91,7 @@ export default {
       deps: ["create", "update"],
       test: async ctx => {
         const r = await ctx.server.history("Patient", ctx.deps.create.id);
-        ctx.expect(r.status).toBe(200);
-        ctx.expect(r.body.resourceType).toBe("Bundle");
-        ctx.expect(r.body.type).toBe("history");
-        ctx.expect(r.body.entry.length).toBe(2);
+        ctx.match(r, { status: 200, body: { resourceType: "Bundle", type: "history", entry: { $length: 2 } } });
       },
     },
 
@@ -128,8 +132,7 @@ export default {
       features: ["interaction:Patient.read"],
       test: async ctx => {
         const r = await ctx.server.read("Patient", ctx.gen.uid("does-not-exist-"));
-        ctx.expect(r.status).toBe(404);
-        ctx.expect(r.body?.resourceType).toBe("OperationOutcome");
+        ctx.match(r, { status: 404, body: { resourceType: "OperationOutcome" } });
       },
     },
 
@@ -148,8 +151,7 @@ export default {
       features: ["interaction:Patient.create"],
       test: async ctx => {
         const r = await ctx.server.create(ctx.gen.patient({ gender: "not-a-gender" }));
-        ctx.expect([400, 422]).toContain(r.status);
-        ctx.expect(r.body?.resourceType).toBe("OperationOutcome");
+        ctx.match(r, { status: { $enum: [400, 422] }, body: { resourceType: "OperationOutcome" } });
       },
     },
 
@@ -196,6 +198,17 @@ export default {
         const [obsType, obsId] = ref(r.body.entry[1].response.location).split("/");
         const obs = ctx.ok(await ctx.server.read(obsType, obsId));
         ctx.expect(obs.subject.reference).toBe(ref(r.body.entry[0].response.location));
+      },
+    },
+
+    "read-references": {
+      title: "[http-read] references are stored as written",
+      features: ["interaction:Observation.read"],
+      deps: ["chart"],
+      test: async ctx => {
+        const { pt, enc, hr } = ctx.deps.chart;
+        const r = await ctx.server.read("Observation", hr.id);
+        ctx.match(r, { status: 200, body: { subject: { reference: `Patient/${pt.id}` }, encounter: { reference: `Encounter/${enc.id}` } } });
       },
     },
 

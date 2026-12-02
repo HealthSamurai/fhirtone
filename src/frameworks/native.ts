@@ -7,6 +7,9 @@ import { anchorsOf } from "../junit";
 import { recordFetch } from "../http";
 import { unmet } from "../caps";
 import { makeGen } from "../gen";
+import { match, explain } from "../match";
+
+class MatchError extends Error { name = "MatchError"; }
 import { SetupError, Unsupported, type FixtureDef, type TestCtx, type TestDef, type TestSuite } from "../suite";
 import type { FHIRServer, FHIRResponse } from "../server";
 import type { Cell, Exchange, Framework, PlannedTest, Result, Resource, Suite } from "../types";
@@ -75,6 +78,10 @@ export const nativeFramework: Framework = {
           if (r.status >= 200 && r.status < 300) return r.body as T;
           throw new SetupError(`${r.response?.url ?? ""} → ${r.status}${r.text ? ": " + r.text.slice(0, 300) : ""}`);
         },
+        match(actual: unknown, pattern: unknown) {
+          const ms = match(actual, pattern);
+          if (ms.length) throw new MatchError(`match: ${ms.length} mismatch${ms.length > 1 ? "es" : ""}\n${explain(ms)}`);
+        },
         unsupported(why: string): never { throw new Unsupported(why); },
         async eventually<T>(fn: () => Promise<T>, o: { timeoutMs?: number; everyMs?: number } = {}): Promise<T> {
           const until = Date.now() + (o.timeoutMs ?? 10_000);
@@ -122,7 +129,7 @@ export const nativeFramework: Framework = {
           const timeout = new Promise<never>((_, rej) => { timer = setTimeout(() => { ac.abort(); rej(new Error(`timeout after ${ms} ms`)); }, ms); });
           const ctx = makeCtx(ex, deps, ac.signal, notes);
           try {
-            const value = await Promise.race([Promise.resolve(t ? t.def.test(ctx) : fx!.setup(ctx)), timeout]);
+            const value = await Promise.race([Promise.resolve(t ? t.def.test(ctx) : runFixture(fx!, ctx)), timeout]);
             out = { status: "pass", value };
           } finally { clearTimeout(timer); }
         }
@@ -151,6 +158,38 @@ export const nativeFramework: Framework = {
     return flat.map(f => results.find(r => r.test === f.id)!).filter(Boolean);
   },
 };
+
+/** truncate → resources (in key order, "@key" references resolved) → setup. */
+async function runFixture(fx: FixtureDef, ctx: TestCtx): Promise<unknown> {
+  if (fx.truncate?.length) await ctx.server.truncate(fx.truncate);
+  const created: Record<string, Resource> = {};
+  for (const [key, res] of Object.entries(fx.resources ?? {})) {
+    const body = resolveRefs(structuredClone(res), created, key);
+    const r = await ctx.server.create(body, { headers: { Prefer: "return=representation" } });
+    if (r.status < 200 || r.status >= 300) throw new SetupError(`resources.${key}: create ${body.resourceType} → ${r.status}${r.text ? ": " + r.text.slice(0, 300) : ""}`);
+    created[key] = r.body?.id ? r.body : ctx.ok(await ctx.server.read(body.resourceType, (r.headers.get("location") ?? "").replace(/\/_history.*$/, "").split("/").pop()!));
+  }
+  if (!fx.setup) return created;
+  const value = await fx.setup(Object.assign(ctx, { resources: created }));
+  return value === undefined ? created : value;
+}
+
+/** Replace { reference: "@key" } with { reference: "Type/id" } of an already created resource. */
+function resolveRefs<T>(v: T, created: Record<string, Resource>, at: string): T {
+  if (Array.isArray(v)) return v.map(x => resolveRefs(x, created, at)) as T;
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    for (const k of Object.keys(o)) {
+      const x = o[k];
+      if (k === "reference" && typeof x === "string" && x.startsWith("@")) {
+        const t = created[x.slice(1)];
+        if (!t) throw new SetupError(`resources.${at}: "${x}" is not an earlier resource of this fixture`);
+        o[k] = `${t.resourceType}/${t.id}`;
+      } else o[k] = resolveRefs(x, created, at);
+    }
+  }
+  return v;
+}
 
 /** The assertion message plus the first stack line inside the suite (not fhirtone's own frames). */
 function cleanStack(e: Error): string {
