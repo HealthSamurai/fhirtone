@@ -11,3 +11,5 @@ Checks for each code change: `bun test src`, `tsc -p .`, and local sof-js runs o
 4. **Readiness** — A hung metadata fetch blocked the entire run past the startup deadline. Bound the probe and retry interval to the deadline and signal cancellation to the adapter (8189871). Rejected adding backoff knobs: they would not bound a stuck request.
 
 5. **Generated test data** — Every test and fixture reset the same counter, producing duplicate ids and patient names. Allocate one independently tagged generator per suite/server cell (71dc454); verified uniqueness across fixture, test and cell boundaries. Rejected adding new resource factories without a suite needing them.
+
+6. **Read-only evidence** — A write after the 200th recorded exchange escaped detection, as did a POST with `/_search` only in its query. Audit the requested method and path at dispatch, independent of report truncation and fixture setup (3694ae9). Rejected lifting the trace cap: larger reports do not enforce the contract.
