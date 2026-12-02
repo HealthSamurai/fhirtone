@@ -62,18 +62,28 @@ export abstract class FHIRServer {
 
   /** Resolve when fetch("metadata") answers 200; throw after timeoutMs. */
   async ready(opts: { timeoutMs?: number } = {}): Promise<void> {
-    const until = Date.now() + (opts.timeoutMs ?? 300_000);
-    let last = "";
-    while (Date.now() < until) {
-      try {
-        const r = await this.fetch("metadata", { headers: { accept: "application/fhir+json" } });
-        await r.body?.cancel();
-        if (r.status === 200) return;
-        last = `status ${r.status}`;
-      } catch (e) { last = (e as Error).message; }
-      await Bun.sleep(1000);
-    }
-    throw new Error(`${this.id}: not ready after ${opts.timeoutMs ?? 300_000} ms (${last})`);
+    const ms = opts.timeoutMs ?? 300_000;
+    const until = Date.now() + ms;
+    let last = "metadata request did not complete";
+    const ac = new AbortController();
+    let timer: Timer | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => { reject(new Error(`${this.id}: not ready after ${ms} ms (${last})`)); ac.abort(); }, ms);
+    });
+    try {
+      await Promise.race([deadline, (async () => {
+        while (!ac.signal.aborted && Date.now() < until) {
+          try {
+            const r = await this.fetch("metadata", { headers: { accept: "application/fhir+json" }, signal: ac.signal });
+            await r.body?.cancel();
+            if (r.status === 200) return;
+            last = `status ${r.status}`;
+          } catch (e) { last = (e as Error).message; }
+          if (!ac.signal.aborted) await Bun.sleep(Math.max(0, Math.min(1000, until - Date.now())));
+        }
+        throw new Error(`${this.id}: not ready after ${ms} ms (${last})`);
+      })()]);
+    } finally { clearTimeout(timer); ac.abort(); }
   }
 
   /** Name and version from CapabilityStatement.software. */

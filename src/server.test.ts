@@ -34,3 +34,15 @@ test('search helper returns all match pages or reports an incomplete search', as
   server.fetch = async () => Response.json({ resourceType: 'OperationOutcome' });
   await expect(server.resources.search('Patient')).rejects.toThrow('not a searchset');
 });
+
+test('readiness deadline aborts a pending metadata request, even if the adapter ignores abort', async () => {
+  let signal: AbortSignal | undefined;
+  class Unresponsive extends FHIRServer {
+    fetch(_path: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+      signal = init?.signal ?? undefined;
+      return new Promise(() => {});
+    }
+  }
+  await expect(new Unresponsive().ready({ timeoutMs: 20 })).rejects.toThrow('not ready after 20 ms');
+  expect(signal?.aborted).toBe(true);
+});
