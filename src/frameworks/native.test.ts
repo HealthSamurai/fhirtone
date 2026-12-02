@@ -30,3 +30,16 @@ test('generated IDs do not collide across contexts or suite cells', async () => 
   expect(ids).toHaveLength(6);
   expect(new Set(ids).size).toBe(6);
 });
+
+test('readOnly auditing survives the evidence cap and checks the requested path', async () => {
+  const results = await runNative(`export default { config: { json: false }, tests: {
+    late: { title: 'late', readOnly: true, test: async ctx => {
+      for (let i=0; i<200; i++) await ctx.server.fetch('metadata');
+      await ctx.server.fetch('Patient', {method:'POST'});
+    } },
+    query: { title: 'query', readOnly: true, test: ctx => ctx.server.fetch('Patient?value=/_search', {method:'POST'}) },
+    search: { title: 'search', readOnly: true, test: ctx => ctx.server.fetch('Patient/_search?x=1', {method:'POST'}) },
+  } }`);
+  expect(results.map(r => r.status)).toEqual(['fail', 'fail', 'pass']);
+  expect(results[0].exchanges).toHaveLength(200);
+});

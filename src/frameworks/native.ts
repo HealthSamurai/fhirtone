@@ -96,9 +96,12 @@ export const nativeFramework: Framework = {
     // A cell has one generator: fixtures and tests must not restart its counter.
     const gen = makeGen(crypto.randomUUID());
     /** ctx for one test or fixture; its server records calls into `ex`. */
-    const makeCtx = (ex: Exchange[], fixtures: Record<string, unknown>, signal: AbortSignal, notes: string[], data: Record<string, any>): TestCtx => {
+    const makeCtx = (ex: Exchange[], fixtures: Record<string, unknown>, signal: AbortSignal, notes: string[], data: Record<string, any>, audit?: (method: string, url: string) => void): TestCtx => {
       const s = Object.create(server) as FHIRServer;
-      const raw = fhirDefaults(recordFetch(server.fetch.bind(server), x => { if (ex.length < 200) ex.push(x); track(x); }));
+      const raw = fhirDefaults(recordFetch((input, init) => {
+        audit?.((init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase(), input instanceof Request ? input.url : String(input));
+        return server.fetch(input, init);
+      }, x => { if (ex.length < 200) ex.push(x); track(x); }));
       s.fetch = def.config?.json === false ? raw : withJsonBody(raw);
       return {
         server: s, expect, fixtures, signal, is, gen,
@@ -132,11 +135,11 @@ export const nativeFramework: Framework = {
     type Out = { status: Result["status"]; value?: unknown; reason?: string; message?: string; ex?: Exchange[] };
 
     /** Call fn(ctx) with a timeout; ctx records HTTP calls into ex. */
-    const call = async (fn: (ctx: TestCtx) => unknown, fx: Record<string, unknown>, ex: Exchange[], notes: string[], ms: number, data: Record<string, any> = def.data ?? {}) => {
+    const call = async (fn: (ctx: TestCtx) => unknown, fx: Record<string, unknown>, ex: Exchange[], notes: string[], ms: number, data: Record<string, any> = def.data ?? {}, audit?: (method: string, url: string) => void) => {
       const ac = new AbortController();
       let timer: Timer | undefined;
       const timeout = new Promise<never>((_, rej) => { timer = setTimeout(() => { ac.abort(); rej(new Error(`timeout after ${ms} ms`)); }, ms); });
-      try { return await Promise.race([Promise.resolve(fn(makeCtx(ex, fx, ac.signal, notes, data))), timeout]); }
+      try { return await Promise.race([Promise.resolve(fn(makeCtx(ex, fx, ac.signal, notes, data, audit))), timeout]); }
       finally { clearTimeout(timer); }
     };
 
@@ -188,6 +191,11 @@ export const nativeFramework: Framework = {
       const t0 = performance.now();
       const ex: Exchange[] = [];
       const notes: string[] = [];
+      let wrote: string | undefined;
+      const audit = (method: string, url: string) => {
+        const absolute = new URL(url, cell.server.baseUrl.replace(/\/?$/, "/")).href;
+        if (!wrote && !isRead(method, absolute, def.config?.safe)) wrote = `${method} ${absolute}`;
+      };
       let out: Out;
       try {
         const why = missing(t.features, notes);
@@ -195,7 +203,7 @@ export const nativeFramework: Framework = {
         else {
           const got = await fixturesFor(t.def.fixtures ?? [], [], ex);
           out = "blocked" in got ? got.blocked
-            : { status: "pass", value: await call(ctx => t.def.test(ctx), got.values, ex, notes, t.def.timeoutMs ?? 30_000, { ...def.data, ...t.def.data }) };
+            : { status: "pass", value: await call(ctx => t.def.test(ctx), got.values, ex, notes, t.def.timeoutMs ?? 30_000, { ...def.data, ...t.def.data }, t.def.readOnly ? audit : undefined) };
         }
       } catch (e) {
         const err = e as Error;
@@ -203,10 +211,7 @@ export const nativeFramework: Framework = {
           : e instanceof SetupError ? { status: "error", reason: err.message, message: err.stack }
           : { status: "fail", message: cleanStack(err) };
       }
-      if (t.def.readOnly && out.status === "pass") {
-        const w = ex.find(x => !x.note && !isRead(x, def.config?.safe));
-        if (w) out = { status: "fail", reason: "readOnly test wrote", message: `readOnly test sent ${w.method} ${w.url}` };
-      }
+      if (wrote && out.status === "pass") out = { status: "fail", reason: "readOnly test wrote", message: `readOnly test sent ${wrote}` };
       done.set(id, out);
       {
         const r: Result = {
@@ -249,8 +254,8 @@ function withJsonBody(f: (i: RequestInfo | URL, init?: RequestInit) => Promise<R
 }
 
 /** A request without side effects: GET, HEAD, OPTIONS, POST to _search, or a POST the suite declared safe. */
-const isRead = (x: Exchange, safe: RegExp[] = []) => ["GET", "HEAD", "OPTIONS"].includes(x.method.toUpperCase()) ||
-  (x.method.toUpperCase() === "POST" && [/\/_search(\?|$)/, ...safe].some(re => re.test(x.url)));
+const isRead = (method: string, url: string, safe: RegExp[] = []) => ["GET", "HEAD", "OPTIONS"].includes(method) ||
+  (method === "POST" && (new URL(url).pathname.endsWith("/_search") || safe.some(re => new RegExp(re).test(url))));
 
 /** Default headers for FHIR: accept application/fhir+json, and the same content-type when there is a body.
  *  Headers given by the caller win. */
