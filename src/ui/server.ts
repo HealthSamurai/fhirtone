@@ -6,7 +6,8 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { PAGE } from "./page";
-import { openStore, serverVersion, type CellRecord } from "../store";
+import { project } from "./project";
+import { openStore } from "../store";
 
 const argv = process.argv.slice(2);
 const flag = (n: string) => { const i = argv.indexOf(`--${n}`); return i < 0 ? undefined : argv[i + 1]; };
@@ -70,38 +71,7 @@ async function runData(id: string) {
   return { ...d, results: d.results.map(({ exchanges, ...r }) => r), info: { ...d.info, status: statusOf(id, d.info) }, running: live.has(id) };
 }
 
-// Results across runs. `pick` = columns: "hapi" (latest of every suite) or "hapi@<runId>" (that run).
-// The same server may appear twice with different runs to compare versions.
-async function results(pick: string[]) {
-  const all = await store.cells();
-  const servers = [...new Set(all.map(c => c.server))].sort();
-  const versions: Record<string, { runId: string; at: string; label: string; suites: string[] }[]> = {};
-  for (const c of all) {
-    const list = (versions[c.server] ??= []);
-    let v = list.find(x => x.runId === c.runId);
-    if (!v) list.push(v = { runId: c.runId, at: c.finishedAt ?? c.startedAt, label: serverVersion(c), suites: [] });
-    v.suites.push(c.suite);
-  }
-  const cols = (pick.length ? pick : servers).map(p => {
-    const [server, runId] = p.split("@");
-    const cells: Record<string, CellRecord> = {};
-    for (const c of all) if (c.server === server && (!runId || c.runId === runId) && !cells[c.suite]) cells[c.suite] = c; // newest first
-    return { key: p, server, runId: runId ?? null, cells };
-  }).filter(c => Object.keys(c.cells).length);
-  // rows: per suite, the plan of the newest run among the chosen cells
-  const suites: Record<string, { plan: any[]; source?: any; runId: string }> = {};
-  const runs = new Map<string, Awaited<ReturnType<typeof store.getRun>>>();
-  const getRun = async (id: string) => { if (!runs.has(id)) runs.set(id, await store.getRun(id)); return runs.get(id)!; };
-  const res: any[] = [];
-  for (const col of cols) for (const c of Object.values(col.cells)) {
-    for (const { exchanges, ...r } of await store.results(c.runId, c.suite, c.server)) res.push({ ...r, col: col.key, calls: exchanges?.length ?? 0 });
-    if (!suites[c.suite] || suites[c.suite].runId < c.runId) {
-      const d = await getRun(c.runId);
-      suites[c.suite] = { plan: d?.plan[c.suite] ?? [], source: d?.info.suites.find(s => s.id === c.suite)?.source, runId: c.runId };
-    }
-  }
-  return { servers, versions, cols, suites, results: res };
-}
+const results = (pick: string[]) => project(store, pick);
 
 // One test across the chosen columns: the test source and, per column, the result with its HTTP calls.
 async function testDetail(suite: string, test: string, pick: string[]) {
@@ -164,7 +134,7 @@ Bun.serve({
     const url = new URL(req.url);
     const p = url.pathname;
     if (p === "/" || p === "/results" || p === "/runs" || p === "/new" || p === "/test" || p.startsWith("/run/")) return new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8" } });
-    if (p === "/app.js" || p === "/app.css") return new Response(Bun.file(join(import.meta.dir, p.slice(1))), { headers: { "content-type": p.endsWith(".js") ? "text/javascript" : "text/css", "cache-control": "no-cache" } });
+    if (["/app.js", "/spec.js", "/app.css"].includes(p)) return new Response(Bun.file(join(import.meta.dir, p.slice(1))), { headers: { "content-type": p.endsWith(".js") ? "text/javascript" : "text/css", "cache-control": "no-cache" } });
     if (p === "/api/catalog") return json(await catalog());
     if (p === "/api/runs" && req.method === "GET") return json(await listRuns());
     if (p === "/api/results") return json(await results((url.searchParams.get("pick") ?? "").split(",").filter(Boolean)));

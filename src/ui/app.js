@@ -51,21 +51,15 @@ setInterval(liveBadge, 5000);
 // ---------------- Results ----------------
 const pickOf = () => (new URLSearchParams(location.search).get("pick") || "").split(",").filter(Boolean);
 const resHref = pick => "/results" + (pick.length ? "?pick=" + encodeURIComponent(pick.join(",")) : "");
-function setPick(p) { history.replaceState(null, "", resHref(p)); loadResults(); }
+function setPick(p) { go(resHref(p)); }
 const vlabel = v => fmtT(v.at) + " — " + v.label;
 
 async function showResults() {
-  $("main").innerHTML = '<div class="row"><div><h1>Results</h1><div class="sub">Each column is a server. By default it shows the latest result of every suite; pick a run to see an older version, or add the same server twice to compare.</div></div></div>' +
-    '<div class="card"><h2>Columns</h2><div class="picker" id="cols"></div></div>' +
-    '<div class="card"><div class="tools" id="tools"></div><div id="mx"><div class="empty">loading…</div></div></div>';
-  await loadResults();
-}
-
-async function loadResults() {
-  const d = await api("/api/results?pick=" + encodeURIComponent(pickOf().join(",")));
+  const pick = pickOf().join(",");
+  const d = await api("/api/results?pick=" + encodeURIComponent(pick));
   S.res = d;
-  S.by = new Map(d.results.map(r => [r.suite + "|" + r.test + "|" + r.col, r]));
-  drawCols(); drawTools(); drawMatrix();
+  $("main").innerHTML = '<div class="eyebrow">Conformance report</div><h1>Specification coverage</h1><p class="sub">Pass rates by specification section. Select a section to inspect its tests.</p><div id="spec"></div><details class="card"><summary>Compare run versions</summary><div class="picker" id="cols"></div></details>';
+  drawSpec(d); drawCols();
 }
 
 function colCounts(c) { const n = {}; for (const cell of Object.values(c.cells)) for (const [k, v] of Object.entries(cell.counts || {})) n[k] = (n[k] || 0) + v; return n; }
@@ -86,84 +80,6 @@ function drawCols() {
   $("#cols").innerHTML = d.servers.length ? d.cols.map(card).join("") + add : '<div class="empty">No results yet. ' + link("/new", "Start a run →") + '</div>';
 }
 
-// rows the current filter keeps
-function rowsOf(filter, q) {
-  const d = S.res, out = [];
-  for (const [sid, su] of Object.entries(d.suites).sort()) for (const t of su.plan) {
-    if (q && !(t.id.toLowerCase().includes(q))) continue;
-    const st = d.cols.map(c => S.by.get(sid + "|" + t.id + "|" + c.key)?.status);
-    const keep = filter === "all" ? true
-      : filter === "problems" ? st.some(x => x === "fail" || x === "error")
-      : filter === "differs" ? new Set(st).size > 1
-      : filter === "unsupported" ? st.some(x => x === "unsupported" || x === "skip") : true;
-    if (keep) out.push([sid, t]);
-  }
-  return out;
-}
-
-function drawTools() {
-  const q = S.q.toLowerCase();
-  const chips = [["problems", "failing"], ["differs", "different between columns"], ["unsupported", "not supported"], ["all", "all tests"]];
-  $("#tools").innerHTML = chips.map(([k, l]) => '<button class="chip' + (S.filter === k ? " on" : "") + '" onclick="S.filter=\'' + k + '\';drawTools();drawMatrix()">' + l + '<small>' + rowsOf(k, q).length + '</small></button>').join("") +
-    '<input id="q" placeholder="search tests or anchors…" value="' + esc(S.q) + '">';
-  $("#q").oninput = e => { S.q = e.target.value; drawMatrix(); const p = $("#q").selectionStart; drawTools(); $("#q").focus(); $("#q").setSelectionRange(p, p); };
-}
-
-// short "why" under a failed cell: Expected/Received or the first line of the message
-function hintOf(r) {
-  if (r.status === "unsupported") return r.reason || "";
-  const m = r.message || "";
-  const e = m.match(/Expected:\s*(.+)/), g = m.match(/Received:\s*(.+)/);
-  if (e && g) return "expected " + e[1].trim() + ", got " + g[1].trim();
-  return m.split("\n").find(l => l.trim() && !/^\s*at /.test(l)) || "";
-}
-
-function testHref(sid, t, focus) {
-  const p = new URLSearchParams({ suite: sid, test: t.id });
-  const pick = S.res.cols.map(c => c.key);
-  if (pick.length) p.set("pick", pick.join(","));
-  if (focus) p.set("col", focus);
-  return "/test?" + p;
-}
-
-function drawMatrix() {
-  const d = S.res; if (!d) return;
-  const cols = d.cols;
-  if (!cols.length) { $("#mx").innerHTML = '<div class="empty">Add a column above.</div>'; return; }
-  const rows = rowsOf(S.filter, S.q.toLowerCase());
-  const head = c => { const any = Object.values(c.cells)[0] || {};
-    return '<th>' + esc(c.server) + '<div class="sw">' + esc([any.software, any.softwareVersion].filter(Boolean).join(" ") || "version unknown") + '</div>' +
-      '<div class="sw">' + (c.runId ? "run " + esc(fmtT(any.finishedAt || any.startedAt)) : "latest") + '</div></th>'; };
-  let html = '<table class="mx"><thead><tr><th class="tt">test</th>' + cols.map(head).join("") + '</tr></thead><tbody>';
-  let lastSuite = "", grp = "";
-  for (const [sid, t] of rows) {
-    if (sid !== lastSuite) {
-      lastSuite = sid; grp = "";
-      const su = d.suites[sid], closed = S.closed.has(sid);
-      html += '<tr class="suite" onclick="S.closed.has(\'' + esc(sid) + '\')?S.closed.delete(\'' + esc(sid) + '\'):S.closed.add(\'' + esc(sid) + '\');drawMatrix()"><td><span class="tw">' + (closed ? "▸" : "▾") + '</span>' + esc(sid) +
-        '<span class="src">' + esc((su.source?.sha || "").slice(0, 7)) + '</span></td>' +
-        cols.map(c => { const cell = c.cells[sid]; if (!cell) return '<td class="sum mute">not run</td>';
-          const n = cell.counts || {};
-          const other = cell.suiteSha && su.source?.sha && cell.suiteSha !== su.source.sha;
-          return '<td class="sum">' + ST.filter(s => n[s]).map(s => '<span class="n ' + s + '">' + n[s] + ICON[s] + '</span>').join(" ") +
-            (other ? '<div class="sw mute" title="this column ran another version of the suite">suite @ ' + esc(cell.suiteSha.slice(0, 7)) + '</div>' : "") + '</td>'; }).join("") + '</tr>';
-    }
-    if (S.closed.has(sid)) continue;
-    const g = [t.file, ...t.path].join(" › ");
-    if (g !== grp) { html += '<tr class="grp"><td colspan="' + (cols.length + 1) + '">' + esc(g) + '</td></tr>'; grp = g; }
-    html += '<tr class="t"><td class="tt">' + link(testHref(sid, t), title(t.title)) + '</td>' + cols.map(c => {
-      const r = S.by.get(sid + "|" + t.id + "|" + c.key);
-      if (!r) return '<td class="c none">' + (c.cells[sid] ? "?" : "") + '</td>';
-      const h = r.status === "pass" ? "" : hintOf(r);
-      return '<td class="c ' + r.status + '" title="' + esc(h) + '" onclick="go(\'' + esc(testHref(sid, t, c.key)).replace(/'/g, "\\'") + '\')">' + ICON[r.status] +
-        (r.ms ? '<span class="ms">' + r.ms + 'ms</span>' : "") + (h ? '<span class="hint">' + esc(h) + '</span>' : "") + '</td>';
-    }).join("") + '</tr>';
-  }
-  html += '</tbody></table>';
-  $("#mx").innerHTML = rows.length ? html : '<div class="empty">' + (S.filter === "problems" && !S.q ? "Nothing fails here. 🎉" : "No tests match.") + '</div>';
-}
-
-// ---------------- One test ----------------
 async function showTest() {
   const q = new URLSearchParams(location.search);
   const suite = q.get("suite"), test = q.get("test"), pick = q.get("pick") || "";
