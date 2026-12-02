@@ -8,10 +8,12 @@ import { carryFields } from "./server";
 import { discover, resolveSource } from "./sources";
 import { renderMatrix } from "./report";
 import { bunFramework } from "./frameworks/bun";
+import { nativeFramework } from "./frameworks/native";
+import { FHIRServer } from "./server";
 import { openStore, type CellRecord, type Store } from "./store";
 import type { Capabilities, Framework, PlannedTest, Result, RunInfo, SourceInfo } from "./types";
 
-const frameworks: Record<string, Framework> = { bun: bunFramework };
+const frameworks: Record<string, Framework> = { bun: bunFramework, native: nativeFramework };
 
 export interface RunOpts {
   sources: string[];
@@ -121,7 +123,7 @@ export async function run(o: RunOpts) {
         entry.baseUrl = baseUrl;
         await save();
         log(`[${server.id}] ${baseUrl} · ${v.name} ${v.version} · FHIR ${entry.fhirVersion}`);
-        await runSuites(baseUrl, caps, carryFields(inst));
+        await runSuites(baseUrl, caps, carryFields(inst), inst);
         continue;
       }
       let baseUrl = process.env[envKey];
@@ -139,7 +141,13 @@ export async function run(o: RunOpts) {
       entry.fhirVersion = caps.fhirVersion ?? server.def.fhirVersion;
       await save();
       log(`[${server.id}] ${baseUrl} · ${caps.software?.name ?? "?"} ${caps.software?.version ?? ""} · FHIR ${entry.fhirVersion}`);
-      await runSuites(baseUrl, caps);
+      // native suites need a FHIRServer: wrap the legacy server's client
+      const h = makeHttp(baseUrl, server.def.headers);
+      const legacy = new (class extends FHIRServer { fetch(i: RequestInfo | URL, init?: RequestInit) { return h.fetch(i as any, init); } })();
+      legacy.id = server.id;
+      const reset = server.def.admin?.reset;
+      if (reset) legacy.truncate = async () => { await reset(); };
+      await runSuites(baseUrl, caps, undefined, legacy);
     } catch (e) {
       errorAll((e as Error).message);
       await flush();
@@ -158,7 +166,7 @@ export async function run(o: RunOpts) {
       }
     }
 
-    async function runSuites(baseUrl: string, caps: Capabilities, fields?: Record<string, unknown>) {
+    async function runSuites(baseUrl: string, caps: Capabilities, fields?: Record<string, unknown>, inst?: FHIRServer) {
       for (const suite of suites) {
         const t0 = Date.now();
         const cell = cellOf(suite, new Date().toISOString());
@@ -168,10 +176,10 @@ export async function run(o: RunOpts) {
         try {
           rs = await frameworks[suite.framework].run({
             suite, runId, workDir: join(dir, "work", server.id, suite.id),
-            server: { id: server.id, dir: server.dir, baseUrl, caps, fhirVersion: entry.fhirVersion!, fields },
+            server: { id: server.id, dir: server.dir, baseUrl, caps, fhirVersion: entry.fhirVersion!, fields }, inst,
             onTest: t => event({ type: "test", server: server.id, suite: suite.id, ...t }),
           });
-        } catch (e) { log(`[${server.id}] ${suite.id}: ${(e as Error).message}`); }
+        } catch (e) { log(`[${server.id}] ${suite.id}: ${(e as Error).message}`); rs = plans[suite.id].map(t => ({ suite: suite.id, server: server.id, test: t.id, status: "error" as const, reason: (e as Error).message, anchors: t.anchors, ms: 0 })); }
         // every planned test ends with exactly one result; missing ones are errors, never silence
         const got = new Map(rs.map(r => [r.test, r]));
         // A failing beforeAll/afterAll shows up as one "<group> > (unnamed)" failure instead of the group's tests:

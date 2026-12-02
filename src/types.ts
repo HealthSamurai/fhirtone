@@ -16,7 +16,7 @@ export interface SourceInfo {
 export interface SuiteDef {
   title?: string;
   spec?: { canonical: string; version: string };
-  framework?: string;    // default "bun" (plain bun:test files)
+  framework?: string;    // "native" when suite.ts exports { tests: {…} } (src/suite.ts); otherwise "bun" (bun:test files)
   tests?: string[];      // paths passed to bun test, default ["."] (the suite folder)
 }
 export interface Suite extends SuiteDef {
@@ -140,6 +140,8 @@ export interface PlannedTest {
 export interface Cell {
   suite: Suite;
   server: { id: string; dir: string; baseUrl: string; caps: Capabilities; fhirVersion: string; fields?: Record<string, unknown> };
+  /** The server object itself — native suites call it in this process. */
+  inst?: import("./server").FHIRServer;
   runId: string;
   workDir: string;       // scratch dir for this cell (junit, sidecar)
   /** live progress: called as each test finishes (from the framework's console output) */

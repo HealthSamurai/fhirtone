@@ -62,7 +62,7 @@ export async function discover(sources: SourceInfo[], env: (server: Server) => S
       const f = join(dir, "suite.ts");
       const def: SuiteDef = existsSync(f) ? (await import(f)).default ?? {} : {};
       claim("suite", id, src);
-      suites.push({ ...def, id, dir, framework: def.framework ?? "bun", source: src });
+      suites.push({ ...def, id, dir, framework: def.framework ?? ((def as any).tests && typeof (def as any).tests === "object" && !Array.isArray((def as any).tests) ? "native" : "bun"), source: src });
     }
     for (const [root, id] of layout(src.dir, "servers")) {
       const dir = join(root, id);
