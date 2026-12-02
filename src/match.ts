@@ -8,10 +8,12 @@
 //   { $enum: [..] }  equal to one of;      { $one-of: [p1, p2] } — matches one of the patterns
 //   { $contains: p } some item matches;     { $every: p } — every item matches
 //   { $not: p }      does not match;        { $length: n } — array/string length
-//   (v) => boolean   custom predicate
+//   (v) => boolean   custom predicate; ctx.is has ready ones and pattern combinators (is.every(p), …)
 // Returns the list of mismatches; [] = match.
 
 export type Pattern = unknown;
+/** A predicate that matches with a pattern itself (is.every, is.contains, …): reports inner mismatches with their paths. */
+export type Combinator = ((v: unknown) => boolean) & { matchAt(actual: unknown, path: string, out: Mismatch[]): void };
 export interface Mismatch { path: string; expected: string; actual: unknown }
 
 const show = (v: unknown) => v instanceof RegExp ? String(v) : typeof v === "function" ? (v.name?.startsWith("is.") ? v.name : `fn ${v.name || "predicate"}`) : JSON.stringify(v);
@@ -21,6 +23,7 @@ export function match(actual: unknown, pattern: Pattern, path = "", out: Mismatc
   const miss = (expected: string) => { out.push({ path: path || "(root)", expected, actual }); return out; };
 
   if (pattern instanceof RegExp) return typeof actual === "string" && pattern.test(actual) ? out : miss(String(pattern));
+  if (typeof pattern === "function" && "matchAt" in pattern) { (pattern as Combinator).matchAt(actual, path, out); return out; }
   if (typeof pattern === "function") return (pattern as (v: unknown) => boolean)(actual) ? out : miss(show(pattern));
   if (typeof pattern === "string") {
     if (pattern === "present?") return actual != null ? out : miss("present");

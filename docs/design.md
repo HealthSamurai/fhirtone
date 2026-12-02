@@ -91,29 +91,32 @@ ctx.match(r, {
     name: [{ family: ctx.is.String }],           // array starts with an item matching this
     birthDate: ctx.is.Date,
     managingOrganization: { reference: ctx.is.Reference.of("Organization") },
-    identifier: { $contains: { system: "urn:mrn" } },   // some item matches
-    telecom: { $every: { system: "phone" } },    // every item matches
-    gender: { $not: "unknown" },
-    deceasedBoolean: ctx.is.Nil,                 // null / absent
-    extension: { $length: 0 },
+    identifier: ctx.is.contains({ system: "urn:mrn" }),          // some item matches
+    telecom: ctx.is.every({ system: ctx.is.String, value: ctx.is.NotBlank }),   // every item matches
+    gender: ctx.is.not("unknown"),
+    deceasedBoolean: ctx.is.Undefined,           // absent
+    extension: ctx.is.length(0),
     multipleBirthInteger: (n: number) => n < 10, // any function is a predicate
   },
 });
 ```
 
-Keys not in the pattern are ignored. Same rules as Aidbox Matcho; the Matcho strings `"#regex"`,
-`"present?"`, `"nil?"`, `"not-blank?"` work too.
+Keys not in the pattern are ignored. Same rules as Aidbox Matcho; the Matcho forms `"#regex"`,
+`"present?"`, `"nil?"`, `"not-blank?"`, `{ $every }`, `{ $contains }`, `{ $one-of }`, `{ $not }`, `{ $length }`
+work too.
 
 `ctx.is` — ready predicates:
 
 | | |
 |---|---|
 | JS types | `String`, `Number`, `Boolean`, `Array`, `Object` |
-| presence | `Present`, `Nil`, `NotBlank`, `NotEmpty` |
-| FHIR primitives (R4 regexes) | `Id`, `Code`, `Uri`, `Url`, `Uuid`, `Date`, `DateTime`, `Instant`, `Integer`, `PositiveInt`, `UnsignedInt` |
+| presence | `Present`, `Nil` (null or undefined), `Null`, `Undefined`, `NotBlank`, `NotEmpty` |
+| FHIR primitives (R4 regexes) | `Id`, `Code`, `Uri`, `Url`, `Uuid`, `Date`, `DateTime`, `Instant`, `DateString` (any of the three), `Integer`, `PositiveInt`, `UnsignedInt` |
 | FHIR | `Reference`, `Reference.of("Patient")`, `Resource("Patient")`, `OneOf(200, 201)` |
+| patterns | `every(p)`, `contains(p)`, `oneOf(p1, p2)`, `not(p)`, `length(n)` — `p` is any pattern |
 
-A mismatch names the predicate: `body.birthDate: expected is.Date, got "03/02/1990"`.
+A mismatch names the predicate: `body.birthDate: expected is.Date, got "03/02/1990"`. Pattern combinators
+report the inner mismatch with its path: `body.telecom[1].system: expected is.String, got 5`.
 For anything else, `ctx.expect` (bun's expect) is there too.
 
 ## 4. A test the server does not declare
