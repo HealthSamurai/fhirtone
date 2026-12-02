@@ -18,8 +18,9 @@ export default {
     metadata: {
       title: "server returns a CapabilityStatement",
       test: async ctx => {
-        const r = await ctx.server.capabilities();
-        ctx.match(r, { status: 200, body: { resourceType: "CapabilityStatement" } });
+        const r = await ctx.server.fetch("metadata", { headers: { accept: "application/fhir+json" } });
+        ctx.expect(r.status).toBe(200);
+        ctx.expect((await r.json()).resourceType).toBe("CapabilityStatement");
       },
     },
   },
@@ -35,6 +36,10 @@ $ fhirtone run hello --server aidbox,hapi
 - A suite is a plain exported object in `suites/<id>/suite.ts`. Nothing is registered, nothing is global.
 - `tests` is one flat level. The key (`metadata`) is the test id: in the report, the UI URL, the CLI.
 - The test function gets one parameter, `ctx`. Everything comes from it.
+- `ctx.server.fetch` is exactly the JS `fetch`: same arguments, a real `Response`. The only differences:
+  a relative URL (`"metadata"`, `"Patient/1"`) goes to the server's FHIR base, the server's auth is added,
+  and the call is recorded for the report. Everything else (`ctx.server.read`, `create`, `search`, …) is
+  built on top of it — see §2.
 
 ## 2. A test that fails
 
@@ -59,7 +64,9 @@ match: 2 mismatches
 HTTP: POST Patient → 200 (12 ms)   [request and response bodies]
 ```
 
-- `ctx.server.*` never throws on 4xx/5xx; it returns `{ status, headers, body, text }`.
+- `ctx.server.create/read/update/…` are one FHIR request each over `fetch`. They never throw on 4xx/5xx;
+  they return `{ status, headers, body, text }` with the body already parsed — handy for `ctx.match`.
+  Use `fetch` when the exact HTTP matters (raw body, odd headers, wrong content type).
 - `ctx.match` lists every mismatch, not the first one.
 - Every HTTP call of the test is kept in the report.
 
