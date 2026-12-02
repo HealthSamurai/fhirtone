@@ -19,3 +19,16 @@ test('unknown servers cannot silently shrink a requested matrix or produce an em
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('a reused run id cannot overwrite existing evidence in the reports directory', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fhirtone-evidence-'));
+  try {
+    const opts = { sources: [], baseDir: dir, outDir: dir, log: () => {} };
+    mkdirSync(join(dir, 'saved'));
+    const evidence = join(dir, 'saved', 'events.ndjson');
+    writeFileSync(evidence, 'prior evidence');
+    await expect(run({ ...opts, runId: 'saved' })).rejects.toThrow('already exists');
+    expect(readFileSync(evidence, 'utf8')).toBe('prior evidence');
+    await expect(run({ ...opts, runId: '.' })).rejects.toThrow('single directory name');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

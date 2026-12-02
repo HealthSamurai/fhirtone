@@ -30,9 +30,15 @@ export interface RunOpts {
 
 export async function run(o: RunOpts) {
   const log = o.log ?? ((m: string) => console.error(m));
-  const runId = o.runId ?? new Date().toISOString().replace(/[:.]/g, "-");
+  const runId = o.runId ?? `${new Date().toISOString().replace(/[:.]/g, "-")}-${crypto.randomUUID().slice(0, 8)}`;
+  if (!runId || /[/\\\0]/.test(runId) || runId === "." || runId === "..") throw new Error("run id must be a single directory name");
   const dir = join(o.outDir, runId);
-  mkdirSync(dir, { recursive: true });
+  mkdirSync(o.outDir, { recursive: true });
+  try { mkdirSync(dir); }
+  catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "EEXIST") throw new Error(`run directory already exists: ${dir}`);
+    throw e;
+  }
   const info: RunInfo = { runId, status: "running", startedAt: new Date().toISOString(), fhirtone: "0.0.1", suites: [], servers: [] };
   // Live progress for UIs: run.json is rewritten on every step, events.ndjson gets one line per event.
   const eventsFile = join(dir, "events.ndjson");
