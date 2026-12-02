@@ -2,7 +2,8 @@
   "version": 2,
   "title": "fhirtone",
   "boards": [
-    "idea"
+    "idea",
+    "pieces"
   ],
   "boardWidth": 1200,
   "columns": 2

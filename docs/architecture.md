@@ -19,6 +19,10 @@ Source: `docs/diagrams/boards/idea.ts` (Wireframer + Diagramer: `wireframer.open
 
 ## 1. The pieces
 
+![pieces of a run](img/pieces.png)
+
+Source: `docs/diagrams/boards/pieces.ts`.
+
 
 ```
  fhirtone.config.ts ──► sources (paths, git repos)
