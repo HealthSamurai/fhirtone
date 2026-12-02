@@ -1,3 +1,11 @@
+# Report release verification
+
+A clean local clone of `ecccaea` passed `bun install --frozen-lockfile`, all 36 tests (167 assertions), and `bun run typecheck`. Four suites (hello, fhir-crud, fixture-import, sql-on-fhir) produced 627 real outcomes: sof-js 183 pass / 9 fail / 17 unsupported; Aidbox and HAPI together 36 pass / 9 fail / 372 unsupported / 1 error. The HAPI error was a 409 during fixture cleanup: an Observation still referenced the Patient. These are server/fixture findings, not failures to render the reports.
+
+The clean clone UI rendered all three server columns. Chrome opened the 220 KiB `report latest` snapshot directly via `file://`, displayed 627 outcomes, and expanded the request/response of an Aidbox failure. The original workspace also exported all six servers in about 420 KiB. No push.
+
+Fresh-clone Chrome screenshots: [spec](../docs/report-ui/screenshots/clean-spec.png), [server card](../docs/report-ui/screenshots/clean-server.png), [portable report](../docs/report-ui/screenshots/clean-static.png), [offline failure detail](../docs/report-ui/screenshots/clean-static-detail.png). The same directory contains baseline, production, and narrow-window captures. Reproduce with the commands in README.
+
 # Handoff: fixture imports and conformance runner
 
 ## Verified locally
@@ -22,5 +30,5 @@ Both live `/metadata` endpoints returned 200. Follow-up reads after the import s
 
 ## Open
 
-- The report UI choice is pending with the user. No UI restart or change was needed.
+- The three report faces are implemented. The primary local UI is running at http://127.0.0.1:4790/.
 - The nine existing sof-js failures are `engine.basic.column-ordering` and eight `engine.fn_boundary` cases (low/high for decimal, dateTime, date and time). The CLI correctly exits nonzero; these failures were not hidden or reclassified.
