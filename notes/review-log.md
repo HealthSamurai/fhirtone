@@ -5,3 +5,5 @@ Checks for each code change: `bun test src`, `tsc -p .`, and local sof-js runs o
 1. **HTTP evidence** — Response cookies were persisted in reports. Redacted credential headers on all three recording paths without changing the responses suites receive (`de27ca7`); regression-tested each path. Rejected renaming the recording helpers: no behavioral benefit.
 
 2. **Fixture imports** — A failed download or unmatched glob could appear successful; missing ids produced PUT requests to `Type/undefined`. Fail explicitly on HTTP errors, empty glob matches and invalid resource identities (c022648). Rejected a streaming import rewrite: no measured bottleneck.
+
+3. **Search pagination** — The resource helper silently returned partial lists after 100 pages and interpreted non-Bundles as empty search results. Require a searchset and fail on pagination loops or a next link beyond the limit (e77e81f). Rejected changing the default page limit without workload evidence.
