@@ -6,24 +6,19 @@ import { join, relative } from "node:path";
 import { anchorsOf } from "../junit";
 import { recordFetch } from "../http";
 import { unmet } from "../caps";
-import { SetupError, Unsupported, type FixtureDef, type GroupDef, type TestCtx, type TestDef, type TestSuite } from "../suite";
+import { makeGen } from "../gen";
+import { SetupError, Unsupported, type FixtureDef, type TestCtx, type TestDef, type TestSuite } from "../suite";
 import type { FHIRServer, FHIRResponse } from "../server";
 import type { Cell, Exchange, Framework, PlannedTest, Result, Resource, Suite } from "../types";
 
-interface Flat { id: string; path: string[]; features: string[]; def: TestDef }
+interface Flat { id: string; features: string[]; def: TestDef }
 
-const isGroup = (x: TestDef | GroupDef): x is GroupDef => typeof (x as TestDef).test !== "function";
-
-/** Tests of a suite in file order; group titles become the path, group features apply to every test inside. */
-function flatten(tests: TestSuite["tests"], path: string[] = [], features: string[] = [], out: Flat[] = []): Flat[] {
-  for (const [id, t] of Object.entries(tests)) {
-    if (isGroup(t)) flatten(t.tests, [...path, t.title], [...features, ...(t.features ?? [])], out);
-    else {
-      if (out.some(f => f.id === id)) throw new Error(`test id "${id}" is used twice`);
-      out.push({ id, path, features: [...features, ...(t.features ?? [])], def: t });
-    }
-  }
-  return out;
+/** Tests of a suite in file order (one flat level). */
+function flatten(tests: TestSuite["tests"]): Flat[] {
+  return Object.entries(tests).map(([id, t]) => {
+    if (typeof t?.test !== "function") throw new Error(`tests.${id}: not a test (needs test(ctx))`);
+    return { id, features: t.features ?? [], def: t };
+  });
 }
 
 async function load(suite: Suite): Promise<{ def: TestSuite; file: string; text: string }> {
@@ -46,7 +41,7 @@ export const nativeFramework: Framework = {
   async plan(suite) {
     const { def, file, text } = await load(suite);
     const rel = relative(suite.dir, file);
-    return flatten(def.tests).map(f => ({ id: f.id, file: rel, path: f.path, title: f.def.title, anchors: anchorsOf(f.def.title), line: lineOf(text, f.id) }));
+    return flatten(def.tests).map(f => ({ id: f.id, file: rel, path: [], title: f.def.title, anchors: anchorsOf(f.def.title), line: lineOf(text, f.id) }));
   },
 
   async run(cell: Cell) {
@@ -75,7 +70,7 @@ export const nativeFramework: Framework = {
       const s = Object.create(server) as FHIRServer;
       s.fetch = recordFetch(server.fetch.bind(server), x => { if (ex.length < 200) ex.push(x); });
       return {
-        server: s, expect, deps, signal,
+        server: s, expect, deps, signal, gen: makeGen(`${cell.runId}-${cell.server.id}`.replace(/[^A-Za-z0-9-]/g, "").slice(-24)),
         ok<T>(r: FHIRResponse): T {
           if (r.status >= 200 && r.status < 300) return r.body as T;
           throw new SetupError(`${r.response?.url ?? ""} → ${r.status}${r.text ? ": " + r.text.slice(0, 300) : ""}`);

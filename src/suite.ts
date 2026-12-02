@@ -14,6 +14,7 @@
 import type { expect as bunExpect } from "bun:test";
 import type { FHIRResponse, FHIRServer } from "./server";
 import type { Resource } from "./types";
+import type { Gen } from "./gen";
 
 /** The one parameter of every test and fixture. */
 export interface TestCtx {
@@ -28,6 +29,8 @@ export interface TestCtx {
   eventually<T>(fn: () => Promise<T>, o?: { timeoutMs?: number; everyMs?: number }): Promise<T>;
   /** Read an NDJSON file of the suite folder (e.g. "data/patients.ndjson"). */
   data(file: string): Promise<Resource[]>;
+  /** Test data generators: ctx.gen.patient({ id }) → a valid Patient; fields given override the defaults. */
+  gen: Gen;
   /** A note in the report next to the HTTP calls. */
   log(msg: string, value?: unknown): void;
   /** Aborted when the test times out. */
@@ -62,18 +65,13 @@ export interface FixtureDef {
   setup(ctx: TestCtx): unknown | Promise<unknown>;
 }
 
-/** A group: tests nested under a title; its features apply to every test inside. */
-export interface GroupDef {
-  title: string;
-  features?: string[];
-  tests: Record<string, TestDef | GroupDef>;
-}
 
 export interface TestSuite {
   title: string;
   spec?: { canonical: string; version: string };
   fixtures?: Record<string, FixtureDef>;
-  tests: Record<string, TestDef | GroupDef>;
+  /** One flat level: id → test. Order = order of keys. */
+  tests: Record<string, TestDef>;
 }
 
 /** Thrown (or via ctx.unsupported) → "unsupported". */

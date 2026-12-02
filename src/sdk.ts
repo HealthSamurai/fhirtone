@@ -18,7 +18,8 @@ export { FHIRServer, FHIRError, resolve } from "./server";
 export type { FHIRResponse, StartOpts, ImportResult, SearchParams, RequestOpts } from "./server";
 export type * from "./types";
 export { Unsupported, SetupError } from "./suite";
-export type { TestSuite, TestDef, GroupDef, FixtureDef, TestCtx } from "./suite";
+export type { TestSuite, TestDef, FixtureDef, TestCtx } from "./suite";
+export type { Gen } from "./gen";
 
 export interface FhirtoneGlobal {
   server: FHIRServer | LegacyServer | null;
