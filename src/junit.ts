@@ -34,4 +34,5 @@ export function parseJUnit(xml: string, rootDir = ""): JCase[] {
   return out;
 }
 
-export const anchorsOf = (title: string) => [...title.matchAll(/\[([a-z][\w.-]*-[\w.-]+)\]/gi)].map(m => m[1]);
+/** Requirement anchors in a title: "[exp-6]" (a requirement id) or "[3.1.0.8]" (a section number of the spec page). */
+export const anchorsOf = (title: string) => [...title.matchAll(/\[([a-z][\w.-]*-[\w.-]+|\d+(?:\.\d+)+)\]/gi)].map(m => m[1]);
