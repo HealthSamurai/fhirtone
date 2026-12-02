@@ -7,6 +7,7 @@ import { anchorsOf } from "../junit";
 import { recordFetch } from "../http";
 import { unmet } from "../caps";
 import { makeGen } from "../gen";
+import { is } from "../is";
 import { match, explain } from "../match";
 
 class MatchError extends Error { name = "MatchError"; }
@@ -85,7 +86,7 @@ export const nativeFramework: Framework = {
       const raw = fhirDefaults(recordFetch(server.fetch.bind(server), x => { if (ex.length < 200) ex.push(x); track(x); }));
       s.fetch = def.config?.json ? withJsonBody(raw) : raw;
       return {
-        server: s, expect, fixtures, signal, gen: makeGen(`${cell.runId}-${cell.server.id}`.replace(/[^A-Za-z0-9-]/g, "").slice(-24)),
+        server: s, expect, fixtures, signal, is, gen: makeGen(`${cell.runId}-${cell.server.id}`.replace(/[^A-Za-z0-9-]/g, "").slice(-24)),
         ok<T>(r: FHIRResponse): T {
           if (r.status >= 200 && r.status < 300) return r.body as T;
           throw new SetupError(`${r.response?.url ?? ""} → ${r.status}${r.text ? ": " + r.text.slice(0, 300) : ""}`);

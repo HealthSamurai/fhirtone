@@ -59,7 +59,7 @@ export default {
         ctx.match(r, {
           status: 201,
           headers: { location: `#Patient/${r.body?.id}` },
-          body: { resourceType: "Patient", id: "not-blank?", meta: { versionId: "present?", lastUpdated: "present?" } },
+          body: { resourceType: "Patient", id: ctx.is.Id, meta: { versionId: ctx.is.Id, lastUpdated: ctx.is.Instant } },
         });
       },
     },

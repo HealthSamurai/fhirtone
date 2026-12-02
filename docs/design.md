@@ -83,25 +83,38 @@ HTTP: POST Patient → 200 (12 ms)   [request and response bodies]
 ```ts
 ctx.match(r, {
   status: { $enum: [200, 204] },                 // one of
-  headers: { location: "#Patient/[^/]+" },       // "#…" = regex; header names case-insensitive
+  headers: { location: /Patient\/[^/]+/ },       // RegExp; header names case-insensitive
   body: {
     resourceType: "Patient",                     // equal
-    id: /^[A-Za-z0-9\-.]{1,64}$/,                 // RegExp
-    meta: { versionId: "present?" },             // not null
-    deceasedBoolean: "nil?",                     // null / absent
-    name: [{ family: "Smith" }],                 // array starts with an item matching this
+    id: ctx.is.Id,                               // a predicate from ctx.is
+    meta: { versionId: ctx.is.Present, lastUpdated: ctx.is.Instant },
+    name: [{ family: ctx.is.String }],           // array starts with an item matching this
+    birthDate: ctx.is.Date,
+    managingOrganization: { reference: ctx.is.Reference.of("Organization") },
     identifier: { $contains: { system: "urn:mrn" } },   // some item matches
     telecom: { $every: { system: "phone" } },    // every item matches
-    entry: { $length: 2 },
     gender: { $not: "unknown" },
-    birthDate: (d: string) => d < "2000",        // any predicate
-    extension: { $one-of: [{ $length: 0 }, "nil?"] },
+    deceasedBoolean: ctx.is.Nil,                 // null / absent
+    extension: { $length: 0 },
+    multipleBirthInteger: (n: number) => n < 10, // any function is a predicate
   },
 });
 ```
 
-Keys not in the pattern are ignored. Same rules as Aidbox Matcho. For anything else, `ctx.expect` (bun's
-expect) is there too.
+Keys not in the pattern are ignored. Same rules as Aidbox Matcho; the Matcho strings `"#regex"`,
+`"present?"`, `"nil?"`, `"not-blank?"` work too.
+
+`ctx.is` — ready predicates:
+
+| | |
+|---|---|
+| JS types | `String`, `Number`, `Boolean`, `Array`, `Object` |
+| presence | `Present`, `Nil`, `NotBlank`, `NotEmpty` |
+| FHIR primitives (R4 regexes) | `Id`, `Code`, `Uri`, `Url`, `Uuid`, `Date`, `DateTime`, `Instant`, `Integer`, `PositiveInt`, `UnsignedInt` |
+| FHIR | `Reference`, `Reference.of("Patient")`, `Resource("Patient")`, `OneOf(200, 201)` |
+
+A mismatch names the predicate: `body.birthDate: expected is.Date, got "03/02/1990"`.
+For anything else, `ctx.expect` (bun's expect) is there too.
 
 ## 4. A test the server does not declare
 
@@ -428,6 +441,7 @@ vread  features: interaction:Patient.vread
 test: async ctx => {
   ctx.server        // the server under test; every call recorded
   ctx.match(a, p)   // §3
+  ctx.is.String     // predicates for match (§3)
   ctx.expect(a)     // bun's expect (no snapshots)
   ctx.fixtures.x    // §5
   ctx.ok(r)         // 2xx → body, otherwise error (§9)

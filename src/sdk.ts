@@ -21,6 +21,7 @@ export { Unsupported, SetupError } from "./suite";
 export type { TestSuite, TestDef, FixtureDef, TestCtx } from "./suite";
 export type { Gen } from "./gen";
 export { match } from "./match";
+export { is } from "./is";
 
 export interface FhirtoneGlobal {
   server: FHIRServer | LegacyServer | null;

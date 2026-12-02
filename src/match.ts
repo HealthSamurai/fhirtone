@@ -14,7 +14,7 @@
 export type Pattern = unknown;
 export interface Mismatch { path: string; expected: string; actual: unknown }
 
-const show = (v: unknown) => v instanceof RegExp ? String(v) : typeof v === "function" ? `fn ${v.name || "predicate"}` : JSON.stringify(v);
+const show = (v: unknown) => v instanceof RegExp ? String(v) : typeof v === "function" ? (v.name?.startsWith("is.") ? v.name : `fn ${v.name || "predicate"}`) : JSON.stringify(v);
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
 export function match(actual: unknown, pattern: Pattern, path = "", out: Mismatch[] = []): Mismatch[] {

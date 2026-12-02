@@ -15,6 +15,7 @@ import type { expect as bunExpect } from "bun:test";
 import type { FHIRResponse, FHIRServer } from "./server";
 import type { Resource } from "./types";
 import type { Gen } from "./gen";
+import type { Is } from "./is";
 
 /** The one parameter of every test and fixture. */
 export interface TestCtx {
@@ -26,6 +27,8 @@ export interface TestCtx {
   /** Matcho-style check (src/match.ts), fails the test listing every mismatch:
    *  ctx.match(r, { status: 201, headers: { location: "#Patient/" }, body: { meta: { versionId: "present?" } } }) */
   match(actual: unknown, pattern: unknown): void;
+  /** Predicates for match: { name: ctx.is.String, birthDate: ctx.is.Date, subject: { reference: ctx.is.Reference.of("Patient") } } */
+  is: Is;
   /** End the test as "unsupported" with this reason. */
   unsupported(why: string): never;
   /** Retry fn until it does not throw (default 10 s, every 500 ms); then rethrow the last error. */
