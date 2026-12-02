@@ -100,7 +100,10 @@ export const nativeFramework: Framework = {
       const s = Object.create(server) as FHIRServer;
       const raw = fhirDefaults(recordFetch((input, init) => {
         audit?.((init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase(), input instanceof Request ? input.url : String(input));
-        return server.fetch(input, init);
+        signal.throwIfAborted();
+        const requested = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+        const active = requested ? AbortSignal.any([signal, requested]) : signal;
+        return server.fetch(input, { ...init, signal: active });
       }, x => { if (ex.length < 200) ex.push(x); track(x); }));
       s.fetch = def.config?.json === false ? raw : withJsonBody(raw);
       return {

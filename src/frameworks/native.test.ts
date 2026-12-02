@@ -43,3 +43,19 @@ test('readOnly auditing survives the evidence cap and checks the requested path'
   expect(results.map(r => r.status)).toEqual(['fail', 'fail', 'pass']);
   expect(results[0].exchanges).toHaveLength(200);
 });
+
+test('native timeouts abort in-flight HTTP and stop late calls reaching the adapter', async () => {
+  const signals: (AbortSignal | null | undefined)[] = [];
+  const server = new Stub();
+  server.fetch = async (_, init) => { signals.push(init?.signal); return Response.json({}); };
+  const results = await runNative(`export default { tests: {
+    slow: { title: 'slow', timeoutMs: 40, test: async ctx => {
+      await ctx.server.fetch('metadata', {signal: new AbortController().signal});
+      await new Promise(resolve => ctx.signal.addEventListener('abort', resolve, {once:true}));
+      await ctx.server.fetch('Patient', {method:'POST'});
+    } },
+    own: { title: 'own', test: async ctx => { const ac = new AbortController(); await ctx.server.fetch('metadata', {signal: ac.signal}); ac.abort(); } },
+  } }`, server);
+  expect(results.map(r => r.status)).toEqual(['fail', 'pass']);
+  expect(signals.map(s => s?.aborted)).toEqual([true, true]);
+});
