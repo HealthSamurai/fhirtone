@@ -14,7 +14,6 @@ import type { TestSuite } from "fhirtone";
 
 export default {
   title: "Hello",
-  config: { json: true },              // fetch parses JSON answers into r.body
   tests: {
     metadata: {
       title: "server returns a CapabilityStatement",
@@ -44,9 +43,9 @@ $ fhirtone run hello --server aidbox,hapi
   a relative URL (`"metadata"`, `"Patient/1"`) goes to the server's FHIR base, the server's auth is added,
   `accept: application/fhir+json` is set by default (and `content-type: application/fhir+json` when there
   is a body) — headers you pass win — and the call is recorded for the report.
-- `config: { json: true }` on the suite: `fetch` reads a JSON answer and puts it on the Response as `body`,
-  so one `ctx.match` checks status, headers and body together. `r.json()` / `r.text()` still work. Without
-  it `fetch` returns a plain Response and the body is matched after `await r.json()`. Everything else (`ctx.server.read`, `create`, `search`, …) is
+- `fetch` reads a JSON answer and puts it on the Response as `body`, so one `ctx.match` checks status,
+  headers and body together. `r.json()` / `r.text()` still work. `config: { json: false }` on the suite
+  turns this off: a plain Response, the body is matched after `await r.json()`. Everything else (`ctx.server.read`, `create`, `search`, …) is
   built on top of it — see §2.
 
 ## 2. A test that fails

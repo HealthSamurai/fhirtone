@@ -97,7 +97,7 @@ export const nativeFramework: Framework = {
     const makeCtx = (ex: Exchange[], fixtures: Record<string, unknown>, signal: AbortSignal, notes: string[], data: Record<string, any>): TestCtx => {
       const s = Object.create(server) as FHIRServer;
       const raw = fhirDefaults(recordFetch(server.fetch.bind(server), x => { if (ex.length < 200) ex.push(x); track(x); }));
-      s.fetch = def.config?.json ? withJsonBody(raw) : raw;
+      s.fetch = def.config?.json === false ? raw : withJsonBody(raw);
       return {
         server: s, expect, fixtures, signal, is, gen: makeGen(`${cell.runId}-${cell.server.id}`.replace(/[^A-Za-z0-9-]/g, "").slice(-24)),
         ok<T>(r: FHIRResponse): T {

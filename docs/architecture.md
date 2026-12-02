@@ -116,7 +116,7 @@ replaced; everything else is the server's own code:
 
 ```ts
 const s = Object.create(inst);                  // same instance underneath, own `fetch`
-s.fetch = jsonBody(                             // suite config { json: true } → r.body
+s.fetch = jsonBody(                             // r.body = parsed JSON (off with config { json: false })
             fhirDefaults(                       // accept / content-type: application/fhir+json, unless given
               record(inst.fetch, exchanges)));  // every request + response saved for this test
 ctx.server = s;

@@ -2,7 +2,6 @@ import type { TestSuite } from "fhirtone";
 
 export default {
   title: "Hello",
-  config: { json: true },              // fetch parses JSON answers into r.body
   data: { expectedType: "CapabilityStatement" },   // plain data for tests: ctx.data
   tests: {
     metadata: {

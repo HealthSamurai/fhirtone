@@ -75,5 +75,4 @@ HTTP calls are recorded by the client that tests use (`server.callGET` …): cre
 bodies are cut at 20 KB, and they are stored with the result.
 Set `<SERVER>_URL` (e.g. `HAPI_URL`) to test a running instance instead of starting one.
 
-Prototype repos: `~/fhirtone-registry`, `~/fhirtone-suite-crud`, `~/fhirtone-suite-search`,
-`~/fhirtone-server-aidbox`, `~/fhirtone-server-hapi`.
+Everything lives in this repo: `suites/`, `servers/`, `registry/` (the old separate prototype repos are gone).

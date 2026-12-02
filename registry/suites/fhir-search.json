@@ -1,5 +1,5 @@
 {
-  "repo": "git+file:///Users/niquola/fhirtone-suite-search",
+  "repo": "git+file:///Users/niquola/fhirtone",
   "ref": "main",
   "title": "FHIR R4 search — parameter types, modifiers, prefixes, paging, includes",
   "owner": "fhirtone",

@@ -103,9 +103,9 @@ export interface TestSuite {
 }
 
 export interface SuiteConfig {
-  /** ctx.server.fetch parses a JSON answer and puts it on the Response as `body`:
+  /** Default true: ctx.server.fetch parses a JSON answer and puts it on the Response as `body`:
    *  const r = await ctx.server.fetch("Patient/1"); ctx.match(r, { status: 200, body: { id: "1" } }).
-   *  r.json()/r.text() still work. Default false: a plain Response. */
+   *  r.json()/r.text() still work. false = a plain Response (for tests of raw streams). */
   json?: boolean;
 }
 

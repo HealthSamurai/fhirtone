@@ -1,5 +1,5 @@
 {
-  "repo": "git+file:///Users/niquola/fhirtone-server-msfhir",
+  "repo": "git+file:///Users/niquola/fhirtone",
   "ref": "main",
   "title": "Microsoft FHIR Server (R4, SQL Server)",
   "owner": "Microsoft",
