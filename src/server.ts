@@ -116,10 +116,18 @@ export abstract class FHIRServer {
     let chunk: Resource[] = [];
     const flush = async () => { if (chunk.length) { await this.putAll(chunk); count += chunk.length; chunk = []; } };
     for (const f of await expandFiles(files)) {
-      const text = /^https?:/.test(f) ? await (await fetch(f)).text() : readFileSync(f, "utf8");
-      for (const line of text.split("\n")) {
+      let text: string;
+      if (/^https?:/.test(f)) {
+        const response = await fetch(f);
+        if (!response.ok) throw new Error(`import ${f}: HTTP ${response.status}`);
+        text = await response.text();
+      } else text = readFileSync(f, "utf8");
+      for (const [i, line] of text.split("\n").entries()) {
         if (!line.trim()) continue;
-        chunk.push(JSON.parse(line));
+        const res = JSON.parse(line);
+        if (!res || typeof res.resourceType !== "string" || !/^[A-Z][A-Za-z0-9]*$/.test(res.resourceType) || typeof res.id !== "string" || !/^[A-Za-z0-9.-]{1,64}$/.test(res.id))
+          throw new Error(`import ${f}:${i + 1}: expected a resourceType and FHIR id for PUT`);
+        chunk.push(res);
         if (chunk.length >= 500) await flush();
       }
     }
@@ -254,7 +262,12 @@ async function expandFiles(files: string[]): Promise<string[]> {
   const out: string[] = [];
   for (const f of files) {
     if (/^https?:/.test(f)) { out.push(f); continue; }
-    if (/[*?[{]/.test(f)) { for await (const m of new Bun.Glob(f).scan({ cwd: process.cwd(), absolute: true })) out.push(m); continue; }
+    if (/[*?[{]/.test(f)) {
+      const before = out.length;
+      for await (const m of new Bun.Glob(f).scan({ cwd: process.cwd(), absolute: true })) out.push(m);
+      if (out.length === before) throw new Error(`import: no files match ${f}`);
+      continue;
+    }
     out.push(resolvePath(f));
   }
   if (!out.length) throw new Error(`import: no files match ${files.join(", ")}`);
