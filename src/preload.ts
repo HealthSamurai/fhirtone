@@ -24,6 +24,7 @@ if (cell.server) {
   let http = makeHttp(s.baseUrl, undefined, record);
   const exp = (await import(`${s.dir}/server.ts`)).default;
   const def: ServerDef = typeof exp === "function" ? exp({ dir: s.dir, runId: s.runId, log: (m: string) => console.error(`[${s.id}] ${m}`), http: () => http }) : exp;
+  await def.login?.(s.baseUrl);
   http = makeHttp(s.baseUrl, def.headers ?? (() => ({})), record);
   const adminDef = (def.admin ?? {}) as Record<string, any>;
   const admin = new Proxy(adminDef, {

@@ -75,6 +75,8 @@ export interface ServerDef {
   stop?(): Promise<void>;
   /** Extra headers for every request (auth). */
   headers?(): Record<string, string>;
+  /** Called once in every process that talks to the server, before the first request: get a token etc. */
+  login?(baseUrl: string): Promise<void>;
   admin?: ServerAdmin;
 }
 export interface Server {

@@ -109,6 +109,7 @@ export async function run(o: RunOpts) {
       }
       urls.set(server.id, baseUrl);
       entry.baseUrl = baseUrl;
+      await server.def.login?.(baseUrl);
       const caps = await readCaps(makeHttp(baseUrl, server.def.headers));
       entry.software = caps.software;
       entry.fhirVersion = caps.fhirVersion ?? server.def.fhirVersion;
