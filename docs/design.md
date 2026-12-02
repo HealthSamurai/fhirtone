@@ -1,291 +1,444 @@
-# fhirtone — design
+# fhirtone — suite spec, by example
 
-fhirtone runs conformance test suites against FHIR servers and shows the results as one matrix:
-tests × servers. This document describes how a suite is written and how the runner executes it.
-The server side (the `FHIRServer` class, lifecycle, `truncate`, `import`) is in [server.md](server.md).
+Each section is one example: what the suite author writes, and what happens when it runs.
+The server side (`FHIRServer`, lifecycle, `truncate`, `import`) is in [server.md](server.md).
+Working example: `suites/fhir-crud/suite.ts`. Marked **(planned)** = not implemented yet.
 
-Status: the native suite format, fixtures, `ctx.match`, automatic cleanup and `ctx.gen` are implemented
-(`src/suite.ts`, `src/frameworks/native.ts`, `src/match.ts`, `src/gen.ts`; example `suites/fhir-crud/suite.ts`).
-The `features` syntax in §6 is a proposal; only its first part works today. §10 lists what is still open.
+---
 
-## 1. Goals
-
-- **A test is data plus one function.** A suite is a plain exported object. The runner reads it without any
-  server: titles, ids, features and fixtures are known before the run, so the plan, the report rows and the
-  UI exist up front.
-- **One parameter.** Everything a test needs comes in `ctx`: the server, assertions, its fixtures, helpers.
-  No globals, no preload, no injected variables, no shared `let` between tests.
-- **Data is prepared, not passed along.** Tests never hand results to each other. Shared data comes from
-  fixtures, which are declared, run once per server, and can be plain data.
-- **Honest statuses.** "The server does it wrong" (fail), "the server does not claim it" (unsupported) and
-  "we could not even prepare the test" (error) are different results.
-- **Every result explains itself.** Each test keeps its HTTP calls (including the fixture calls that
-  prepared its data), the mismatch list and the line in the suite file.
-- **Aligned with FHIR.** What a test needs is written in terms of CapabilityStatement and canonical URLs,
-  so a suite can be compared with a server's CapabilityStatement or with an IG's requirements.
-
-## 2. A suite
-
-`suites/<id>/suite.ts` exports a `TestSuite`:
+## 1. The smallest suite
 
 ```ts
+// suites/hello/suite.ts
 import type { TestSuite } from "fhirtone";
 
 export default {
-  title: "FHIR R4 RESTful API — create / read / update / delete / history",
-  spec: { canonical: "http://hl7.org/fhir/R4/http.html", version: "4.0.1" },
-  cleanup: true,                       // default; see §7
-  fixtures: { /* key → FixtureDef, §4 */ },
-  tests:    { /* id → TestDef, §3 */ },
+  title: "Hello",
+  tests: {
+    metadata: {
+      title: "server returns a CapabilityStatement",
+      test: async ctx => {
+        const r = await ctx.server.capabilities();
+        ctx.match(r, { status: 200, body: { resourceType: "CapabilityStatement" } });
+      },
+    },
+  },
 } satisfies TestSuite;
 ```
 
-- `tests` is **one flat level**. There are no groups. The key is the test id: stable, used in the report,
-  in the UI URL and on the command line. Report order is key order.
-- A suite is found by convention (`suites/<id>/suite.ts`, or `fhirtone/suites/<id>/suite.ts` in any
-  source repo). A `suite.ts` that exports `tests` as an object is a native suite; anything else is the
-  legacy `bun test` framework, which will be removed once all suites are moved.
+```
+$ fhirtone run hello --server aidbox,hapi
+[aidbox] hello: 1 pass
+[hapi]   hello: 1 pass
+```
 
-## 3. A test
+- A suite is a plain exported object in `suites/<id>/suite.ts`. Nothing is registered, nothing is global.
+- `tests` is one flat level. The key (`metadata`) is the test id: in the report, the UI URL, the CLI.
+- The test function gets one parameter, `ctx`. Everything comes from it.
+
+## 2. A test that fails
 
 ```ts
-read: {
-  title: "[http-read] read returns 200 and the same content",
-  features: ["interaction:Patient.read"],
-  fixtures: ["patient"],
+"prefer-minimal": {
+  title: "[http-prefer] return=minimal gives an empty body",
   test: async ctx => {
-    const { pt } = ctx.fixtures.patient;
-    const r = await ctx.server.read("Patient", pt.id);
-    ctx.match(r, { status: 200, body: { id: pt.id, name: [{ family: "CrudRead" }] } });
+    const r = await ctx.server.create(ctx.gen.patient(), { headers: { Prefer: "return=minimal" } });
+    ctx.match(r, { status: 201, text: "" });
   },
 },
 ```
 
-| field | meaning |
-|---|---|
-| `title` | Shown in the report. `[anchor]` in it links the test to a requirement in the spec. |
-| `features` | What the server must declare (§6). Not declared → `unsupported`; the test does not run. |
-| `fixtures` | Keys of fixtures this test needs (§4); they arrive in `ctx.fixtures.<key>`. |
-| `after` | Ids of tests that must run first, whatever their result. Order only; nothing is passed. Rare. |
-| `spec`, `tags` | Free metadata for the report and filters. |
-| `timeoutMs` | Default 30 s. |
-| `test(ctx)` | The check. Its return value is ignored. |
+Report cell for aidbox:
 
-A test that needs its own fresh resource creates it inside the test (`ctx.server.create(ctx.gen.patient())`).
-A resource that several tests read belongs in a fixture.
+```
+✘ fail
+match: 2 mismatches
+  status: expected 201, got 200
+  text: expected "", got "{\"resourceType\":\"Patient\",…"
+  at suite.ts:171
+HTTP: POST Patient → 200 (12 ms)   [request and response bodies]
+```
 
-## 4. Fixtures
+- `ctx.server.*` never throws on 4xx/5xx; it returns `{ status, headers, body, text }`.
+- `ctx.match` lists every mismatch, not the first one.
+- Every HTTP call of the test is kept in the report.
 
-A fixture prepares data once per server, the first time a test asks for it. Every test that lists it gets
-the same value. One level only: fixtures live in the suite next to the tests; a fixture may list other
-fixtures it builds on.
+## 3. `ctx.match` patterns
+
+```ts
+ctx.match(r, {
+  status: { $enum: [200, 204] },                 // one of
+  headers: { location: "#Patient/[^/]+" },       // "#…" = regex; header names case-insensitive
+  body: {
+    resourceType: "Patient",                     // equal
+    id: "not-blank?",                            // non-empty string
+    meta: { versionId: "present?" },             // not null
+    deceasedBoolean: "nil?",                     // null / absent
+    name: [{ family: "Smith" }],                 // array starts with an item matching this
+    identifier: { $contains: { system: "urn:mrn" } },   // some item matches
+    telecom: { $every: { system: "phone" } },    // every item matches
+    entry: { $length: 2 },
+    gender: { $not: "unknown" },
+    birthDate: (d: string) => d < "2000",        // any predicate
+    extension: { $one-of: [{ $length: 0 }, "nil?"] },
+  },
+});
+```
+
+Keys not in the pattern are ignored. Same rules as Aidbox Matcho. For anything else, `ctx.expect` (bun's
+expect) is there too.
+
+## 4. A test the server does not declare
+
+```ts
+transaction: {
+  title: "[http-transaction] transaction Bundle resolves urn:uuid references",
+  features: ["interaction:transaction"],
+  test: async ctx => { … },
+},
+```
+
+Server whose CapabilityStatement has no `rest.interaction.code = transaction`:
+
+```
+– unsupported   CapabilityStatement: no system transaction
+```
+
+The test function is not called.
+
+## 5. Data from a fixture
 
 ```ts
 fixtures: {
-  "empty-patients": { truncate: ["Patient"] },
-
-  chart: {
+  patient: {
     resources: {
-      pt:  { resourceType: "Patient", name: [{ family: "Chart" }], gender: "male" },
-      enc: { resourceType: "Encounter", status: "finished", class: {…}, subject: { reference: "@pt" } },
-      hr:  { resourceType: "Observation", status: "final", code: { text: "heart rate" },
-             subject: { reference: "@pt" }, encounter: { reference: "@enc" } },
+      pt: { resourceType: "Patient", name: [{ family: "CrudRead" }], birthDate: "1990-02-03" },
     },
   },
-
-  versioned: {
-    resources: { v1: { resourceType: "Patient", gender: "female" } },
-    setup: async ctx => {
-      const v1 = ctx.resources.v1;
-      const v2 = ctx.ok(await ctx.server.update({ ...v1, gender: "male" }));
-      return { v1, v2 };
+},
+tests: {
+  read: {
+    title: "[http-read] read returns 200 and the same content",
+    features: ["interaction:Patient.read"],
+    fixtures: ["patient"],
+    test: async ctx => {
+      const { pt } = ctx.fixtures.patient;          // as the server returned it: with id and meta
+      const r = await ctx.server.read("Patient", pt.id);
+      ctx.match(r, { status: 200, body: { id: pt.id, birthDate: "1990-02-03" } });
+    },
+  },
+  "read-etag": {
+    title: "[http-read] read returns ETag with the version",
+    fixtures: ["patient"],                          // same patient, created once
+    test: async ctx => {
+      const { pt } = ctx.fixtures.patient;
+      ctx.match(await ctx.server.read("Patient", pt.id), { headers: { etag: `#${pt.meta.versionId}` } });
     },
   },
 },
 ```
 
-Steps, in this order, each optional:
-
-1. `truncate: [types]` — `server.truncate(types)`: delete all resources of these types.
-2. `resources: { key: resource }` — create them in key order. A reference `"@key"` is replaced by
-   `"Type/<id the server gave>"` of an earlier resource. The value of the fixture is the created resources
-   by key, as the server returned them (with `id` and `meta`).
-3. `setup(ctx)` — any code. It sees the created resources in `ctx.resources`. If it returns something,
-   that is the value of the fixture; otherwise the created resources are.
-
-A fixture may also have `features` (not declared → its tests are `unsupported`) and `fixtures`.
-
-If a fixture fails, each test that needs it ends as `error` with the reason `fixture <key>: …` and the
-fixture's HTTP calls. The fixture is not retried for the next test.
-
-## 5. `ctx`
-
-| key | what |
-|---|---|
-| `server` | The server under test (`FHIRServer`, see server.md): exact interactions `read/vread/create/update/patch/delete/search/history/transaction/batch/operation/capabilities/request`, each returning `{ status, headers, body, text }` and never throwing on a non-2xx answer. Every call is recorded for this test. |
-| `match(actual, pattern)` | Partial match in the style of Aidbox Matcho (below). Fails with every mismatch listed. |
-| `expect` | bun's `expect`, for anything `match` does not express. Snapshots and `expect.assertions()` are not supported outside `bun test`. |
-| `fixtures` | Values of the fixtures listed in the test. |
-| `ok(r)` | Body of a 2xx response; otherwise a `SetupError` → the test is `error`, not `fail`. Use it for steps that prepare a check, not for the check itself. |
-| `unsupported(why)` | End as `unsupported` (for what CapabilityStatement cannot tell, found at run time). |
-| `eventually(fn, { timeoutMs, everyMs })` | Retry until `fn` stops throwing: for async servers (indexing, `$export`). |
-| `gen` | Test data generators (below). |
-| `data(file)` | Resources from an NDJSON file in the suite folder. |
-| `log(msg, value)` | A note in the report. |
-| `signal` | Aborted when the test times out; pass it to long waits. |
-
-### `ctx.match` — Matcho
-
-`match(actual, pattern)` checks that `actual` contains `pattern`:
-
-| pattern | matches |
-|---|---|
-| scalar | equal |
-| `{ a: p }` | `actual.a` matches `p`; other keys are ignored. On a response, `headers` is looked up case-insensitively. |
-| `[p1, p2]` | the array starts with items matching `p1`, `p2` |
-| `"#regex"` | string matches the regex |
-| `"present?"` / `"nil?"` / `"not-blank?"` | not null / null / non-empty string |
-| `{ $enum: [..] }` | one of the values |
-| `{ $one-of: [p1, p2] }` | one of the patterns |
-| `{ $contains: p }` / `{ $every: p }` | some item / every item matches |
-| `{ $not: p }` | does not match |
-| `{ $length: n }` | array or string length |
-| `v => boolean` | custom predicate |
-
-Failure message:
+HTTP calls in the report of `read`:
 
 ```
-match: 2 mismatches
-  status: expected one of [400,422], got 201
-  body.resourceType: expected "OperationOutcome", got "Patient"
+[fixture patient] POST Patient → 201
+                  GET  Patient/7f3a → 200
 ```
 
-### `ctx.gen`
+- A fixture runs once per server, the first time a test asks for it; all its tests get the same value.
+- Tests never pass data to each other. Shared data is a fixture.
+- One level: fixtures live in the suite, next to the tests.
 
-`ctx.gen.patient({ gender: "male" })` returns a valid resource; given fields override the defaults.
-Also `observation({ subject })`, `encounter`, `organization`, `practitioner`, `resource(type, over)`,
-`transaction([resources])` (POST entries with `urn:uuid` full URLs) and `uid(prefix)`. Generated names
-carry a per-run, per-server tag. Generators only build resources; they never call the server.
+## 6. Resources that point to each other
 
-Generators are a library, not part of the runner: they will move to their own module (per FHIR version
-and per IG, e.g. a US Core generator) and suites will import the ones they need.
-
-## 6. Features: what a test needs from the server
-
-A feature is checked against the server's CapabilityStatement before the test runs.
-
-### Syntax
-
-```
-feature := kind ":" [Type "."] ref ["=" value]
-ref     := short code | canonical URL ("|version" allowed)
+```ts
+chart: {
+  resources: {
+    pt:  { resourceType: "Patient", gender: "male" },
+    enc: { resourceType: "Encounter", status: "finished", class: {…}, subject: { reference: "@pt" } },
+    hr:  { resourceType: "Observation", status: "final", code: { text: "heart rate" },
+           subject: { reference: "@pt" }, encounter: { reference: "@enc" } },
+  },
+},
 ```
 
-| kind | example | checked in CapabilityStatement (`rest.mode = server` only) |
-|---|---|---|
-| `interaction` | `interaction:Patient.create`, `interaction:transaction` | `rest.resource[type].interaction.code`; without a type `rest.interaction.code`. Codes from `http://hl7.org/fhir/restful-interaction`. |
-| `search` | `search:Patient.family`, `search:Patient.<SearchParameter canonical>` | `searchParam` of the type or of `rest`: `definition` equals the canonical, or derives from it, or (no definition) `name` equals the code. Short names are resolved to canonicals through the spec package of the suite. |
-| `op` | `op:Patient.$validate`, `op:$export`, `op:<OperationDefinition canonical>` | `operation` of the type or of `rest`: `definition` equals the canonical, or `name` without `$` equals the code. |
-| `profile` | `profile:Patient.<StructureDefinition canonical>` | `supportedProfile` / `profile` of the type. |
-| `caps` | `caps:Patient.conditionalCreate`, `caps:Patient.versioning=versioned-update` | the element under `rest.resource[type]` (or top level): true / a code other than `not-supported`; with a value, equal or implied (`versioned-update` ⊇ `versioned`, `multiple` ⊇ `single`). |
-| `instantiates`, `ig` | `instantiates:<CapabilityStatement canonical>` | `instantiates` / `implementationGuide`. |
-| `feature` | `feature:<FeatureDefinition canonical>=true` | the `feature` extension (HL7 Application Feature Framework), or `$feature-query` when the server has it. |
+Created in key order. `"@pt"` becomes `"Patient/<id the server gave>"` before `enc` is sent.
+`ctx.fixtures.chart` is `{ pt, enc, hr }`.
 
-The canonical for a short name is not always obvious: `Patient.family` is
-`http://hl7.org/fhir/SearchParameter/individual-family`, and US Core servers declare a derived
-`us-core-patient-family`. That is why short names stay and the runner resolves them; the report shows
-the resolved canonical.
+## 7. A fixture with code
 
-### Three answers
+```ts
+versioned: {
+  resources: { v1: { resourceType: "Patient", gender: "female" } },
+  setup: async ctx => {
+    const v1 = ctx.resources.v1;                                  // created by `resources`
+    const v2 = ctx.ok(await ctx.server.update({ ...v1, gender: "male" }));
+    return { v1, v2 };                                            // the value of the fixture
+  },
+},
+```
 
-| answer | when | result |
-|---|---|---|
-| yes | declared | the test runs |
-| no | not declared for interactions, search parameters, operations, profiles; or a flag declared `false` / `not-supported` | `unsupported` |
-| not declared | a trial-use flag (`updateCreate`, `readHistory`, `conditional*`, …) is absent — many servers just omit them | the test runs; the report notes "not declared" |
+- Order: `truncate` → `resources` → `setup`. Each is optional.
+- `setup` returns the value; if it returns nothing, the value is the created resources.
+- `ctx.ok(r)` gives the body of a 2xx answer; otherwise it stops with `error` (see §9).
 
-### What CapabilityStatement cannot say
+## 8. Starting from an empty type
 
-Search modifiers, chaining, `_summary`, `Prefer`, `If-Match` behaviour and the like. Two ways:
+```ts
+fixtures: { "empty-patients": { truncate: ["Patient"] } },
+tests: {
+  "type-history": {
+    title: "[http-history] _history on a type lists exactly what was written",
+    fixtures: ["empty-patients"],
+    test: async ctx => {
+      ctx.ok(await ctx.server.create(ctx.gen.patient()));
+      ctx.ok(await ctx.server.create(ctx.gen.patient()));
+      ctx.match(await ctx.server.history("Patient"), { status: 200, body: { entry: { $length: 2 } } });
+    },
+  },
+},
+```
 
-- the test finds out at run time and calls `ctx.unsupported(why)`;
-- fhirtone defines its own FeatureDefinitions with canonical URLs (in the Feature Framework's model);
-  a server declares them with the `feature` extension, or the fhirtone server class answers for it.
+`truncate` deletes every resource of the type. Only for servers fhirtone owns; on a shared server **(planned)**
+such a fixture is `unsupported`.
 
-### A suite as a CapabilityStatement
+## 9. When preparation breaks
 
-The per-test `features` are the source. From them:
+```ts
+deleted: {
+  resources: { pt: { resourceType: "Patient" } },
+  setup: async ctx => { ctx.ok(await ctx.server.delete("Patient", ctx.resources.pt.id)); },
+},
+```
 
-1. `fhirtone caps <suite>` builds a CapabilityStatement `kind = requirements` (union of all test
-   features) — a published, canonical statement of what the suite tests.
-2. Comparing it with the server's CapabilityStatement (`kind = instance`) uses the same check as above:
-   per item yes / no / not declared.
-3. An IG's CapabilityStatement (e.g. `us-core-server`, with SHALL/SHOULD expectations) can be loaded the
-   same way to show which SHALL items no test covers.
+If the DELETE answers 405, every test with `fixtures: ["deleted"]`:
 
-Precedent: `TestScript.metadata.capability.capabilities`, the `$implements` operation, US Core's
-requirements statements.
+```
+! error   fixture deleted: DELETE …/Patient/7f3a → 405: …
+```
 
-## 7. Cleanup
+`fail` = the server answered a check wrongly. `error` = we could not even prepare the check. They are
+counted apart.
 
-The runner records every resource the suite created on a server: a `201` with `Location`, and `201`
-entries of transaction responses — from tests and fixtures alike. When the suite is done on that server it
-deletes them, newest first (references point backwards, so this order works). `cleanup: false` on the
-suite turns it off. The run log says how many were deleted and how many could not be.
+## 10. Fresh data inside a test
 
-`truncate` in a fixture is the other tool: a fixture that needs a known-empty type (to count history,
-to check `_total`) truncates it explicitly. It should only be used on servers fhirtone owns (started by
-it, or marked disposable in the server config); on a shared server such tests should be `unsupported`.
+```ts
+update: {
+  title: "[http-update] update returns 200 and increments versionId",
+  test: async ctx => {
+    const pt = ctx.ok(await ctx.server.create(ctx.gen.patient(), representation));
+    const r  = await ctx.server.update({ ...pt, gender: "male" }, representation);
+    ctx.match(r, { status: 200, body: { meta: { versionId: (v: string) => v !== pt.meta.versionId } } });
+  },
+},
+```
 
-## 8. How the runner executes a suite
+A test that changes data makes its own. `ctx.gen.patient(over)` returns a valid Patient; fields given
+replace the defaults; names carry a per-run tag:
 
-Per server, in the runner process, one test at a time, in key order:
+```ts
+ctx.gen.patient()                       // { resourceType: "Patient", name: [{ family: "Fam<run>-1", … }], gender: "female", birthDate: "1990-02-03" }
+ctx.gen.patient({ id: "pt-1" })         // same, with id (for PUT)
+ctx.gen.observation({ subject: "Patient/7f3a" })
+ctx.gen.transaction([pt, obs])          // Bundle of POSTs with urn:uuid fullUrls
+ctx.gen.uid("x-")                       // "x-<run>-3"
+```
 
-1. `after` tests first (whatever their result).
-2. `features` of the test → `unsupported` if not met. A feature string that does not parse is an
-   authoring error → `error`.
-3. Fixtures of the test, each set up once per server (memoized), with their own features and fixtures.
-   A fixture that is `unsupported` makes the test `unsupported`; one that failed makes it `error`.
-4. `test(ctx)` with a timeout.
-5. Result: thrown `Unsupported` → `unsupported`; `SetupError` (from `ctx.ok`) → `error`; any other
-   throw (failed `match`/`expect`) → `fail`; otherwise `pass`.
-6. After all tests: cleanup (§7).
+Generators only build resources. They will move into a separate library (per FHIR version, per IG).
 
-Each result carries: status, reason, message (mismatches, cleaned stack), the HTTP calls (fixture calls
-first, marked `fixture <key>`), duration and the line of the test in `suite.ts`.
+## 11. Cleanup
 
-Statuses:
+Nothing to write. After a suite finishes on a server:
 
-| status | meaning |
-|---|---|
-| `pass` | the check held |
-| `fail` | the server answered, the check did not hold |
-| `unsupported` | the server does not declare what the test needs |
-| `error` | the test could not be prepared (fixture or setup step failed, timeout, bad suite) |
-| `skip` | not run (filtered out) |
+```
+[hapi] fhir-crud: cleanup: deleted 15 of 15 created resources
+```
 
-## 9. Report and UI
+The runner remembers every `201` (by `Location`, and `201` entries of transaction responses), from tests
+and fixtures, and deletes them newest first. `cleanup: false` on the suite turns it off.
 
-Rows are tests (title, anchors), columns are servers. A cell opens the test: its source, the mismatch
-list and every HTTP call. Results are stored in SQLite and as files (`out` in `fhirtone.config.ts`);
-the UI (`src/ui/server.ts`) shows runs, live progress and the matrix.
+## 12. Order without data
 
-## 10. Open questions and next steps
+```ts
+"delete-last": {
+  title: "delete after the reads",
+  after: ["read", "read-etag"],
+  test: async ctx => { … },
+},
+```
 
-1. **Features (§6)**: implement the syntax and the three answers; fix today's bugs — `op:` only looks at
-   system-level operations and does not strip `$`; `rest` entries with `mode = client` are read too;
-   the hard-coded `_count/_id/_sort/_elements` exception goes away with "not declared".
-2. **Table tests.** fhir262 and search have hundreds of cases from tables. Proposal: a helper that turns
-   rows into ordinary flat tests with stable ids from the row, not the row index:
-   `tests: { ...cases("interval", rows, { key: r => r.caseId, title: r => …, test: r => ctx => … }) }`.
-3. **One test at a time.** `fhirtone run fhir-crud#read --server hapi` runs one test with its fixtures;
-   `fhirtone plan fhir-crud#read` shows what it would set up.
-4. **Parallelism.** Today one test at a time per server. Servers could run in parallel first; tests in
-   parallel only for tests without `truncate` fixtures.
-5. **Timeouts** stop waiting but cannot stop the test's code; `ctx.signal` should be passed to every
-   server call so a timed-out test stops sending requests.
-6. **Typed fixtures.** `ctx.fixtures` is `any` today; a typed helper (`defineSuite`) could infer the value
-   types from `fixtures`.
-7. **`ctx.gen` as a library** (§5), with reproducible values from a run seed.
-8. **Move the rest**: fhir-search and the fhir262 suites to the native format; the other servers to
-   `FHIRServer` classes; then delete the `bun test` framework and the preload.
+`read` and `read-etag` run first, whatever their result. Nothing is passed. Rarely needed: tests that
+share a fixture usually should not change it.
+
+## 13. Something the test finds out itself
+
+```ts
+"search-modifier-missing": {
+  title: "search with :missing",
+  features: ["search:Patient.birthdate"],
+  test: async ctx => {
+    const r = await ctx.server.search("Patient", { "birthdate:missing": "true" });
+    if (r.status === 400 && /modifier/i.test(r.text)) ctx.unsupported("server rejects :missing");
+    ctx.match(r, { status: 200 });
+  },
+},
+```
+
+```
+– unsupported   server rejects :missing
+```
+
+For what CapabilityStatement cannot say (modifiers, chaining, `_summary`, `Prefer`).
+
+## 14. Waiting for the server
+
+```ts
+"export-ready": {
+  title: "$export finishes",
+  features: ["op:$export"],
+  test: async ctx => {
+    const kick = await ctx.server.operation("$export", {}, { headers: { Prefer: "respond-async" } });
+    const poll = kick.headers.get("content-location")!;
+    await ctx.eventually(async () => ctx.match(await ctx.server.request("GET", poll), { status: 200 }),
+                         { timeoutMs: 120_000, everyMs: 2_000 });
+  },
+  timeoutMs: 180_000,
+},
+```
+
+`ctx.eventually` retries until the function stops throwing, then gives up with the last mismatch.
+
+## 15. `features` — written against CapabilityStatement **(planned, first row works today)**
+
+```ts
+features: [
+  "interaction:Patient.create",       // rest.resource[Patient].interaction.code = create
+  "interaction:transaction",          // rest.interaction.code = transaction
+  "search:Patient.family",            // searchParam family (resolved to SearchParameter/individual-family)
+  "search:Patient.http://hl7.org/fhir/us/core/SearchParameter/us-core-race",
+  "op:Patient.$validate",             // operation validate on Patient (or system level)
+  "op:http://hl7.org/fhir/uv/bulkdata/OperationDefinition/export",
+  "profile:Patient.http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient",
+  "caps:Patient.conditionalCreate",   // rest.resource[Patient].conditionalCreate = true
+  "caps:Patient.versioning=versioned-update",
+  "instantiates:http://hl7.org/fhir/us/core/CapabilityStatement/us-core-server",
+  "feature:http://example.org/FeatureDefinition/x=true",   // HL7 Application Feature Framework
+]
+```
+
+Form: `kind:[Type.]ref[=value]`, `ref` is a short code or a canonical URL.
+
+Three answers:
+
+```
+interaction:Patient.create   declared                  → test runs
+interaction:Patient.patch    not declared              → – unsupported  CapabilityStatement: no patch on Patient
+caps:Patient.updateCreate    flag absent (HAPI omits)  → test runs, note "not declared"
+caps:Patient.updateCreate    declared false            → – unsupported
+```
+
+A typo is a suite error, not unsupported:
+
+```
+features: ["interaction:Patient.creat"]   → ! error  unknown interaction "creat"
+```
+
+## 16. A suite as a CapabilityStatement **(planned)**
+
+```
+$ fhirtone caps fhir-crud
+{ "resourceType": "CapabilityStatement", "kind": "requirements",
+  "url": "https://fhirtone.dev/suites/fhir-crud",
+  "rest": [{ "mode": "server",
+             "interaction": [{ "code": "transaction" }],
+             "resource": [{ "type": "Patient",
+                            "interaction": [{ "code": "create" }, { "code": "read" }, …] }] }] }
+
+$ fhirtone caps fhir-crud --against hapi
+interaction:Patient.create     yes
+interaction:Patient.patch      no
+caps:Patient.updateCreate      not declared
+
+$ fhirtone caps --coverage http://hl7.org/fhir/us/core/CapabilityStatement/us-core-server
+SHALL search:Patient.identifier   covered by us-core#patient-search-identifier
+SHALL search:Patient.name         not covered
+```
+
+Built from the per-test `features`, so it always matches what the suite really checks.
+
+## 17. Many cases from a table **(planned)**
+
+```ts
+const rows = [
+  { id: "eq-date",  q: "birthdate=1990-02-03", expect: 1 },
+  { id: "gt-date",  q: "birthdate=gt1990-01-01", expect: 1 },
+  { id: "lt-date",  q: "birthdate=lt1990-01-01", expect: 0 },
+];
+
+export default {
+  title: "date search",
+  fixtures: { one: { resources: { pt: { resourceType: "Patient", birthDate: "1990-02-03" } } } },
+  tests: {
+    ...cases("date", rows, {
+      title: r => `Patient?${r.q} → ${r.expect}`,
+      fixtures: ["one"],
+      test: r => async ctx => {
+        const b = ctx.ok(await ctx.server.search("Patient", `${r.q}&_id=${ctx.fixtures.one.pt.id}`));
+        ctx.match(b, { total: r.expect });
+      },
+    }),
+  },
+} satisfies TestSuite;
+```
+
+`cases` returns ordinary flat tests with ids `date.eq-date`, `date.gt-date`, … — taken from the row, not
+its index, so ids stay stable when rows are added.
+
+## 18. One test at a time **(planned)**
+
+```
+$ fhirtone run fhir-crud#read --server hapi
+[fixture patient] POST Patient → 201
+read  ✔ pass  (8 ms)
+cleanup: deleted 1 of 1
+
+$ fhirtone plan fhir-crud#vread
+vread  features: interaction:Patient.vread
+       fixtures: versioned (resources v1, setup)
+```
+
+## 19. What `ctx` has
+
+```ts
+test: async ctx => {
+  ctx.server        // the server under test; every call recorded
+  ctx.match(a, p)   // §3
+  ctx.expect(a)     // bun's expect (no snapshots)
+  ctx.fixtures.x    // §5
+  ctx.ok(r)         // 2xx → body, otherwise error (§9)
+  ctx.unsupported() // §13
+  ctx.eventually()  // §14
+  ctx.gen           // §10
+  ctx.data("data/patients.ndjson")   // resources from a file in the suite folder
+  ctx.log("note", value)             // a line in the report
+  ctx.signal        // aborted on timeout
+}
+```
+
+## 20. Statuses
+
+```
+✔ pass         the check held
+✘ fail         the server answered, the check did not hold
+– unsupported  the server does not declare what the test needs (or the test said so)
+! error        could not prepare: fixture failed, ctx.ok on a non-2xx, timeout, bad suite
+○ skip         filtered out
+```
+
+## Still open
+
+- Parallel runs: servers in parallel first; tests in parallel only without `truncate` fixtures.
+- A timeout stops waiting but not the code; pass `ctx.signal` into server calls.
+- `ctx.fixtures` is untyped (`any`); a `defineSuite` helper could infer types from `fixtures`.
+- Move fhir-search and fhir262 to this format, the other servers to `FHIRServer` classes, then delete
+  the `bun test` framework.
