@@ -4,6 +4,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { makeHttp } from "./http";
 import { parseCaps, readCaps } from "./caps";
+import { withClassServer } from "./class-server";
 import { carryFields } from "./server";
 import { discover, resolveSource } from "./sources";
 import { renderMatrix } from "./report";
@@ -121,24 +122,17 @@ export async function run(o: RunOpts) {
       if (server.inst) {
         // Class server (docs/server.md): start({port, runId, dir, log})? → ready() → version(), caps from capabilities().
         const inst = server.inst;
-        if (inst.start) {
-          const port = await freePortBlock();
-          log(`[${server.id}] starting on port ${port}…`);
-          started = true;
-          await inst.start({ port, runId: `${server.id}-${runId}`.toLowerCase().replace(/[^a-z0-9-]/g, "-"), dir: server.dir, log: m => log(`[${server.id}] ${m}`) });
-        }
-        await inst.ready();
-        const cs = await inst.capabilities();
-        if (cs.status !== 200) throw new Error(`metadata → ${cs.status}`);
-        const caps = parseCaps(cs.body);
-        const v = await inst.version();
-        entry.software = { name: v.name, version: v.version };
-        entry.fhirVersion = caps.fhirVersion ?? "";
-        const baseUrl = typeof (inst as any).base === "string" ? (inst as any).base : "";
-        entry.baseUrl = baseUrl;
-        await save();
-        log(`[${server.id}] ${baseUrl} · ${v.name} ${v.version} · FHIR ${entry.fhirVersion}`);
-        await runSuites(baseUrl, caps, carryFields(inst), inst);
+        await withClassServer(inst, server.dir, runId, log, async statement => {
+          const caps = parseCaps(statement);
+          const v = await inst.version();
+          entry.software = { name: v.name, version: v.version };
+          entry.fhirVersion = caps.fhirVersion ?? "";
+          const baseUrl = typeof (inst as any).base === "string" ? (inst as any).base : "";
+          entry.baseUrl = baseUrl;
+          await save();
+          log(`[${server.id}] ${baseUrl} · ${v.name} ${v.version} · FHIR ${entry.fhirVersion}`);
+          await runSuites(baseUrl, caps, carryFields(inst), inst);
+        });
         continue;
       }
       let baseUrl = process.env[envKey];
@@ -174,7 +168,7 @@ export async function run(o: RunOpts) {
         await store.saveCell(cell);
       }
     } finally {
-      const stop = server.inst ? server.inst.stop?.bind(server.inst) : server.def.stop;
+      const stop = server.def.stop;
       if (started && stop && !process.env.FHIRTONE_KEEP) {
         info.current = `${server.id}: stopping`; await save();
         try { await stop(); } catch (e) { log(`[${server.id}] stop failed: ${(e as Error).message}`); }
@@ -227,17 +221,4 @@ export async function run(o: RunOpts) {
   event({ type: "done" });
   return { dir, info, results };
   }
-}
-
-/** A block of 10 free host ports; returns the first. */
-async function freePortBlock(): Promise<number> {
-  for (let i = 0; i < 50; i++) {
-    const base = 20000 + Math.floor(Math.random() * 4000) * 10;
-    const held: { stop(): void }[] = [];
-    try {
-      for (let p = base; p < base + 10; p++) held.push(Bun.listen({ hostname: "0.0.0.0", port: p, socket: { data() {} } }));
-      return base;
-    } catch { /* taken — try another block */ } finally { for (const h of held) h.stop(); }
-  }
-  throw new Error("no free block of 10 ports");
 }

@@ -20,6 +20,7 @@ if (!["run", "ls", "copy", "plan", "caps"].includes(cmd ?? "")) {
   fhirtone ls                                     suites and servers in the registry / sources
   fhirtone run [suite[#test,…]…] [--server a,b]  run suites × servers, write results to the store
   fhirtone plan <suite[#test,…]>                  tests with their features and fixtures, no server
+  fhirtone caps --against <server>                print the server CapabilityStatement
   fhirtone caps <suite> [--against <server>]      the suite as a CapabilityStatement; or each feature vs a server
   fhirtone caps <suite> --coverage <cs.json|url>  requirements of a CapabilityStatement covered by the suite
   fhirtone copy --from <store> --to <store>       copy all runs between stores (files, sqlite:<file>, postgres://…)
@@ -68,7 +69,26 @@ if (cmd === "plan" || cmd === "caps") {
   const srcs = [];
   for (const s of [...new Set(sources)]) srcs.push(await resolveSource(s, baseDir, join(outDir, "..", "cache")));
   const found = await discover(srcs, sv => ({ dir: sv.dir, runId: "plan", log: m => console.error(m), http: () => { throw new Error("no http while planning"); } }));
+  const targetStatement = async (id: string) => {
+    const sv = found.servers.find(s => s.id === id);
+    if (!sv) throw new Error(`no server "${id}"`);
+    if (sv.inst) {
+      const { withClassServer } = await import("./class-server");
+      return withClassServer(sv.inst, sv.dir, `caps-${crypto.randomUUID()}`, console.error, async cs => cs);
+    }
+    const key = sv.id.toUpperCase().replace(/[^A-Z0-9]/g, "_") + "_URL";
+    if (!process.env[key]) throw new Error(`set ${key} to read its CapabilityStatement`);
+    const { makeHttp } = await import("./http");
+    const r = await makeHttp(process.env[key]!, sv.def.headers).fetch("metadata");
+    if (r.status !== 200) throw new Error(`metadata → ${r.status}`);
+    return r.json();
+  };
+  if (!args.length && cmd === "caps" && against) {
+    console.log(JSON.stringify(await targetStatement(against), null, 2));
+    process.exit(0);
+  }
   if (!args.length) { console.log(`${cmd} needs a suite`); process.exit(1); }
+  let targetCaps: import("./types").Capabilities | undefined;
   for (const a of args) {
     const [id, only] = a.split("#");
     const base = found.suites.find(s => s.id === id);
@@ -90,18 +110,9 @@ if (cmd === "plan" || cmd === "caps") {
       const shall = rows.filter(r => r.level === "SHALL");
       console.log(`\nSHALL: ${shall.filter(r => r.tests.length).length} of ${shall.length} covered · all: ${rows.filter(r => r.tests.length).length} of ${rows.length}`);
     } else if (against) {
-      const sv = found.servers.find(s => s.id === against);
-      if (!sv) { console.error(`no server "${against}"`); process.exit(1); }
-      const { parseCaps, readCaps } = await import("./caps");
-      let caps;
-      if (sv.inst) { const r = await sv.inst.capabilities(); if (r.status !== 200) throw new Error(`metadata → ${r.status}`); caps = parseCaps(r.body); }
-      else {
-        const url = process.env[sv.id.toUpperCase().replace(/[^A-Z0-9]/g, "_") + "_URL"];
-        if (!url) { console.error(`set ${sv.id.toUpperCase()}_URL to read its CapabilityStatement`); process.exit(1); }
-        const { makeHttp } = await import("./http");
-        caps = await readCaps(makeHttp(url, sv.def.headers));
-      }
-      const rows = await R.against(suite, caps);
+      const { parseCaps } = await import("./caps");
+      targetCaps ??= parseCaps(await targetStatement(against));
+      const rows = await R.against(suite, targetCaps);
       const w = Math.max(...rows.map(r => r.feature.length));
       for (const r of rows) console.log(`${r.feature.padEnd(w)}  ${r.answer.padEnd(12)} ${r.answer === "yes" ? "" : (r.reason ?? "") + "  "}(${r.tests.join(", ")})`);
     } else console.log(JSON.stringify(await R.suiteCapabilityStatement(suite), null, 2));
