@@ -1,0 +1,2 @@
+{"resourceType":"Organization","id":"fhirtone-import-owner","active":true,"name":"FHIRtone import smoke test"}
+{"resourceType":"Patient","id":"fhirtone-import-smoke","active":true,"managingOrganization":{"reference":"Organization/fhirtone-import-owner"}}
