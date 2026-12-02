@@ -131,8 +131,17 @@ export async function run(o: RunOpts) {
         } catch (e) { log(`[${server.id}] ${suite.id}: ${(e as Error).message}`); }
         // every planned test ends with exactly one result; missing ones are errors, never silence
         const got = new Map(rs.map(r => [r.test, r]));
-        for (const t of plans[suite.id]) emit(got.get(t.id) ?? { suite: suite.id, server: server.id, test: t.id, status: "error", reason: "no result reported", anchors: t.anchors, ms: 0 });
-        for (const r of rs) if (!plans[suite.id].some(t => t.id === r.test)) emit(r); // tests that appear only at run time
+        // A failing beforeAll/afterAll shows up as one "<group> > (unnamed)" failure instead of the group's tests:
+        // its tests get that failure, with the hook's message and HTTP calls, as an error.
+        const hooks = rs.filter(r => r.test.endsWith(" > (unnamed)") && r.status === "fail");
+        const hookFor = (id: string) => hooks.filter(h => id.startsWith(h.test.slice(0, -"(unnamed)".length))).sort((a, b) => b.test.length - a.test.length)[0];
+        for (const t of plans[suite.id]) {
+          const h = got.has(t.id) ? undefined : hookFor(t.id);
+          emit(got.get(t.id) ?? (h
+            ? { ...h, test: t.id, status: "error", reason: "setup (beforeAll) failed", anchors: t.anchors, line: t.line, ms: 0 }
+            : { suite: suite.id, server: server.id, test: t.id, status: "error", reason: "no result reported", anchors: t.anchors, ms: 0 }));
+        }
+        for (const r of rs) if (!plans[suite.id].some(t => t.id === r.test) && !hooks.includes(r)) emit(r); // tests that appear only at run time
         const mine = results.filter(r => r.suite === suite.id && r.server === server.id);
         const c = (s: string) => mine.filter(r => r.status === s).length;
         await flush();
