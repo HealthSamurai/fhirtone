@@ -6,7 +6,14 @@ import { dirname, join, resolve } from "node:path";
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const flag = (n: string) => { const i = args.indexOf(`--${n}`); if (i < 0) return undefined; const v = args[i + 1]; args.splice(i, 2); return v; };
+const flag = (n: string) => {
+  const i = args.indexOf(`--${n}`);
+  if (i < 0) return undefined;
+  const value = args[i + 1];
+  if (!value?.trim() || value.startsWith("--")) throw new Error(`--${n} requires a value`);
+  args.splice(i, 2);
+  return value;
+};
 
 if (!["run", "ls", "copy", "plan", "caps"].includes(cmd ?? "")) {
   console.log(`usage:
