@@ -1,42 +1,55 @@
-import { defineServer, type Resource } from "fhirtone";
+import { FHIRServer, resolve, type StartOpts } from "fhirtone";
 import { $ } from "bun";
 
-const port = process.env.FHIRTONE_AIDBOX_PORT ?? "18080";
+// Aidbox under test.
+// - Already running: AIDBOX_URL=http://localhost:18080/fhir (+ AIDBOX_CLIENT_ID / AIDBOX_CLIENT_SECRET).
+// - Otherwise start() brings up Aidbox + Postgres with docker compose on the runner's ports; needs AIDBOX_LICENSE.
+export default class Aidbox extends FHIRServer {
+  title = "Aidbox (edge)";
+  /** FHIR base, e.g. http://localhost:18080/fhir */
+  base = process.env.AIDBOX_URL ?? "";
+  clientId = process.env.AIDBOX_CLIENT_ID ?? "root";
+  secret = process.env.AIDBOX_CLIENT_SECRET ?? "fhirtone-root";
+  /** Compose project and folder — set by start(), needed by stop() and restart(). */
+  project = "";
+  dir = "";
 
-export default defineServer(({ dir, log, http }) => {
-  const clientId = process.env.AIDBOX_CLIENT_ID ?? "root";
-  const secret = process.env.AIDBOX_CLIENT_SECRET ?? "fhirtone-root";
-  return {
-    title: "Aidbox (edge)",
-    fhirVersion: "4.0.1",
-    headers: () => ({ authorization: "Basic " + Buffer.from(`${clientId}:${secret}`).toString("base64") }),
+  async start({ port, runId, dir, log }: StartOpts) {
+    if (this.base) return; // AIDBOX_URL given: use it, start nothing
+    if (!process.env.AIDBOX_LICENSE) throw new Error("AIDBOX_LICENSE is not set");
+    Object.assign(this, { project: runId, dir, base: `http://localhost:${port}/fhir` });
+    log(`docker compose up (aidbox :${port}, postgres :${port + 1})…`);
+    const up = await this.compose("up", "-d").env({ ...process.env, FHIRTONE_AIDBOX_PORT: String(port), FHIRTONE_AIDBOX_DB_PORT: String(port + 1) }).quiet().nothrow();
+    if (up.exitCode) throw new Error(`docker compose up: ${up.stderr.toString().trim().split("\n").pop()}`);
+  }
 
-    // Only used when AIDBOX_URL is not set.
-    async start() {
-      if (!process.env.AIDBOX_LICENSE) throw new Error("AIDBOX_LICENSE is not set");
-      log("docker compose up (aidbox + postgres)…");
-      const up = await $`docker compose -f ${dir}/docker-compose.yaml up -d`.quiet().nothrow();
-      if (up.exitCode) throw new Error(`docker compose up: ${up.stderr.toString().trim().split("\n").pop()}`);
-      const health = `http://localhost:${port}/health`;
-      for (let i = 0; i < 180; i++) {
-        try { if ((await fetch(health)).ok) break; } catch {}
-        await Bun.sleep(1000);
-      }
-      return { baseUrl: `http://localhost:${port}/fhir` };
-    },
-    async stop() {
-      await $`docker compose -f ${dir}/docker-compose.yaml down -v`.quiet();
-    },
+  async stop() {
+    if (this.project) await this.compose("down", "-v").quiet().nothrow();
+  }
 
-    admin: {
-      // Seeding through a transaction (PUT keeps the fixture ids). Not graded.
-      async load(resources: Resource[]) {
-        const r = await http().callPOST("/", {
-          resourceType: "Bundle", type: "transaction",
-          entry: resources.map(res => ({ resource: res, request: { method: "PUT", url: `${res.resourceType}/${res.id}` } })),
-        });
-        if (r.status >= 300) throw new Error(`load: ${r.status} ${r.body.slice(0, 300)}`);
-      },
-    },
-  };
-});
+  async restart() {
+    if (!this.project) throw new Error("restart: Aidbox was not started by fhirtone");
+    await this.compose("restart", "aidbox").quiet();
+  }
+
+  fetch(input: RequestInfo | URL, init?: RequestInit) {
+    const req = new Request(resolve(this.base, input), init);
+    if (new URL(req.url).origin === new URL(this.base).origin && !req.headers.has("authorization"))
+      req.headers.set("authorization", "Basic " + btoa(`${this.clientId}:${this.secret}`));
+    return fetch(req);
+  }
+
+  /** Fast path: TRUNCATE the tables of the types (and their history) through Aidbox $sql. */
+  async truncate(types?: string[]) {
+    if (!types?.length) return super.truncate(types);
+    const tables = types.flatMap(t => [t.toLowerCase(), `${t.toLowerCase()}_history`]).map(t => `"${t}"`).join(", ");
+    const r = await this.fetch(new URL("../$sql", this.base + "/"), {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify([`TRUNCATE ${tables}`]),
+    });
+    if (!r.ok) throw new Error(`truncate ${types.join(",")}: ${r.status} ${(await r.text()).slice(0, 300)}`);
+  }
+
+  private compose(...args: string[]) {
+    return $`docker compose -p ${this.project} -f ${this.dir}/docker-compose.yaml ${args}`;
+  }
+}
