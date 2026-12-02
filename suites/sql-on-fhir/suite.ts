@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { cases, type TestCtx, type TestSuite } from "fhirtone";
 
 const U = "http://fhirtone.dev/sof";
-const VD = "ViewDefinition/ftsof_patients";
+const VD = "ViewDefinition/ftsof-patients";
 const P = (parameter: unknown[]) => ({ resourceType: "Parameters", parameter });
 
 /** GET $sql-run with query parameters (repeated keys allowed). Raw response, body as text. */
@@ -42,7 +42,6 @@ const canon = (rows: any[]) => rows.map(r => JSON.stringify(Object.fromEntries(O
 export default {
   title: "SQL on FHIR v2 — $sql-run / $sql-export",
   spec: { canonical: "http://hl7.org/fhir/uv/sql-on-fhir", version: "3.0.0-ballot" },
-  cleanup: false, // data comes in by import (ids kept); a second run overwrites it
   config: { safe: [/\/\$sql-run(\?|$)/] }, // $sql-run is a safe operation even over POST
 
   fixtures: {
@@ -95,7 +94,7 @@ export default {
       title: "[run-1] subjectCanonical over GET runs a stored ViewDefinition",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await run(ctx, [["subjectCanonical", `${U}/ViewDefinition/ftsof_patients`], ["_format", "json"]]);
+        const r = await run(ctx, [["subjectCanonical", `${U}/ViewDefinition/ftsof-patients`], ["_format", "json"]]);
         ctx.match(r, { status: 200 });
         ctx.expect(json(r.text)).toHaveLength(3);
       },
@@ -122,7 +121,7 @@ export default {
       title: "[run-1] two subject forms at once is 400 invalid",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await run(ctx, [["subjectReference", VD], ["subjectCanonical", `${U}/ViewDefinition/ftsof_patients`]]);
+        const r = await run(ctx, [["subjectReference", VD], ["subjectCanonical", `${U}/ViewDefinition/ftsof-patients`]]);
         ctx.match({ status: r.status, body: json(r.text) }, { status: 400, body: { issue: ctx.is.contains({ code: "invalid" }) } });
       },
     },
@@ -291,7 +290,7 @@ export default {
       title: "[com-9] patient keeps only that patient's compartment",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await run(ctx, [["subjectReference", "ViewDefinition/ftsof_obs"], ["patient", "Patient/ftsof-p2"], ["_format", "json"]]);
+        const r = await run(ctx, [["subjectReference", "ViewDefinition/ftsof-obs"], ["patient", "Patient/ftsof-p2"], ["_format", "json"]]);
         ctx.expect(r.status).toBe(200);
         ctx.expect(ids(json(r.text))).toEqual(["ftsof-o2", "ftsof-o3"]);
       },
@@ -300,7 +299,7 @@ export default {
       title: "[com-9] patient repeated over GET names several patients",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await run(ctx, [["subjectReference", "ViewDefinition/ftsof_obs"], ["patient", "Patient/ftsof-p1"], ["patient", "Patient/ftsof-p3"], ["_format", "json"]]);
+        const r = await run(ctx, [["subjectReference", "ViewDefinition/ftsof-obs"], ["patient", "Patient/ftsof-p1"], ["patient", "Patient/ftsof-p3"], ["_format", "json"]]);
         ctx.expect(ids(json(r.text))).toEqual(["ftsof-o1", "ftsof-o4"]);
       },
     },
@@ -316,7 +315,7 @@ export default {
       title: "[com-11] group keeps only resources of its members",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await run(ctx, [["subjectReference", "ViewDefinition/ftsof_obs"], ["group", "Group/ftsof-g1"], ["_format", "json"]]);
+        const r = await run(ctx, [["subjectReference", "ViewDefinition/ftsof-obs"], ["group", "Group/ftsof-g1"], ["_format", "json"]]);
         ctx.expect(ids(json(r.text))).toEqual(["ftsof-o2", "ftsof-o3"]);
       },
     },
@@ -407,7 +406,7 @@ export default {
       features: ["op:sql-export"], fixtures: ["data"],
       timeoutMs: 60_000,
       test: async ctx => {
-        const m = await exportJob(ctx, [subject("obs", "ViewDefinition/ftsof_obs"), { name: "patient", valueReference: { reference: "Patient/ftsof-p2" } }]);
+        const m = await exportJob(ctx, [subject("obs", "ViewDefinition/ftsof-obs"), { name: "patient", valueReference: { reference: "Patient/ftsof-p2" } }]);
         const loc = m.parameter.find((p: any) => p.name === "output").part.find((p: any) => p.name === "location").valueUri;
         const rows = ndjson(await (await ctx.server.fetch(loc, { headers: { accept: "*/*" } })).text());
         ctx.expect(ids(rows)).toEqual(["ftsof-o2", "ftsof-o3"]);

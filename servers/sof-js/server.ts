@@ -1,4 +1,4 @@
-import { FHIRServer, resolve, type ImportResult, type StartOpts } from "fhirtone";
+import { FHIRServer, resolve, type Resource, type StartOpts } from "fhirtone";
 import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -58,29 +58,36 @@ export default class SofJs extends FHIRServer {
     throw new Error("sof-js: no Patient data after start");
   }
 
-  /** sof-js has no create/update API: resources go straight into its SQLite store (table per type: id, resource). */
-  async import(files: string[]): Promise<ImportResult> {
+  /** Replace the HTTP transaction with a SQLite transaction. The common importer validates ids and tracks commits. */
+  protected async putAll(resources: Resource[]) {
     if (!this.db) throw new Error("sof-js import: no database (started outside fhirtone without SOFJS_DB)");
     const sql = new Database(this.db);
-    sql.exec("PRAGMA busy_timeout = 5000");
-    let count = 0;
     try {
-      for (const f of files) {
-        const text = /^https?:/.test(f) ? await (await fetch(f)).text() : await Bun.file(f).text();
-        for (const line of text.split("\n")) {
-          if (!line.trim()) continue;
-          const r = JSON.parse(line);
-          const t = `"${r.resourceType.toLowerCase()}"`;
-          sql.exec(`CREATE TABLE IF NOT EXISTS ${t} (id text PRIMARY KEY, resource JSON)`);
-          sql.query(`INSERT OR REPLACE INTO ${t} (id, resource) VALUES (?, ?)`).run(r.id, JSON.stringify(r));
-          count++;
+      sql.exec("PRAGMA busy_timeout = 5000");
+      sql.transaction(() => {
+        for (const r of resources) {
+          const table = tableName(r.resourceType);
+          sql.exec(`CREATE TABLE IF NOT EXISTS ${table} (id text PRIMARY KEY, resource JSON)`);
+          sql.query(`INSERT OR REPLACE INTO ${table} (id, resource) VALUES (?, ?)`).run(r.id!, JSON.stringify(r));
         }
-      }
+      })();
     } finally { sql.close(); }
-    return { count };
+  }
+
+  async cleanupResource(type: string, id: string) {
+    const sql = new Database(this.db, { readwrite: true });
+    try {
+      sql.exec("PRAGMA busy_timeout = 5000");
+      sql.query(`DELETE FROM ${tableName(type)} WHERE id = ?`).run(id);
+    } finally { sql.close(); }
   }
 
   fetch(input: RequestInfo | URL, init?: RequestInit) {
     return fetch(new Request(resolve(this.base, input), init));
   }
+}
+
+function tableName(type: string) {
+  if (!/^[A-Z][A-Za-z0-9]*$/.test(type)) throw new Error(`invalid resource type: ${type}`);
+  return `"${type.toLowerCase()}"`;
 }

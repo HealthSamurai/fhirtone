@@ -105,6 +105,7 @@ export const nativeFramework: Framework = {
         const active = requested ? AbortSignal.any([signal, requested]) : signal;
         return server.fetch(input, { ...init, signal: active });
       }, x => { if (ex.length < 200) ex.push(x); track(x); }));
+      s.onImportWrite = (type, id) => created.push(`${type}/${id}`);
       s.fetch = def.config?.json === false ? raw : withJsonBody(raw);
       return {
         server: s, expect, fixtures, signal, is, gen,
@@ -230,14 +231,14 @@ export const nativeFramework: Framework = {
 
     for (const f of flat) if (selected(cell.suite.only, f.id)) await runOne(f.id);
 
-    if (def.cleanup !== false && created.length) {
+    if (def.cleanup !== false && !process.env.FHIRTONE_KEEP && created.length) {
       let failed = 0;
-      for (const t of [...new Set(created)].reverse()) {
+      const targets = new Set(created.reverse());
+      for (const t of targets) {
         const [type, id] = t.split("/");
-        const r = await server.delete(type, id).catch(() => null);
-        if (!r || (r.status >= 300 && r.status !== 404 && r.status !== 410)) failed++;
+        try { await server.cleanupResource(type, id); } catch { failed++; }
       }
-      cell.log?.(`cleanup: deleted ${created.length - failed} of ${new Set(created).size} created resources${failed ? ` (${failed} could not be deleted)` : ""}`);
+      cell.log?.(`cleanup: deleted ${targets.size - failed} of ${targets.size} created/imported resources${failed ? ` (${failed} could not be deleted)` : ""}`);
     }
     // keep file order in the report
     return flat.filter(f => selected(cell.suite.only, f.id)).map(f => results.find(r => r.test === f.id)!).filter(Boolean);

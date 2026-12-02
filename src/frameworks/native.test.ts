@@ -13,6 +13,7 @@ async function runNative(source: string, inst = new Stub(), baseUrl = 'http://lo
   const dir = mkdtempSync(join(tmpdir(), 'fhirtone-native-'));
   try {
     writeFileSync(join(dir, 'suite.ts'), source);
+    writeFileSync(join(dir, 'data.ndjson'), ['Organization', 'Patient'].map(resourceType => JSON.stringify({ resourceType, id: 'test' })).join('\n'));
     return await nativeFramework.run({
       suite: { dir, id: 'example', framework: 'native', source: { dir, spec: '.' } },
       server: { dir, id: 'stub', baseUrl, fhirVersion: '4.0.1', caps: { interactions: {}, searchParams: {}, operations: [] } },
@@ -67,4 +68,27 @@ test('readOnly suites work with adapters that own URL resolution and expose no b
     write: { title: 'write', readOnly: true, test: ctx => ctx.server.fetch('Patient', {method:'POST'}) },
   } }`, new Stub(), '');
   expect(results.map(r => [r.status, r.reason])).toEqual([['pass', undefined], ['pass', undefined], ['fail', 'readOnly test wrote']]);
+});
+
+test('cleanup includes successful import updates and deduplicates ids; keep and cleanup:false opt out', async () => {
+  const server = new Stub();
+  const deleted: string[] = [];
+  server.fetch = async (input, init) => {
+    if (init?.method === 'DELETE') deleted.push(String(input));
+    return Response.json({}); // no Location or 201 evidence
+  };
+  const source = `export default { fixtures: { f: { import: ['data.ndjson', 'data.ndjson'] } }, tests: {
+    a: { title: 'read', fixtures:['f'], test() {} }
+  } }`;
+  const keep = process.env.FHIRTONE_KEEP;
+  try {
+    delete process.env.FHIRTONE_KEEP;
+    expect((await runNative(source, server))[0].status).toBe('pass');
+    expect(deleted).toEqual(['Patient/test', 'Organization/test']);
+    deleted.length = 0;
+    await runNative(source.replace('fixtures:', 'cleanup:false, fixtures:'), server);
+    process.env.FHIRTONE_KEEP = '1';
+    await runNative(source, server);
+    expect(deleted).toEqual([]);
+  } finally { if (keep === undefined) delete process.env.FHIRTONE_KEEP; else process.env.FHIRTONE_KEEP = keep; }
 });

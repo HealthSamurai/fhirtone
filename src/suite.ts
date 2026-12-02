@@ -84,7 +84,7 @@ export interface FixtureDef {
   fixtures?: string[];
   truncate?: string[];
   /** NDJSON files of the suite folder (or globs, or http(s) URLs) loaded with server.import(): ids are kept.
-   *  Runs after truncate, before resources. Not tracked for cleanup. The value in ctx.resources: { imported: n }. */
+   *  Runs after truncate, before resources. Written ids are tracked for cleanup. */
   import?: string[];
   resources?: Record<string, Resource>;
   setup?(ctx: TestCtx & { resources: Record<string, Resource> }): unknown | Promise<unknown>;

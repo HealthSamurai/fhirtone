@@ -97,6 +97,15 @@ export abstract class FHIRServer {
   /** Exactly the JS fetch. Relative URLs resolve against the server's FHIR base; auth is added inside. */
   abstract fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
 
+  /** Runner hook, called only after a fixture write commits (including updates to existing ids). */
+  onImportWrite?(type: string, id: string): void;
+
+  /** Remove one tracked fixture or created resource. Adapters without DELETE can use their store. */
+  async cleanupResource(type: string, id: string): Promise<void> {
+    const r = await this.delete(type, id);
+    if (!ok(r) && r.status !== 404 && r.status !== 410) throw new FHIRError(`cleanup ${type}/${id}`, r);
+  }
+
   // ---------------------------------------------------------------- data
 
   /** Delete all resources of the given types (default: every type in CapabilityStatement), with history where possible.
@@ -124,7 +133,13 @@ export abstract class FHIRServer {
   async import(files: string[]): Promise<ImportResult> {
     let count = 0;
     let chunk: Resource[] = [];
-    const flush = async () => { if (chunk.length) { await this.putAll(chunk); count += chunk.length; chunk = []; } };
+    const flush = async () => {
+      if (!chunk.length) return;
+      await this.putAll(chunk);
+      for (const r of chunk) this.onImportWrite?.(r.resourceType, r.id!);
+      count += chunk.length;
+      chunk = [];
+    };
     for (const f of await expandFiles(files)) {
       let text: string;
       if (/^https?:/.test(f)) {
