@@ -1,0 +1,26 @@
+# Handoff: fixture imports and conformance runner
+
+## Verified locally
+
+| Server | Suite | Pass / fail / error | Evidence |
+| --- | --- | --- | --- |
+| Aidbox, `localhost:18080/fhir` | `fixture-import` | 2 / 0 / 0 | Default transaction PUTs, followed by reads of the Organization and its linked Patient. Cleanup deleted both. |
+| HAPI FHIR JPA 8.8.0, `localhost:18090/fhir` | `fixture-import` | 2 / 0 / 0 | Same inputs, adapter path, reads and cleanup. |
+| sof-js, runner-started copy | `sql-on-fhir` | 179 / 9 / 0 | 188 cases, none skipped or unsupported. SQLite cleanup removed all 12 fixture rows. |
+
+Both live `/metadata` endpoints returned 200. Follow-up reads after the import smoke test returned 410 for both ids on both servers. These results exercise real imports on Aidbox and HAPI, not their full SQL-on-FHIR capabilities. Reports are local under `.fhirtone/reports/`: `2026-12-02T21-34-03-603Z-8b502fb5` (Aidbox/HAPI) and `2026-12-02T21-34-07-242Z-bdaa6a77` (sof-js).
+
+`bun test src`: 25 passed, none failed. `~/hyper-code2/node_modules/.bin/tsc -p .`: clean. With `SOFJS_URL` unset, `bun src/cli.ts caps --against sof-js` started sof-js and returned its R4 CapabilityStatement; the suite comparison listed both SQL operations.
+
+## What changed
+
+- `node_modules` is ignored as a directory or a symlink.
+- `suites/fixture-import` is the repeatable two-resource live smoke test. Use `AIDBOX_URL=http://localhost:18080/fhir HAPI_URL=http://localhost:18090/fhir bun src/cli.ts run fixture-import --server aidbox,hapi`.
+- The native runner cleans committed import ids as well as created ids. Use dedicated resource ids: cleanup deletes updates, it does not restore overwritten contents. sof-js uses the common importer with a SQLite transaction and a row-level cleanup hook.
+- Fixture import supports `git+https://host/repo.git#ref:path/*.ndjson`, including shallow cached snapshots, explicit errors and local-repository tests. See [suite design](../docs/design.md#import-sources) and [server adapters](../docs/server.md#3-data).
+- `caps --against` and `run` share the class-server lifecycle. `src/match.test.ts` covers partial matching, arrays, predicates and mismatch paths; repeated regex and length checks now match their documented behavior.
+
+## Open
+
+- The report UI choice is pending with the user. No UI restart or change was needed.
+- The nine existing sof-js failures are `engine.basic.column-ordering` and eight `engine.fn_boundary` cases (low/high for decimal, dateTime, date and time). The CLI correctly exits nonzero; these failures were not hidden or reclassified.

@@ -211,7 +211,7 @@ DELETE Observation/o1, Encounter/e1, Patient/a1           (newest first: referen
 log: cleanup: deleted 15 of 15 created resources
 ```
 
-Off with `cleanup: false` on the suite. Resources made with PUT-by-id (`import`) are not tracked.
+Native suites also track committed import writes, including PUT updates. `cleanup: false` or `FHIRTONE_KEEP=1` skips deletion. See [cleanup](design.md#11-cleanup).
 
 ## 7. Results
 

@@ -133,13 +133,11 @@ A relative URL works for a string or `URL`; `new Request("Patient/1")` needs a f
    *  Override with the fast path: Aidbox TRUNCATE, HAPI $expunge, conditional DELETE. */
   truncate(types?: string[]): Promise<void>;
 
-  /** Load NDJSON files — the FHIR bulk format, one resource per line — keeping resource ids.
-   *  `files`: local paths (relative to the suite folder, globs allowed) or http(s) URLs; any mix of
-   *  resource types in a file. Returns when the data is stored AND searchable.
-   *  Default: read lines, chunks of 500 → transaction Bundles of PUTs through fetch.
-   *  Override with the fast path: Aidbox $load, HAPI / MS FHIR $import, COPY into the server's DB —
-   *  these take the files (or their URLs) as they are. */
+  /** Load resources with stable FHIR ids. Local paths/globs, HTTP(S) and pinned Git sources are supported. */
   import(files: string[]): Promise<ImportResult>;
+  protected putAll(resources: Resource[]): Promise<void>;  // commit one chunk; throw on failure
+  onImportWrite?(type: string, id: string): void;           // runner callback after a committed write
+  cleanupResource(type: string, id: string): Promise<void>; // default: DELETE Type/id
 
 interface ImportResult {
   count: number;
@@ -148,25 +146,30 @@ interface ImportResult {
 }
 ```
 
-Fixtures live next to the tests as files, not in code: the same file goes to every server, is easy to
-look at, and a big data set (Synthea) is just more files.
+**Current adapters.** Aidbox and the HAPI legacy wrapper use the default importer: it resolves files,
+validates ids, and calls `putAll` with at most 500 resources at a time. Each chunk is a FHIR transaction
+of PUTs to `Type/id`. A failed chunk does not undo earlier commits. Completion means the writes
+succeeded, not that every server's search index has caught up; poll search with `ctx.eventually` if needed.
 
-```
-fhirtone/suites/fhir-search/
-  search.test.ts
-  data/
-    patients.ndjson
-    observations.ndjson
-```
+Prefer overriding `putAll` rather than `import`: the base importer then handles source resolution,
+validation, and `onImportWrite` after each successful chunk. **sof-js** does this because it has no HTTP
+create/update API: it writes `(id, resource)` into per-type SQLite tables inside a transaction, and
+`cleanupResource` deletes the tracked row by primary key. Startup makes a private database copy;
+for an already running server set `SOFJS_URL` and `SOFJS_DB` to its actual database path.
 
-The usual start of a group of tests — a known state, only our data:
+If an adapter replaces `import` entirely, it must report each actual stored `(type, id)` using
+`this.onImportWrite?.(type, id)` after commit, including successful writes before a later failure.
+Returning a count or an id map alone does not register cleanup. Native suites clean created and imported
+ids together; use `cleanup: false` or `FHIRTONE_KEEP=1` to preserve data. Never use fixture imports to
+overwrite data you need to keep: DELETE does not restore a previous version.
 
 ```ts
-beforeAll(async () => {
-  await server.truncate(["Patient", "Observation"]);
-  await server.import(["data/patients.ndjson", "data/observations.ndjson"]);
-});
+fixtures: { linked: { import: ["data/organizations.ndjson", "data/patients.ndjson"] } }
 ```
+
+Paths here are relative to the suite directory. See [fixture source syntax](design.md#import-sources)
+for Git refs and cache behavior. `bun src/cli.ts caps --against sof-js` starts the class server, waits
+for readiness, prints its CapabilityStatement and stops it. Add a suite name to compare requirements.
 
 A single resource a test needs on the way is not an import — `server.resources.create(…)`.
 
@@ -480,7 +483,7 @@ From the 40 candidates (based on fhirtone needs and the 374 Aidbox tests in sans
 
 | method | why not now |
 |---|---|
-| `settle()` | wait for the search index — `import()` already returns when searchable |
+| `settle()` | wait for the search index — use `ctx.eventually` if the server indexes asynchronously |
 | `tenant(name)` | data per suite — `truncate` + `import` first; tenants later |
 | `limits` / `features` | known limits — CapabilityStatement for now |
 | `configure(settings)` | server modes — each server's settings differ; later |

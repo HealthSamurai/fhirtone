@@ -36,8 +36,16 @@ $ fhirtone run hello --server aidbox,hapi
 [hapi]   hello: 1 pass
 ```
 
+`--server` takes an exact comma-separated list. A missing value, an unknown id (even next to a valid
+id), or an empty suite/server matrix is an error. Without this option, `run` selects all discovered servers.
+Each run claims a new report directory. Generated ids combine a timestamp and random suffix; an explicit
+`--run-id` must be a single directory name that does not already exist. Reusing an id never appends to
+or overwrites previous evidence.
+
 - A suite is a plain exported object in `suites/<id>/suite.ts`. Nothing is registered, nothing is global.
 - `tests` is one flat level. The key (`metadata`) is the test id: in the report, the UI URL, the CLI.
+- Titles may cite named requirements (`[exp-6]`, `[http-read]`) or numbered spec sections (`[3.1.0.8]`).
+  The runner records all such anchors in the plan and results; they are not test ids or feature gates.
 - The test function gets one parameter, `ctx`. Everything comes from it.
 - `ctx.server.fetch` is exactly the JS `fetch`: same arguments, a real `Response`. The only differences:
   a relative URL (`"metadata"`, `"Patient/1"`) goes to the server's FHIR base, the server's auth is added,
@@ -179,6 +187,15 @@ HTTP calls in the report of `read`:
 - Tests never pass data to each other. Shared data is a fixture.
 - One level: fixtures live in the suite, next to the tests.
 
+### Import sources
+
+`fixtures.<name>.import` takes NDJSON inputs, one resource per nonblank line. Use suite-relative paths,
+local globs, HTTP(S) URLs, or Git sources. Give each resource a `resourceType` and valid FHIR `id`.
+The default importer sends transactions of at most 500 PUTs and keeps ids and references. Supply the
+referenced resources too; put dependencies first, especially across chunks. File entries are read in
+list order and glob matches in sorted order. Import does not populate `ctx.resources` or remap references.
+Use dedicated fixture ids: writes (including replacements) are subject to cleanup (§11).
+
 A fixture may import versioned NDJSON, for example:
 
 ```ts
@@ -220,7 +237,7 @@ export default {
 | | `data` | `fixtures` |
 |---|---|---|
 | what | inputs, expected values, tables | resources the server must have |
-| touches the server | never | yes: truncate / create / setup |
+| touches the server | never | yes: truncate / import / create / setup |
 | in the test | `ctx.data.x` | `ctx.fixtures.key` (as the server returned it) |
 | when | always there | set up once per server, on first use |
 
@@ -238,7 +255,11 @@ read: {
 },
 ```
 
-The runner checks it: any request of the test other than GET / HEAD / `POST …/_search` turns a pass into
+The runner audits each requested method and URL at dispatch, even after the 200-exchange report cap.
+GET, HEAD, OPTIONS and POST to a path ending in `/_search` count as reads. A query containing `/_search`
+does not. For a known non-mutating POST operation, opt in explicitly, e.g.
+`config: { safe: [/\/\$sql-run(\?|$)/] }` on the suite. Patterns match the requested URL (relative for
+adapters without a base). This is an audit, not a sandbox: an unapproved write still goes out, but turns a pass into
 
 ```
 ✘ fail   readOnly test wrote: POST http://…/Patient
@@ -276,7 +297,7 @@ versioned: {
 },
 ```
 
-- Order: `truncate` → `resources` → `setup`. Each is optional.
+- Order: `truncate` → `import` → `resources` → `setup`. Each is optional.
 - `setup` returns the value; if it returns nothing, the value is the created resources.
 - `ctx.ok(r)` gives the body of a 2xx answer; otherwise it stops with `error` (see §9).
 
@@ -349,11 +370,15 @@ Generators only build resources. They will move into a separate library (per FHI
 Nothing to write. After a suite finishes on a server:
 
 ```
-[hapi] fhir-crud: cleanup: deleted 15 of 15 created resources
+[hapi] fhir-crud: cleanup: deleted 15 of 15 created/imported resources
 ```
 
-The runner remembers every `201` (by `Location`, and `201` entries of transaction responses), from tests
-and fixtures, and deletes them newest first. `cleanup: false` on the suite turns it off.
+The runner records created ids (`201` + `Location`, including transaction entries) and the `Type/id`
+of each committed import write. It tries each distinct id once, in reverse write order, even after a
+fixture fails partway through. By default this sends FHIR DELETEs; 404 and 410 already mean gone.
+Cleanup is not a rollback: it deletes a resource whose id the import overwrote; it does not restore its
+previous contents or purge its history. Use isolated servers or fixture-owned ids. `cleanup: false`
+retains the suite’s data. `FHIRTONE_KEEP=1` retains both data and runner-started servers for inspection.
 
 ## 12. Order without data
 
@@ -535,14 +560,20 @@ test: async ctx => {
 ✔ pass         the check held
 ✘ fail         the server answered, the check did not hold
 – unsupported  the server does not declare what the test needs (or the test said so)
-! error        could not prepare: fixture failed, ctx.ok on a non-2xx, timeout, bad suite
+! error        could not prepare: fixture failed, ctx.ok on a non-2xx, fixture timeout, bad suite
 ○ skip         filtered out
 ```
+
+A native test defaults to 30 seconds; set `timeoutMs` on that test for a different deadline. Expiry
+fails the test, aborts in-flight `ctx.server.fetch` requests and prevents later requests from reaching
+the adapter (including higher-level HTTP helpers). A caller-provided signal is combined with the test
+signal. Arbitrary JS is not forcibly stopped: pass `ctx.signal` into waits and other async work.
+Fixture setup has its own 60-second deadline; setup failures are reported as errors.
 
 ## Still open
 
 - Parallel runs: servers in parallel first; tests in parallel only without `truncate` fixtures.
-- A timeout stops waiting but not the code; pass `ctx.signal` into server calls.
+
 - `ctx.fixtures` is untyped (`any`); a `defineSuite` helper could infer types from `fixtures`.
 - Move fhir-search and fhir262 to this format, the other servers to `FHIRServer` classes, then delete
   the `bun test` framework.
