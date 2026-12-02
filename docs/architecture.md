@@ -245,8 +245,7 @@ Everything is one Bun process; no test files are spawned, no globals, no preload
 - **Shared servers.** On a server fhirtone does not own, run only `readOnly` tests and fixtures without
   `truncate`.
 - **Timeouts that stop the test.** Pass `ctx.signal` into every server call.
-- **One test:** `fhirtone run fhir-crud#vread --server hapi` → that test, its fixtures, cleanup.
-- **Features** written against CapabilityStatement (design.md §15), suite → requirements
-  CapabilityStatement (§16).
+- **Typed fixtures.** `ctx.fixtures` is `any`; a `defineSuite` helper could infer types from `fixtures`.
+- **Repeatable data.** `ctx.gen` with a seed, usable as a library.
 - **Remove the old path:** the `bun test` framework, `src/preload.ts`, `defineServer` servers (hapi,
   candle, medplum, msfhir → `FHIRServer` classes), the legacy wrapper in `run.ts`.
