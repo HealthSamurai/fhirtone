@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "title": "fhirtone",
+  "boards": [
+    "idea"
+  ],
+  "boardWidth": 1200,
+  "columns": 2
+}

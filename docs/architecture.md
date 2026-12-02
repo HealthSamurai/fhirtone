@@ -3,9 +3,22 @@
 The whole path of one run: from `fhirtone run` to a cell in the matrix. What a suite author writes is in
 [design.md](design.md); the server class is in [server.md](server.md). Marked **(planned)** = not built yet.
 
+## 0. The core idea
+
+![core idea](img/core-idea.png)
+
+Source: `docs/diagrams/boards/idea.ts` (Wireframer + Diagramer: `wireframer.open({ file: "docs/diagrams" })`).
+
+1. **A suite is data.** `suite.ts` exports a plain object: tests by id, fixtures, plain data. The runner can
+   read it without running anything.
+2. **A server is a class.** `server.ts` extends `FHIRServer`; the only thing it must give is `fetch` that
+   knows the URL and the auth. Everything else is built on that `fetch`.
+3. **They meet only in the runner.** For each test it checks features, sets up fixtures, builds one `ctx`
+   and calls `test(ctx)`. `ctx.server` is the server class with a recording `fetch`.
+4. **The result is a matrix:** tests × servers, each cell with its status and every HTTP call.
+
 ## 1. The pieces
 
-![how a run works](img/architecture.svg)
 
 ```
  fhirtone.config.ts ──► sources (paths, git repos)
