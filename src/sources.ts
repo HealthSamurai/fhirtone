@@ -1,6 +1,7 @@
 // Resolve sources (local path or git URL) and discover suites and servers by convention:
 //   <source>/fhirtone/suites/<id>/suite.ts
 //   <source>/fhirtone/servers/<id>/server.ts
+import { isServerClass } from "./server";
 import { existsSync, lstatSync, mkdirSync, readdirSync, symlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { $ } from "bun";
@@ -65,7 +66,11 @@ export async function discover(sources: SourceInfo[], env: (server: Server) => S
       claim("server", id, src);
       const server: Server = { id, dir, source: src, def: undefined as unknown as ServerDef };
       const exp = (await import(f)).default;
-      server.def = typeof exp === "function" ? exp(env(server)) : exp;
+      if (isServerClass(exp)) {
+        server.inst = new exp();
+        server.inst.id = id;
+        server.def = { title: server.inst.title ?? id, fhirVersion: "" };
+      } else server.def = typeof exp === "function" ? exp(env(server)) : exp;
       servers.push(server);
     }
   }

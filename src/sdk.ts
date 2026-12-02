@@ -12,11 +12,14 @@
 // `server` is the server under test, injected by the fhirtone preload. `requires()` skips a test or a
 // describe when the server lacks a capability and records why, so the report says "unsupported: …".
 import { describe as bunDescribe, test as bunTest } from "bun:test";
-import type { FHIRServer, ServerDef, ServerEnv, SuiteDef } from "./types";
+import type { LegacyServer, ServerDef, ServerEnv, SuiteDef } from "./types";
+import type { FHIRServer } from "./server";
+export { FHIRServer, FHIRError, resolve } from "./server";
+export type { FHIRResponse, StartOpts, ImportResult, SearchParams, RequestOpts } from "./server";
 export type * from "./types";
 
 export interface FhirtoneGlobal {
-  server: FHIRServer | null;
+  server: FHIRServer | LegacyServer | null;
   plan: boolean;
   /** needs recorded per (file, title) — written to a sidecar file for the reporter */
   notes: { file: string; title: string; kind: "test" | "describe"; needs: string[]; reason?: string }[];
@@ -28,8 +31,8 @@ export const g = (): FhirtoneGlobal => {
   return x;
 };
 
-/** The server under test. */
-export const server: FHIRServer = new Proxy({} as FHIRServer, {
+/** The server under test. A FHIRServer subclass instance; legacy defineServer() servers expose the old call* API. */
+export const server: FHIRServer & Omit<LegacyServer, keyof FHIRServer> = new Proxy({} as any, {
   get(_t, k) {
     const s = g().server;
     if (!s) throw new Error(`fhirtone: server.${String(k)} used while only planning`);

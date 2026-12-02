@@ -73,3 +73,28 @@ export function makeHttp(baseUrl: string, headers: () => Record<string, string> 
     callDELETE: (p, o) => call("DELETE", p, undefined, o),
   };
 }
+
+/** Wrap a server's fetch so every call is recorded (credentials hidden, bodies cut). The caller still gets the
+ *  untouched Response — the body is read from a clone. */
+export function recordFetch(inner: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>, onExchange: (x: Exchange) => void) {
+  return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+    const url = input instanceof Request ? input.url : input.toString();
+    const h = new Headers(input instanceof Request ? input.headers : undefined);
+    for (const [k, v] of new Headers(init?.headers)) h.set(k, v);
+    const b = init?.body;
+    const reqBody = typeof b === "string" ? cut(b) : b == null ? undefined : `(${b.constructor?.name ?? "body"}, not recorded)`;
+    const x: Exchange = { method, url, reqHeaders: hide(Object.fromEntries(h)), reqBody, ms: 0 };
+    const t0 = performance.now();
+    let r: Response;
+    try { r = await inner(input, init); }
+    catch (e: any) { x.error = String(e?.message ?? e); x.ms = Math.round(performance.now() - t0); onExchange(x); throw e; }
+    if (r.url) x.url = r.url;
+    const ct = r.headers.get("content-type") ?? "";
+    const textual = !ct || /json|xml|text|ndjson|x-www-form/i.test(ct);
+    const resBody = textual ? cut(await r.clone().text()) : `(${ct}, not recorded)`;
+    Object.assign(x, { status: r.status, resHeaders: Object.fromEntries(r.headers), resBody, ms: Math.round(performance.now() - t0) });
+    onExchange(x);
+    return r;
+  };
+}

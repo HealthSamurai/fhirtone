@@ -103,6 +103,8 @@ export interface Server {
   dir: string;
   source: SourceInfo;
   def: ServerDef;
+  /** Set when server.ts exports a FHIRServer subclass (new API); def then only carries the title. */
+  inst?: import("./server").FHIRServer;
 }
 
 /** Capabilities read from CapabilityStatement. */
@@ -114,8 +116,8 @@ export interface Capabilities {
   operations: string[];
 }
 
-/** What a test sees as `server`. */
-export interface FHIRServer extends Http {
+/** What a test sees as `server` for a legacy defineServer() server. */
+export interface LegacyServer extends Http {
   id: string;
   fhirVersion: string;
   caps: Capabilities;
@@ -137,7 +139,7 @@ export interface PlannedTest {
 /** One cell of the matrix as the framework receives it. */
 export interface Cell {
   suite: Suite;
-  server: { id: string; dir: string; baseUrl: string; caps: Capabilities; fhirVersion: string };
+  server: { id: string; dir: string; baseUrl: string; caps: Capabilities; fhirVersion: string; fields?: Record<string, unknown> };
   runId: string;
   workDir: string;       // scratch dir for this cell (junit, sidecar)
   /** live progress: called as each test finishes (from the framework's console output) */

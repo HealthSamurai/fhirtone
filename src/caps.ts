@@ -3,9 +3,13 @@ import type { Capabilities, Http } from "./types";
 export async function readCaps(http: Http): Promise<Capabilities> {
   const r = await http.callGET("/metadata");
   if (r.status !== 200) throw new Error(`GET /metadata → ${r.status}`);
-  const cs = r.json();
+  return parseCaps(r.json());
+}
+
+export function parseCaps(cs: any): Capabilities {
   const caps: Capabilities = { software: cs.software, fhirVersion: cs.fhirVersion, interactions: {}, searchParams: {}, operations: [] };
   for (const rest of cs.rest ?? []) {
+    caps.interactions["*"] = (rest.interaction ?? []).map((i: any) => i.code);   // system level: transaction, batch, history-system
     for (const op of rest.operation ?? []) caps.operations.push(op.name);
     for (const res of rest.resource ?? []) {
       caps.interactions[res.type] = (res.interaction ?? []).map((i: any) => i.code);
@@ -20,8 +24,14 @@ export async function readCaps(http: Http): Promise<Capabilities> {
 }
 
 /** Why a need is not met, or null if it is. */
-export function unmet(need: string, caps: Capabilities, admin: Record<string, unknown>, ext: Record<string, unknown> = {}): string | null {
+export function unmet(need: string, caps: Capabilities, admin: Record<string, unknown>, ext: Record<string, unknown> = {}, server?: object): string | null {
   const [kind, rest] = need.includes(":") ? need.split(/:(.*)/s) : [need, ""];
+  // Class servers: "restart", "sof", "sof.sql" — a method or an area (field) of the server instance.
+  if (server && !rest && !kind.startsWith("admin.") && !kind.startsWith("ext.")) {
+    let v: any = server;
+    for (const part of kind.split(".")) v = v?.[part];
+    return v == null ? `server has no ${kind}` : null;
+  }
   if (kind.startsWith("admin.")) return typeof admin[kind.slice(6)] === "function" ? null : `server has no ${kind}`;
   if (kind.startsWith("ext.")) {   // "ext.sof" or "ext.sof.sql"
     const [name, fn] = kind.slice(4).split(".");
@@ -30,6 +40,7 @@ export function unmet(need: string, caps: Capabilities, admin: Record<string, un
     return fn && typeof e[fn] !== "function" ? `server has no ${kind}` : null;
   }
   if (kind === "interaction") {
+    if (!rest.includes(".")) return caps.interactions["*"]?.includes(rest) ? null : `CapabilityStatement: no system ${rest}`;
     const [type, code] = rest.split(".");
     return caps.interactions[type]?.includes(code) ? null : `CapabilityStatement: no ${code} on ${type}`;
   }
