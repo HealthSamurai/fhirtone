@@ -15,3 +15,5 @@ Checks for each code change: `bun test src`, `tsc -p .`, and local sof-js runs o
 6. **Read-only evidence** — A write after the 200th recorded exchange escaped detection, as did a POST with `/_search` only in its query. Audit the requested method and path at dispatch, independent of report truncation and fixture setup (3694ae9). Rejected lifting the trace cap: larger reports do not enforce the contract.
 
 7. **Run selection** — Unknown server names silently narrowed a requested matrix or yielded a successful empty run. Validate every requested server and both matrix axes before planning (1592ad2); covered mixed valid/invalid targets and recorded failure state. Rejected fuzzy server-name matching: exact target selection is safer.
+
+8. **Native timeouts** — Timed-out tests could continue sending requests while later tests ran. Pass a combined caller/test signal to each adapter request and reject new calls after expiration (84946a3). Rejected trying to terminate arbitrary in-process JavaScript: cancellation is enforced at the request boundary.
