@@ -53,7 +53,8 @@ export async function run(o: RunOpts) {
 
   const urls = new Map<string, string>();
   const sources: SourceInfo[] = [];
-  for (const s of o.sources) sources.push(await resolveSource(s, o.baseDir, join(o.outDir, "..", "cache")));
+  for (const s of [...new Set(o.sources)]) sources.push(  // several registry entries may live in one repo
+    await resolveSource(s, o.baseDir, join(o.outDir, "..", "cache")));
   const { suites: allSuites, servers: allServers } = await discover(sources, server => ({
     dir: server.dir, runId, log: m => log(`[${server.id}] ${m}`),
     http: () => { if (!urls.has(server.id)) throw new Error(`${server.id}: http() before start`); return makeHttp(urls.get(server.id)!, server.def.headers); },
