@@ -82,7 +82,7 @@ export const nativeFramework: Framework = {
     /** ctx for one test or fixture; its server records calls into `ex`. */
     const makeCtx = (ex: Exchange[], fixtures: Record<string, unknown>, signal: AbortSignal, notes: string[]): TestCtx => {
       const s = Object.create(server) as FHIRServer;
-      s.fetch = recordFetch(server.fetch.bind(server), x => { if (ex.length < 200) ex.push(x); track(x); });
+      s.fetch = fhirDefaults(recordFetch(server.fetch.bind(server), x => { if (ex.length < 200) ex.push(x); track(x); }));
       return {
         server: s, expect, fixtures, signal, gen: makeGen(`${cell.runId}-${cell.server.id}`.replace(/[^A-Za-z0-9-]/g, "").slice(-24)),
         ok<T>(r: FHIRResponse): T {
@@ -210,6 +210,18 @@ export const nativeFramework: Framework = {
     return flat.map(f => results.find(r => r.test === f.id)!).filter(Boolean);
   },
 };
+
+/** Default headers for FHIR: accept application/fhir+json, and the same content-type when there is a body.
+ *  Headers given by the caller win. */
+function fhirDefaults(f: (i: RequestInfo | URL, init?: RequestInit) => Promise<Response>) {
+  return (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const h = new Headers(input instanceof Request ? input.headers : undefined);
+    for (const [k, v] of new Headers(init.headers)) h.set(k, v);
+    if (!h.has("accept")) h.set("accept", "application/fhir+json");
+    if (init.body != null && !h.has("content-type")) h.set("content-type", "application/fhir+json");
+    return f(input, { ...init, headers: h });
+  };
+}
 
 /** truncate → resources (in key order, "@key" references resolved) → setup. */
 async function runFixture(fx: FixtureDef, ctx: TestCtx): Promise<unknown> {

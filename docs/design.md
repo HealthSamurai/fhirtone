@@ -18,9 +18,9 @@ export default {
     metadata: {
       title: "server returns a CapabilityStatement",
       test: async ctx => {
-        const r = await ctx.server.fetch("metadata", { headers: { accept: "application/fhir+json" } });
-        ctx.expect(r.status).toBe(200);
-        ctx.expect((await r.json()).resourceType).toBe("CapabilityStatement");
+        const r = await ctx.server.fetch("metadata");
+        ctx.match(r, { status: 200, headers: { "content-type": "#fhir\\+json" } });
+        ctx.match(await r.json(), { resourceType: "CapabilityStatement" });
       },
     },
   },
@@ -38,7 +38,9 @@ $ fhirtone run hello --server aidbox,hapi
 - The test function gets one parameter, `ctx`. Everything comes from it.
 - `ctx.server.fetch` is exactly the JS `fetch`: same arguments, a real `Response`. The only differences:
   a relative URL (`"metadata"`, `"Patient/1"`) goes to the server's FHIR base, the server's auth is added,
-  and the call is recorded for the report. Everything else (`ctx.server.read`, `create`, `search`, …) is
+  `accept: application/fhir+json` is set by default (and `content-type: application/fhir+json` when there
+  is a body) — headers you pass win — and the call is recorded for the report.
+- `ctx.match` works on a `Response` too (`status`, `headers`); the body is matched after `await r.json()`. Everything else (`ctx.server.read`, `create`, `search`, …) is
   built on top of it — see §2.
 
 ## 2. A test that fails
