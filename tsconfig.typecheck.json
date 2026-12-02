@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src", "suites", "servers", "lib", "fhirtone.config.ts"]
+}

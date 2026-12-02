@@ -42,9 +42,14 @@ function issuesOf(res: unknown): Issue[] {
 }
 const show = (x: unknown) => JSON.stringify(x, null, 2);
 
+function response(value: unknown): Partial<Response> {
+  if (!value || typeof value !== "object") return {};
+  return { status: "status" in value && typeof value.status === "number" ? value.status : undefined, body: "body" in value ? value.body : undefined };
+}
+
 expect.extend({
-  toBeValid(received: Response) {
-    const status = received?.status;
+  toBeValid(received: unknown) {
+    const status = response(received).status;
     const failures = issuesOf(received).filter(isErrorIssue);
     const pass = typeof status === "number" && status >= 200 && status < 300 && failures.length === 0;
     return {
@@ -52,24 +57,24 @@ expect.extend({
       message: () => `Expected: status in [200, 300) and no issues with severity error or fatal\nReceived: status ${status}, issues ${show(failures)}`,
     };
   },
-  toBeInvalid(received: Response) {
+  toBeInvalid(received: unknown) {
     const issues = issuesOf(received);
     return {
       pass: issues.some(isErrorIssue),
-      message: () => `Expected: at least one issue with severity error or fatal\nReceived: status ${received?.status}, issues ${show(issues)}`,
+      message: () => `Expected: at least one issue with severity error or fatal\nReceived: status ${response(received).status}, issues ${show(issues)}`,
     };
   },
-  toHaveStatus(received: Response, expected: number) {
+  toHaveStatus(received: unknown, expected: number) {
     return {
-      pass: received?.status === expected,
-      message: () => `Expected: ${expected}\nReceived: ${received?.status}\nbody:\n${show(received?.body)}`,
+      pass: response(received).status === expected,
+      message: () => `Expected: ${expected}\nReceived: ${response(received).status}\nbody:\n${show(response(received).body)}`,
     };
   },
-  toHaveIssueWithExpression(received: Response, expression: string) {
+  toHaveIssueWithExpression(received: unknown, expression: string) {
     const expressions = issuesOf(received).flatMap(i => i.expression ?? []);
     return {
       pass: expressions.includes(expression),
-      message: () => `Expected: an issue with expression ${expression}\nReceived: expressions ${show(expressions)}\nstatus ${received?.status}`,
+      message: () => `Expected: an issue with expression ${expression}\nReceived: expressions ${show(expressions)}\nstatus ${response(received).status}`,
     };
   },
 });
