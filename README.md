@@ -2,6 +2,27 @@
 
 Conformance testing for FHIR specs and IGs: **suites × servers → matrix**.
 
+## This repo (monorepo)
+
+```
+src/         the toolkit: runner, preload, FHIRServer base class, store, UI
+suites/      test suites — fhir-crud, fhir-search, fhir262-crud / -search / -validation
+lib/         code shared by suites (fhir262 helpers)
+servers/     servers under test — aidbox, hapi, candle, medplum, msfhir (server.ts + docker-compose)
+registry/    registry entries (for suites and servers kept in other repos)
+docs/        design — docs/server.md is the server interface
+examples/    early sketches
+```
+
+```
+bun src/cli.ts run                                   # all suites × all servers (fhirtone.config.ts)
+bun src/cli.ts run fhir-crud --server aidbox         # one suite, one server
+AIDBOX_URL=http://localhost:18080/fhir bun src/cli.ts run fhir-crud --server aidbox   # an already running server
+```
+
+Suites and servers can also live in other repos as `fhirtone/suites/<id>/` and `fhirtone/servers/<id>/`
+and be added through `sources` or a registry — the rest of this README describes that.
+
 - **Suite** — ordinary `bun:test` files in `fhirtone/suites/<id>/` of any repo (an IG repo, a separate repo).
 - **Server** — `fhirtone/servers/<id>/server.ts` in any repo: base URL (or `start()`), auth headers, and
   admin code for what the spec does not standardise (`load`, `reset`, …).

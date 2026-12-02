@@ -1,6 +1,7 @@
 // Resolve sources (local path or git URL) and discover suites and servers by convention:
 //   <source>/fhirtone/suites/<id>/suite.ts
 //   <source>/fhirtone/servers/<id>/server.ts
+//   or <source>/suites/<id>, <source>/servers/<id> (this monorepo)
 import { isServerClass } from "./server";
 import { existsSync, lstatSync, mkdirSync, readdirSync, symlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -42,6 +43,9 @@ export async function resolveSource(spec: string, baseDir: string, cacheDir: str
 
 const subdirs = (d: string) => existsSync(d) ? readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort() : [];
 
+const layout = (dir: string, kind: string): [string, string][] =>
+  [join(dir, "fhirtone", kind), join(dir, kind)].flatMap(root => subdirs(root).map(id => [root, id] as [string, string]));
+
 export async function discover(sources: SourceInfo[], env: (server: Server) => ServerEnv) {
   const suites: Suite[] = [];
   const servers: Server[] = [];
@@ -52,15 +56,16 @@ export async function discover(sources: SourceInfo[], env: (server: Server) => S
     seen.set(k, src.spec);
   };
   for (const src of sources) {
-    for (const id of subdirs(join(src.dir, "fhirtone/suites"))) {
-      const dir = join(src.dir, "fhirtone/suites", id);
+    // fhirtone/suites/<id> in any repo; suites/<id> at the root of the fhirtone monorepo
+    for (const [root, id] of layout(src.dir, "suites")) {
+      const dir = join(root, id);
       const f = join(dir, "suite.ts");
       const def: SuiteDef = existsSync(f) ? (await import(f)).default ?? {} : {};
       claim("suite", id, src);
       suites.push({ ...def, id, dir, framework: def.framework ?? "bun", source: src });
     }
-    for (const id of subdirs(join(src.dir, "fhirtone/servers"))) {
-      const dir = join(src.dir, "fhirtone/servers", id);
+    for (const [root, id] of layout(src.dir, "servers")) {
+      const dir = join(root, id);
       const f = join(dir, "server.ts");
       if (!existsSync(f)) continue;
       claim("server", id, src);

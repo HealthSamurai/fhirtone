@@ -1,9 +1,9 @@
 // bun test --preload: builds the server under test for this cell and exposes it to "fhirtone".
 // Cell is passed as a JSON file path in FHIRTONE_CELL.
 import { makeHttp, recordFetch } from "./http";
-import { isServerClass } from "./server";
+import { FHIRServer, isServerClass } from "./server";
 import { unmet } from "./caps";
-import type { LegacyServer, Capabilities, Exchange, ServerAdmin, ServerDef } from "./types";
+import type { Resource, Res, CallOpts, LegacyServer, Capabilities, Exchange, ServerAdmin, ServerDef } from "./types";
 import type { FhirtoneGlobal } from "./sdk";
 import { afterAll, afterEach } from "bun:test";
 import { writeFileSync } from "node:fs";
@@ -28,8 +28,11 @@ if (cell.server && isServerClass(exp0)) {
   Object.assign(inst, s.fields ?? {}, { id: s.id });
   const own = inst.fetch.bind(inst);
   inst.fetch = recordFetch(own, record);
+  // Old API for suites not migrated yet: callGET/…, admin.load, caps.
+  const adminDef: Record<string, any> = { load: (rs: Resource[]) => (inst as any).putAll(rs) };
+  Object.assign(inst, legacyCalls(inst.fetch), { admin: adminDef, ext: {}, caps: s.caps, fhirVersion: s.fhirVersion });
   state.server = inst;
-  state.unmet = need => unmet(need, s.caps, {}, {}, inst);
+  state.unmet = need => unmet(need, s.caps, adminDef, {}, inst);
 } else if (cell.server) {
   const s = cell.server;
   let http = makeHttp(s.baseUrl, undefined, record);
@@ -51,8 +54,13 @@ if (cell.server && isServerClass(exp0)) {
       throw new Error(`server ${s.id} has no extension ${k} — gate the test with requires("ext.${k}")`);
     },
   }) as LegacyServer["ext"];
-  const bound: LegacyServer = { ...http, id: s.id, fhirVersion: s.fhirVersion, caps: s.caps, admin, ext };
-  state.server = bound;
+  // New API on top of the old server: a FHIRServer whose fetch is the old recorded client.
+  const h = http;
+  const inst = new (class extends FHIRServer { fetch(input: RequestInfo | URL, init?: RequestInit) { return h.fetch(input as any, init); } })();
+  Object.assign(inst, { ...http, id: s.id, fhirVersion: s.fhirVersion, caps: s.caps, admin, ext });
+  if (adminDef.reset) inst.truncate = async () => adminDef.reset();
+  if (adminDef.load) inst.import = async (files: string[]) => { const rs = readNdjson(files); await adminDef.load(rs); return { count: rs.length }; };
+  state.server = inst as unknown as LegacyServer;
   state.unmet = need => unmet(need, s.caps, adminDef, extDef);
 }
 
@@ -67,3 +75,26 @@ afterAll(() => {
   writeFileSync(cell.sidecar, JSON.stringify(state.notes));
   if (cell.server) writeFileSync(cell.sidecar.replace(/notes\.json$/, "exchanges.json"), JSON.stringify(exchanges));
 });
+
+/** The old callGET/POST/PUT/DELETE API over a fetch (relative paths resolve inside it). */
+function legacyCalls(f: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) {
+  async function call(method: string, path: string, body?: unknown, opts: CallOpts = {}): Promise<Res> {
+    let url = path.replace(/^\//, "");
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(opts.query ?? {})) for (const one of Array.isArray(v) ? v : [v]) q.append(k, one);
+    if (q.size) url += (url.includes("?") ? "&" : "?") + q;
+    const headers: Record<string, string> = { accept: "application/fhir+json", ...(body !== undefined ? { "content-type": "application/fhir+json" } : {}), ...opts.headers };
+    const r = await f(url, { method, headers, redirect: "manual", body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
+    const text = await r.text();
+    return { status: r.status, headers: r.headers, body: text, json() { try { return JSON.parse(text); } catch { throw new Error(`${method} ${path}: response is not JSON (status ${r.status}): ${text.slice(0, 200)}`); } } };
+  }
+  return {
+    call, callGET: (p: string, o?: CallOpts) => call("GET", p, undefined, o), callPOST: (p: string, b?: unknown, o?: CallOpts) => call("POST", p, b, o),
+    callPUT: (p: string, b?: unknown, o?: CallOpts) => call("PUT", p, b, o), callDELETE: (p: string, o?: CallOpts) => call("DELETE", p, undefined, o),
+  };
+}
+
+function readNdjson(files: string[]): Resource[] {
+  const { readFileSync } = require("node:fs") as typeof import("node:fs");
+  return files.flatMap(f => readFileSync(f, "utf8").split("\n").filter(l => l.trim()).map(l => JSON.parse(l)));
+}

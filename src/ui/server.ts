@@ -118,8 +118,7 @@ async function testDetail(suite: string, test: string, pick: string[]) {
   const runId = r.suites[suite]?.runId;
   const dir = runId ? (await store.getRun(runId))?.info.suites.find(s => s.id === suite)?.source.dir : undefined;
   if (dir && plan) {
-    const f = join(dir, "fhirtone/suites", suite, plan.file);
-    const g = existsSync(f) ? f : join(dir, plan.file);
+    const g = [join(dir, "fhirtone/suites", suite, plan.file), join(dir, "suites", suite, plan.file), join(dir, plan.file)].find(existsSync) ?? "";
     if (existsSync(g)) source = { file: plan.file, start: 1, lines: readFileSync(g, "utf8").split("\n") };
   }
   const siblings = (r.suites[suite]?.plan ?? []).map((t: any) => t.id);
