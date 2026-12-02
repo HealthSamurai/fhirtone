@@ -13,3 +13,5 @@ Checks for each code change: `bun test src`, `tsc -p .`, and local sof-js runs o
 5. **Generated test data** — Every test and fixture reset the same counter, producing duplicate ids and patient names. Allocate one independently tagged generator per suite/server cell (71dc454); verified uniqueness across fixture, test and cell boundaries. Rejected adding new resource factories without a suite needing them.
 
 6. **Read-only evidence** — A write after the 200th recorded exchange escaped detection, as did a POST with `/_search` only in its query. Audit the requested method and path at dispatch, independent of report truncation and fixture setup (3694ae9). Rejected lifting the trace cap: larger reports do not enforce the contract.
+
+7. **Run selection** — Unknown server names silently narrowed a requested matrix or yielded a successful empty run. Validate every requested server and both matrix axes before planning (1592ad2); covered mixed valid/invalid targets and recorded failure state. Rejected fuzzy server-name matching: exact target selection is safer.
