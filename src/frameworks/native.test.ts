@@ -75,7 +75,9 @@ test('cleanup includes successful import updates and deduplicates ids; keep and 
   const deleted: string[] = [];
   server.fetch = async (input, init) => {
     if (init?.method === 'DELETE') deleted.push(String(input));
-    return Response.json({}); // no Location or 201 evidence
+    if (init?.method === 'POST') return Response.json({ resourceType: 'Bundle', type: 'transaction-response',
+      entry: JSON.parse(String(init.body)).entry.map(() => ({ response: { status: '200 OK' } })) }); // updates: no Location or 201 evidence
+    return Response.json({});
   };
   const source = `export default { fixtures: { f: { import: ['data.ndjson', 'data.ndjson'] } }, tests: {
     a: { title: 'read', fixtures:['f'], test() {} }
@@ -91,6 +93,28 @@ test('cleanup includes successful import updates and deduplicates ids; keep and 
     await runNative(source, server);
     expect(deleted).toEqual([]);
   } finally { if (keep === undefined) delete process.env.FHIRTONE_KEEP; else process.env.FHIRTONE_KEEP = keep; }
+});
+
+test('a 200 transaction envelope does not hide a failed or missing import entry', async () => {
+  const source = `export default { fixtures: { f: { import: ['data.ndjson'] } }, tests: {
+    a: { title: 'read', fixtures:['f'], test() { throw new Error('test should not run'); } }
+  } }`;
+  const invalid = { status: '400', outcome: { resourceType: 'OperationOutcome', issue: [{ details: { text: 'Invalid id' } }] } };
+  for (const [entries, reason] of [
+    [[{ response: { status: '200' } }, { response: invalid }], 'import PUT Patient/test: 400 — Invalid id'],
+    [[{ response: { status: '200' } }], 'expected a transaction-response with 2 entries'],
+  ] as const) {
+    const server = new Stub();
+    const methods: string[] = [];
+    server.fetch = async (_, init) => {
+      methods.push(init!.method!);
+      return Response.json({ resourceType: 'Bundle', type: 'transaction-response', entry: entries });
+    };
+    const [result] = await runNative(source, server);
+    expect(result.status).toBe('error');
+    expect(result.reason).toContain(reason);
+    expect(methods).toEqual(['POST']); // failed transaction: no reads or cleanup deletes
+  }
 });
 
 test('ok never hands a null body to a typed suite', async () => {

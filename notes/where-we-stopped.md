@@ -2,6 +2,8 @@
 
 HAPI 8.8.0 reproduced the Patient truncate conflict in `fhir-crud.type-history` (`2026-12-02T23-35-18-425Z-202f5887`). With chart dependents truncated first, type-history passed (`2026-12-02T23-36-44-079Z-98d822dd`). `fixture-import` passed 4/4 across HAPI and Aidbox, including cleanup of both imported IDs on each (`2026-12-02T23-36-44-975Z-f6de0e60`). No cascade was enabled.
 
+Medplum 5.2.17-564ed95: before the importer fix, both transaction PUTs returned `400 Invalid id` inside HTTP 200, then GETs returned 404 (`2026-12-02T23-38-07-797Z-a7ce38c3`). Direct requests confirmed that a UUID PUT/read works with the same token and that metadata returns `application/json`. After checking transaction entries, both fixture tests report setup errors without a read or cleanup of unwritten IDs; hello still fails the media-type assertion (`2026-12-02T23-40-14-919Z-b43df519`). [Probe details](../docs/server-runs.md#medplum-5217-564ed95-metadata-and-fixture-ids). Final HAPI/Aidbox import run: 4/4 (`2026-12-02T23-40-09-808Z-6cfbfa2a`); `bun test src`: 38 passed, `bun run typecheck`: clean.
+
 # Report release verification
 
 A clean local clone of `ecccaea` passed `bun install --frozen-lockfile`, all 36 tests (167 assertions), and `bun run typecheck`. Four suites (hello, fhir-crud, fixture-import, sql-on-fhir) produced 627 real outcomes: sof-js 183 pass / 9 fail / 17 unsupported; Aidbox and HAPI together 36 pass / 9 fail / 372 unsupported / 1 error. The HAPI error was a 409 during fixture cleanup: an Observation still referenced the Patient. These are server/fixture findings, not failures to render the reports.

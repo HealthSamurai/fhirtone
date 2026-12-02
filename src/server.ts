@@ -186,6 +186,17 @@ export abstract class FHIRServer {
       entry: resources.map(res => ({ resource: res, request: { method: "PUT", url: `${res.resourceType}/${res.id}` } })),
     });
     if (!ok(r)) throw new FHIRError(`import (${resources.length} resources)`, r);
+    const bundle = r.body;
+    if (bundle?.resourceType !== "Bundle" || bundle.type !== "transaction-response" ||
+        !Array.isArray(bundle.entry) || bundle.entry.length !== resources.length)
+      throw new Error(`import: expected a transaction-response with ${resources.length} entries`);
+    for (const [i, entry] of bundle.entry.entries()) {
+      const response = entry?.response;
+      if (!/^2\d\d(?:\s|$)/.test(response?.status ?? "")) {
+        const detail = outcomeText(record(response).outcome);
+        throw new Error(`import PUT ${resources[i].resourceType}/${resources[i].id}: ${response?.status ?? "missing entry status"}${detail ? " — " + detail : ""}`);
+      }
+    }
   }
 
   // ---------------------------------------------------------------- exact FHIR interactions: one request, full response
