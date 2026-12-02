@@ -82,7 +82,8 @@ export const nativeFramework: Framework = {
     /** ctx for one test or fixture; its server records calls into `ex`. */
     const makeCtx = (ex: Exchange[], fixtures: Record<string, unknown>, signal: AbortSignal, notes: string[]): TestCtx => {
       const s = Object.create(server) as FHIRServer;
-      s.fetch = fhirDefaults(recordFetch(server.fetch.bind(server), x => { if (ex.length < 200) ex.push(x); track(x); }));
+      const raw = fhirDefaults(recordFetch(server.fetch.bind(server), x => { if (ex.length < 200) ex.push(x); track(x); }));
+      s.fetch = def.config?.json ? withJsonBody(raw) : raw;
       return {
         server: s, expect, fixtures, signal, gen: makeGen(`${cell.runId}-${cell.server.id}`.replace(/[^A-Za-z0-9-]/g, "").slice(-24)),
         ok<T>(r: FHIRResponse): T {
@@ -210,6 +211,18 @@ export const nativeFramework: Framework = {
     return flat.map(f => results.find(r => r.test === f.id)!).filter(Boolean);
   },
 };
+
+/** Response with `body` = parsed JSON (when the answer is JSON); the stream stays readable through r.json()/r.text(). */
+function withJsonBody(f: (i: RequestInfo | URL, init?: RequestInit) => Promise<Response>) {
+  return async (input: RequestInfo | URL, init?: RequestInit) => {
+    const r = await f(input, init);
+    const text = await r.clone().text();
+    let parsed: unknown = null;
+    if (text.trim()) try { parsed = JSON.parse(text); } catch { parsed = null; }
+    Object.defineProperty(r, "body", { value: parsed, enumerable: true });
+    return r;
+  };
+}
 
 /** Default headers for FHIR: accept application/fhir+json, and the same content-type when there is a body.
  *  Headers given by the caller win. */

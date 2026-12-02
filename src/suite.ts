@@ -83,8 +83,16 @@ export interface TestSuite {
   fixtures?: Record<string, FixtureDef>;
   /** Default true: everything the suite created (201 + Location, transaction entries) is deleted at the end. */
   cleanup?: boolean;
+  config?: SuiteConfig;
   /** One flat level: id → test. Order = order of keys. */
   tests: Record<string, TestDef>;
+}
+
+export interface SuiteConfig {
+  /** ctx.server.fetch parses a JSON answer and puts it on the Response as `body`:
+   *  const r = await ctx.server.fetch("Patient/1"); ctx.match(r, { status: 200, body: { id: "1" } }).
+   *  r.json()/r.text() still work. Default false: a plain Response. */
+  json?: boolean;
 }
 
 /** Thrown (or via ctx.unsupported) → "unsupported". */
