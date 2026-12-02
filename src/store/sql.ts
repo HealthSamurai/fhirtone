@@ -1,5 +1,7 @@
 // SQL store: SQLite file or Postgres, same tables. Uses Bun's built-in SQL client.
 import { SQL } from "bun";
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 import type { PlannedTest, Result, RunInfo } from "../types";
 import type { CellRecord, Counts, Store } from "./index";
 
@@ -17,6 +19,7 @@ const DDL = [
 
 export async function sqlStore(o: { sqlite?: string; postgres?: string }): Promise<Store> {
   const pg = !!o.postgres;
+  if (!pg) mkdirSync(dirname(o.sqlite!), { recursive: true });
   const db = pg ? new SQL(o.postgres!) : new SQL({ adapter: "sqlite", filename: o.sqlite! });
   // one placeholder style in the code (?), $n for Postgres
   const q = (sql: string, p: unknown[] = [], ex: SQL = db): Promise<any[]> => { let i = 0; return ex.unsafe(pg ? sql.replace(/\?/g, () => "$" + ++i) : sql, p as any[]) as any; };
