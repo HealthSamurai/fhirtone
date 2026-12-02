@@ -1,14 +1,37 @@
 name: fhirtone-hapi
 services:
+  postgres:
+    image: postgres:18
+    network_mode: bridge
+    ports: ["127.0.0.1:${FHIRTONE_HAPI_DB_PORT:-18091}:5432"]
+    environment: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres, POSTGRES_DB: hapi, PGDATA: /pgtmp/data }
+    tmpfs: ["/pgtmp:rw,size=2g"]
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d hapi"], interval: 2s, timeout: 3s, retries: 30 }
   hapi:
     image: hapiproject/hapi:v8.8.0-1
-    network_mode: bridge   # no new docker network per run
+    network_mode: bridge
+    depends_on: { postgres: { condition: service_healthy } }
+    extra_hosts: ["host.docker.internal:host-gateway"]
     ports: ["${FHIRTONE_HAPI_PORT:-18090}:8080"]
     environment:
       hapi.fhir.fhir_version: R4
+      hapi.fhir.graphql_enabled: "true"
+      hapi.fhir.bulk_export_enabled: "true"
+      hapi.fhir.enable_index_missing_fields: "true"
+      hapi.fhir.binary_storage_enabled: "true"
+      hapi.fhir.enable_index_of_type: "true"
+      hapi.fhir.allow_contains_searches: "true"
       hapi.fhir.allow_external_references: "true"
       hapi.fhir.allow_multiple_delete: "true"
-      hapi.fhir.reuse_cached_search_results_millis: "-1"
+      hapi.fhir.reuse_cached_search_results_millis: "0"
       hapi.fhir.client_id_strategy: ANY
       hapi.fhir.expunge_enabled: "true"
       hapi.fhir.delete_expunge_enabled: "true"
+      spring.datasource.url: jdbc:postgresql://host.docker.internal:${FHIRTONE_HAPI_DB_PORT:-18091}/hapi
+      spring.datasource.username: postgres
+      spring.datasource.password: postgres
+      spring.datasource.driverClassName: org.postgresql.Driver
+      spring.datasource.hikari.maximum-pool-size: "32"
+      spring.jpa.properties.hibernate.dialect: ca.uhn.fhir.jpa.model.dialect.HapiFhirPostgresDialect
+      spring.jpa.properties.hibernate.search.enabled: "false"

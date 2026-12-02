@@ -15,6 +15,7 @@ import { describe as bunDescribe, test as bunTest } from "bun:test";
 import type { LegacyServer, ServerDef, ServerEnv, SuiteDef } from "./types";
 import type { FHIRServer } from "./server";
 export { FHIRServer, FHIRError, resolve } from "./server";
+export { ComposeServer } from "./compose-server";
 export type { FHIRResponse, StartOpts, ImportResult, SearchParams, RequestOpts } from "./server";
 export type * from "./types";
 export { Unsupported, SetupError, cases } from "./suite";
