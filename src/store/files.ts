@@ -9,7 +9,16 @@ import type { Result, RunInfo } from "../types";
 import { deriveCells, type CellRecord, type Counts, type Store } from "./index";
 
 const readJson = (p: string, d: any = null) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return d; } };
-const readNd = (p: string): any[] => { try { return readFileSync(p, "utf8").split("\n").filter(Boolean).map(l => JSON.parse(l)); } catch { return []; } };
+const readNd = (p: string): Result[] => {
+  if (!existsSync(p)) return [];
+  const out:Result[]=[];
+  for (const line of readFileSync(p,'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    try {const r=JSON.parse(line); if(r && typeof r.test==='string' && ['pass','fail','error','unsupported','skip'].includes(r.status)) out.push(r);}
+    catch { /* A partial/corrupt record must not hide valid neighbouring lines. */ }
+  }
+  return out;
+};
 
 export function fileStore(dir: string): Store {
   const runDir = (id: string) => { const d = join(dir, id); mkdirSync(d, { recursive: true }); return d; };

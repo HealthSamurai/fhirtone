@@ -15,8 +15,10 @@ const flag = (n: string) => {
   return value;
 };
 
+if (cmd === "ui") { await import("./ui/server"); await new Promise(()=>{}); }
 if (!["run", "ls", "copy", "plan", "caps", "report"].includes(cmd ?? "")) {
   console.log(`usage:
+  fhirtone ui [--host 127.0.0.1] [--port 4790]     browse reports in the configured store
   fhirtone report <run-id|latest> --out <file.html>    portable HTML report
   fhirtone ls                                     suites and servers in the registry / sources
   fhirtone run [suite[#test,…]…] [--server a,b]  run suites × servers, write results to the store
@@ -42,10 +44,10 @@ if (cmd === "report") {
   if (!out || args.length !== 1 || !/^[\w.-]+$/.test(args[0]) || [".",".."].includes(args[0])) {console.error("usage: fhirtone report <run-id|latest> --out FILE");process.exit(1);}
   const store=await openStore(storeFlag ?? config.store,baseDir,outDir);
   try {
-    const id=args[0]==="latest"?(await store.listRuns())[0]?.id:args[0];
-    const run=id && await store.getRun(id);
-    if (!run) { console.error("Run not found: " + args[0]); process.exitCode=1; }
-    else { const {renderStatic}=await import("./ui/static"); await Bun.write(resolve(out),await renderStatic(run)); console.log(resolve(out)); }
+    const {renderStatic,renderSnapshot}=await import("./ui/static");
+    const id=args[0]; const run=id!=="latest" ? await store.getRun(id) : null;
+    if (!run && (id!=="latest" || !(await store.cells()).length)) {console.error("Run not found: " + id);process.exitCode=1;}
+    else {await Bun.write(resolve(out),run?await renderStatic(run):await renderSnapshot(store));console.log(resolve(out));}
   } finally {await store.close?.();}
   process.exit(process.exitCode || 0);
 }

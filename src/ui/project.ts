@@ -1,3 +1,5 @@
+import type { PlannedTest, SourceInfo, Result } from "../types";
+import { anchorsOf } from "../junit";
 import { serverVersion, type Store, type CellRecord } from "../store";
 
 // Results across runs. `pick` = columns: "hapi" (latest of every suite) or "hapi@<runId>" (that run).
@@ -19,19 +21,19 @@ export async function project(store: Pick<Store, "cells" | "getRun">, pick: stri
     return { key: p, server, runId: runId ?? null, cells };
   }).filter(c => Object.keys(c.cells).length);
   // rows: per suite, the plan of the newest run among the chosen cells
-  const suites: Record<string, { plan: any[]; source?: any; canonical?: string; at: string; runId: string }> = Object.create(null);
+  const suites: Record<string, { plan: PlannedTest[]; source?: SourceInfo; canonical?: string; at: string; runId: string }> = Object.create(null);
   const runs = new Map<string, Awaited<ReturnType<Store["getRun"]>>>();
   const getRun = async (id: string) => { if (!runs.has(id)) runs.set(id, await store.getRun(id)); return runs.get(id)!; };
-  const res: any[] = [];
+  const res: (Pick<Result,"suite"|"test"|"anchors"|"status"|"message"|"reason"> & {col:string})[] = [];
   for (const col of cols) for (const c of Object.values(col.cells)) {
     const d = await getRun(c.runId);
     if (!d) continue;
     for (const r of d.results) if (r.suite === c.suite && r.server === c.server) {
-      res.push({ suite: r.suite, test: r.test, col: col.key, status: r.status, reason: r.reason, anchors: r.anchors });
+      res.push({ suite: r.suite, test: r.test, col: col.key, status: r.status, reason: r.reason, message: r.message?.split(/\n\s+at /)[0]?.replace(/\s+/g," ").slice(0,240), anchors: r.anchors });
     }
     if (!suites[c.suite] || suites[c.suite].at < d.info.startedAt) {
       const meta = d.info.suites.find(s => s.id === c.suite);
-      suites[c.suite] = { plan: d.plan[c.suite] ?? [], source: meta?.source, canonical: meta?.spec?.canonical, at: d.info.startedAt, runId: c.runId };
+      suites[c.suite] = { plan: (d.plan[c.suite] ?? []).map(t => ({...t, anchors: t.anchors?.length ? t.anchors : anchorsOf(t.title || t.id)})), source: meta?.source, canonical: meta?.spec?.canonical, at: d.info.startedAt, runId: c.runId };
     }
   }
   return { servers, versions, cols, suites, results: res };

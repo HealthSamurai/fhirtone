@@ -211,3 +211,9 @@ Full interface, lifecycle and admin hooks: `docs/server.md`. Examples: `servers/
 2. Run on at least two servers. A test that fails everywhere is usually a wrong test, not a bad server —
    check it against the spec text.
 3. `bun test src` and `bun run typecheck` stay green.
+
+## Browse or export reports
+
+Run `bun src/cli.ts ui --host 127.0.0.1 --port 4790` and open `/results`. Pick a suite or outcome; select a spec section for tests and HTTP evidence. Server headings open `/server/<id>` (current totals, unsupported reasons, failures and scoped history). Link to the current URL to reproduce a view. No results yet? Run `bun src/cli.ts run hello --server sof-js` first.
+
+Use `bun src/cli.ts report latest --out report.html` for a shareable latest-per-suite/server snapshot, or replace `latest` with a run id for a fixed run. Open the file directly in a browser. Failure bodies are bounded and credentials masked; check for sensitive FHIR data before sharing. `--config` selects the same store for CLI and UI.

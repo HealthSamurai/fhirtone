@@ -76,3 +76,16 @@ bodies are cut at 20 KB, and they are stored with the result.
 Set `<SERVER>_URL` (e.g. `HAPI_URL`) to test a running instance instead of starting one.
 
 Everything lives in this repo: `suites/`, `servers/`, `registry/` (the old separate prototype repos are gone).
+
+## Open and share the conformance report
+
+After a run, start `bun src/cli.ts ui` and open <http://127.0.0.1:4790>. Use `--config`, `--host`, and `--port` to override the defaults. This is a local trusted-user UI (it can launch runs); bind to loopback unless you provide your own authentication. Request logging is off unless `--log-requests` is set.
+
+The main page compares the newest recorded cell per suite and server. Expand a specification section or follow **Spec ↗** to the requirement. Rates count passes out of pass + fail + error; unsupported and skipped tests are separate. A multi-anchor test contributes to each cited section; unanchored tests appear under **Other**. URLs preserve suite, server, section, outcome and title filters. Click a server heading for limitations, failures and history, or a test for HTTP evidence.
+
+```sh
+bun src/cli.ts report latest --out report.html       # same latest-per-cell snapshot as the UI
+bun src/cli.ts report <run-id> --out one-run.html    # only this run
+```
+
+Open or send the HTML itself: no server, network or companion files are required. The export includes bounded request/response evidence for failed and errored tests (4,096 characters per body); full stored exchanges remain in the local UI. Known credential headers and token fields are masked, **not all clinical or personal data**. Review evidence before sharing. All commands read the configured store; `report --store files:<dir>` can open an alternate one.

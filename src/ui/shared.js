@@ -17,6 +17,11 @@ const pretty = (body, headers) => {
   if (!body) return '<span class="mute">(empty)</span>';
   try { return esc(JSON.stringify(JSON.parse(body), null, 2)); } catch { return esc(body); }
 };
+const bodyBlock = body => {
+  const html=pretty(body), lines=html.split('\n');
+  if(lines.length<=20 && html.length<=2600)return `<pre>${html}</pre>`;
+  return `<pre>${lines.slice(0,20).join('\n').slice(0,2600)}…</pre><details><summary>Show full recorded body</summary><pre>${html}</pre></details>`;
+};
 const hdrs = h => { const e = Object.entries(h || {}); return e.length ? '<details class="hd"><summary>headers (' + e.length + ')' + (h["content-type"] ? " · " + esc(h["content-type"]) : "") + (h.etag ? " · etag " + esc(h.etag) : "") + (h.location ? " · location " + esc(h.location) : "") + '</summary><pre>' + e.map(([k, v]) => esc(k) + ": " + esc(v)).join("\n") + '</pre></details>' : ""; };
 
 function callBlock(x, i, n, failed) {
@@ -25,7 +30,7 @@ function callBlock(x, i, n, failed) {
   const open = failed && i === n - 1;
   return '<details class="call"' + (open ? " open" : "") + '><summary>' + (x.note ? '<span class="note">' + esc(x.note) + '</span>' : '') + '<span class="m">' + esc(x.method) + '</span><span class="u" title="' + esc(x.url) + '">' + esc(u) + '</span>' +
     '<span class="s ' + cls + '">' + esc(x.status ?? "no response") + '</span><span class="mute mono">' + esc(x.ms) + ' ms</span></summary>' +
-    '<div class="io"><div><h4>Request</h4><pre class="hd">' + hdrs(x.reqHeaders) + '</pre><pre>' + (x.reqBody ? pretty(x.reqBody) : '<span class="mute">(no body)</span>') + '</pre></div>' +
-    '<div><h4>Response</h4>' + (x.error ? '<pre style="color:var(--fail)">' + esc(x.error) + '</pre>' : '<pre class="hd">' + hdrs(x.resHeaders) + '</pre><pre>' + pretty(x.resBody) + '</pre>') + '</div></div></details>';
+    '<div class="io"><div><h4>Request</h4>' + hdrs(x.reqHeaders) + bodyBlock(x.reqBody) + '</div>' +
+    '<div><h4>Response</h4>' + (x.error ? '<pre style="color:var(--fail)">' + esc(x.error) + '</pre>' : hdrs(x.resHeaders) + bodyBlock(x.resBody)) + '</div></div></details>';
 }
 
