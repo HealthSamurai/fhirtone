@@ -1,6 +1,6 @@
 // Shared by the HTTP UI and the portable report. Only expanded sections mount test rows.
-function drawSpec(d) {
-  const q = new URLSearchParams(location.search), suite = q.get('suite'), section = q.get('section');
+function drawSpec(d, searchParams = location.search, offline = false) {
+  const q = new URLSearchParams(searchParams), suite = q.get('suite'), section = q.get('section');
   const server = q.get('server'), status = q.get('status') || '', search = (q.get('q') || '').toLowerCase();
   const cols = d.cols.filter(c => !server || c.server === server);
   const by = new Map(d.results.map(r => [JSON.stringify([r.suite, r.test, r.col]), r]));
@@ -29,7 +29,7 @@ function drawSpec(d) {
     }
     if (!groups.size || !cols.length) continue;
     shown++;
-    html += `<section class="card"><h2>${esc(id)}</h2><div class="scroll-x"><table class="spec-table"><thead><tr><th>Specification section</th>${cols.map(c=>`<th scope="col">${link('/server/'+encodeURIComponent(c.server),esc(c.server))}${c.runId?`<small>${esc(c.runId)}</small>`:''}</th>`).join('')}</tr></thead><tbody>`;
+    html += `<section class="card"><h2>${esc(id)}</h2><div class="scroll-x"><table class="spec-table"><thead><tr><th>Specification section</th>${cols.map(c=>`<th scope="col">${offline?esc(c.server):link('/server/'+encodeURIComponent(c.server),esc(c.server))}${c.runId?`<small>${esc(c.runId)}</small>`:''}</th>`).join('')}</tr></thead><tbody>`;
     for (const [anchor,rows] of [...groups].sort(([a],[b]) => a==='Other'?1:b==='Other'?-1:a.localeCompare(b,'en',{numeric:true}))) {
       const expanded = suite === id && section === anchor;
       const doc = anchor !== 'Other' && /^https?:\/\//i.test(meta.canonical || '') ? `<a href="${esc(meta.canonical.split('#')[0]+'#'+encodeURIComponent(anchor))}">Spec ↗</a>` : '';

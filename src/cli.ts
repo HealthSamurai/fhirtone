@@ -15,8 +15,9 @@ const flag = (n: string) => {
   return value;
 };
 
-if (!["run", "ls", "copy", "plan", "caps"].includes(cmd ?? "")) {
+if (!["run", "ls", "copy", "plan", "caps", "report"].includes(cmd ?? "")) {
   console.log(`usage:
+  fhirtone report <run-id|latest> --out <file.html>    portable HTML report
   fhirtone ls                                     suites and servers in the registry / sources
   fhirtone run [suite[#test,…]…] [--server a,b]  run suites × servers, write results to the store
   fhirtone plan <suite[#test,…]>                  tests with their features and fixtures, no server
@@ -33,9 +34,21 @@ const storeFlag = flag("store");
 const runId = flag("run-id");
 const config = existsSync(configPath) ? (await import(configPath)).default : {};
 const baseDir = dirname(configPath);
-const outDir = resolve(baseDir, flag("out") ?? config.out ?? ".fhirtone/reports");
+const out = flag("out");
+const outDir = resolve(baseDir, (cmd === "report" ? undefined : out) ?? config.out ?? ".fhirtone/reports");
 const registry = flag("registry") ?? config.registry;
 const { openStore, copyStore } = await import("./store");
+if (cmd === "report") {
+  if (!out || args.length !== 1 || !/^[\w.-]+$/.test(args[0]) || [".",".."].includes(args[0])) {console.error("usage: fhirtone report <run-id|latest> --out FILE");process.exit(1);}
+  const store=await openStore(storeFlag ?? config.store,baseDir,outDir);
+  try {
+    const id=args[0]==="latest"?(await store.listRuns())[0]?.id:args[0];
+    const run=id && await store.getRun(id);
+    if (!run) { console.error("Run not found: " + args[0]); process.exitCode=1; }
+    else { const {renderStatic}=await import("./ui/static"); await Bun.write(resolve(out),await renderStatic(run)); console.log(resolve(out)); }
+  } finally {await store.close?.();}
+  process.exit(process.exitCode || 0);
+}
 if (cmd === "copy") {
   const from = flag("from"), to = flag("to");
   if (!from || !to) { console.log("copy needs --from and --to"); process.exit(1); }

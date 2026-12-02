@@ -12,5 +12,5 @@ export const PAGE = /* html */ `<!doctype html>
   <a class="btn dark" href="/new" data-go>+ New run</a>
 </header>
 <main></main>
-<script src="/spec.js"></script><script src="/app.js"></script>
+<script src="/shared.js"></script><script src="/spec.js"></script><script src="/app.js"></script>
 </body></html>`;

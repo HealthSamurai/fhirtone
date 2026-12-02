@@ -4,17 +4,11 @@
 //   /runs                 list of runs
 //   /run/<id>             progress of one run (live)
 //   /new                  start a run
-const $ = s => document.querySelector(s);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const ST = ["pass", "fail", "unsupported", "skip", "error"];
-const ICON = { pass: "✔", fail: "✘", unsupported: "–", skip: "○", error: "!" };
-const WORD = { pass: "passed", fail: "failed", unsupported: "not supported", skip: "skipped", error: "error" };
 const fmtT = s => s ? new Date(s).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
 const dur = (a, b) => { if (!a) return ""; const ms = (b ? new Date(b) : new Date()) - new Date(a); return ms < 60000 ? (ms / 1000).toFixed(1) + "s" : Math.floor(ms / 60000) + "m " + Math.round(ms % 60000 / 1000) + "s"; };
 const bar = (c, total, cls = "bar") => { const t = Math.max(total, 1); return '<div class="' + cls + '">' + ST.map(s => c[s] ? '<b class="' + s + '" style="width:' + (100 * c[s] / t) + '%"></b>' : "").join("") + '</div>'; };
 const countsLine = c => ST.filter(s => c[s]).map(s => '<span class="n ' + s + '">' + c[s] + '</span> ' + WORD[s]).join(" · ") || '<span class="mute">no results</span>';
 const api = async p => (await fetch(p)).json();
-const link = (href, html, cls = "") => '<a class="' + cls + '" href="' + esc(href) + '" data-go>' + html + '</a>';
 const title = t => esc(t).replace(/\[([\w.-]+)\]\s*/g, '<span class="anc">$1</span>');
 
 let S = { es: null, tick: null, filter: "problems", q: "", closed: new Set() };
@@ -106,15 +100,6 @@ async function showTest() {
   drawPane(d.cols.find(c => c.key === focus), d);
 }
 
-function whyBlock(r) {
-  if (!r) return '<div class="why skip"><div class="head">Not run</div>This server has no result for this suite in the chosen run.</div>';
-  if (r.status === "pass") return '<div class="why pass"><div class="head">✔ Passed in ' + r.ms + ' ms</div></div>';
-  if (r.status === "unsupported") return '<div class="why unsupported"><div class="head">Not supported by this server</div>' + esc(r.reason || "") + '<div class="mute" style="margin-top:6px">The test was not run: it asks for a capability the server does not declare in its CapabilityStatement.</div></div>';
-  const m = (r.message || "(no message)").replace(/\n\s+at .*$/gm, "").trim();
-  const html = esc(m).replace(/^(Expected:.*)$/m, '<span class="exp">$1</span>').replace(/^(Received:.*)$/m, '<span class="rec">$1</span>');
-  return '<div class="why ' + r.status + '"><div class="head">✘ ' + (r.status === "error" ? "Error" : "Failed") + (r.ms ? ' after ' + r.ms + ' ms' : "") + '</div><pre>' + html + '</pre></div>';
-}
-
 function sourceBlock(d, r) {
   const s = d.source, start = d.plan?.line;
   if (!s || !start) return "";
@@ -128,22 +113,6 @@ function sourceBlock(d, r) {
   let html = "";
   for (let n = from; n <= to; n++) html += '<div class="' + (n + 1 === hit ? "hit" : "") + '"><i>' + (n + 1) + '</i>' + esc(L[n]) + '</div>';
   return '<h3>Test code <span class="src">' + esc(s.file) + ':' + start + '</span></h3><div class="code">' + html + '</div>';
-}
-
-const pretty = (body, headers) => {
-  if (!body) return '<span class="mute">(empty)</span>';
-  try { return esc(JSON.stringify(JSON.parse(body), null, 2)); } catch { return esc(body); }
-};
-const hdrs = h => { const e = Object.entries(h || {}); return e.length ? '<details class="hd"><summary>headers (' + e.length + ')' + (h["content-type"] ? " · " + esc(h["content-type"]) : "") + (h.etag ? " · etag " + esc(h.etag) : "") + (h.location ? " · location " + esc(h.location) : "") + '</summary><pre>' + e.map(([k, v]) => esc(k) + ": " + esc(v)).join("\n") + '</pre></details>' : ""; };
-
-function callBlock(x, i, n, failed) {
-  const cls = !x.status ? "bad" : x.status < 300 ? "ok" : x.status < 400 ? "redir" : "bad";
-  const u = x.url.replace(/^https?:\/\/[^/]+/, "");
-  const open = failed && i === n - 1;
-  return '<details class="call"' + (open ? " open" : "") + '><summary>' + (x.note ? '<span class="note">' + esc(x.note) + '</span>' : '') + '<span class="m">' + esc(x.method) + '</span><span class="u" title="' + esc(x.url) + '">' + esc(u) + '</span>' +
-    '<span class="s ' + cls + '">' + esc(x.status ?? "no response") + '</span><span class="mute mono">' + x.ms + ' ms</span></summary>' +
-    '<div class="io"><div><h4>Request</h4><pre class="hd">' + hdrs(x.reqHeaders) + '</pre><pre>' + (x.reqBody ? pretty(x.reqBody) : '<span class="mute">(no body)</span>') + '</pre></div>' +
-    '<div><h4>Response</h4>' + (x.error ? '<pre style="color:var(--fail)">' + esc(x.error) + '</pre>' : '<pre class="hd">' + hdrs(x.resHeaders) + '</pre><pre>' + pretty(x.resBody) + '</pre>') + '</div></div></details>';
 }
 
 function drawPane(c, d) {

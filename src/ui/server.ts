@@ -135,7 +135,7 @@ Bun.serve({
     const url = new URL(req.url);
     const p = url.pathname;
     if (p === "/" || p === "/results" || p === "/runs" || p === "/new" || p === "/test" || p.startsWith("/server/") || p.startsWith("/run/")) return new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8" } });
-    if (["/app.js", "/spec.js", "/app.css"].includes(p)) return new Response(Bun.file(join(import.meta.dir, p.slice(1))), { headers: { "content-type": p.endsWith(".js") ? "text/javascript" : "text/css", "cache-control": "no-cache" } });
+    if (["/app.js", "/shared.js", "/spec.js", "/app.css"].includes(p)) return new Response(Bun.file(join(import.meta.dir, p.slice(1))), { headers: { "content-type": p.endsWith(".js") ? "text/javascript" : "text/css", "cache-control": "no-cache" } });
     if (p.startsWith("/api/server/")) { const d = await serverCard(store, decodeURIComponent(p.slice(12))); return d ? json(d) : json({error:"Server not found"},404); }
     if (p === "/api/catalog") return json(await catalog());
     if (p === "/api/runs" && req.method === "GET") return json(await listRuns());
