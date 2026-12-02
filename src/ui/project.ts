@@ -2,6 +2,13 @@ import type { PlannedTest, SourceInfo, Result } from "../types";
 import { anchorsOf } from "../junit";
 import { serverVersion, type Store, type CellRecord } from "../store";
 
+// Cut a one-line failure message at a word boundary and mark the cut with an ellipsis.
+const shorten = (s?: string, max = 240) => {
+  if (!s || s.length <= max) return s;
+  const cut = s.slice(0, max), space = cut.lastIndexOf(" ");
+  return (space > max * 0.6 ? cut.slice(0, space) : cut) + " …";
+};
+
 // Results across runs. `pick` = columns: "hapi" (latest of every suite) or "hapi@<runId>" (that run).
 // The same server may appear twice with different runs to compare versions.
 export async function project(store: Pick<Store, "cells" | "getRun">, pick: string[]) {
@@ -29,7 +36,7 @@ export async function project(store: Pick<Store, "cells" | "getRun">, pick: stri
     const d = await getRun(c.runId);
     if (!d) continue;
     for (const r of d.results) if (r.suite === c.suite && r.server === c.server) {
-      res.push({ suite: r.suite, test: r.test, col: col.key, status: r.status, reason: r.reason, message: r.message?.split(/\n\s+at /)[0]?.replace(/\s+/g," ").slice(0,240), anchors: r.anchors });
+      res.push({ suite: r.suite, test: r.test, col: col.key, status: r.status, reason: r.reason, message: shorten(r.message?.split(/\n\s+at /)[0]?.replace(/\s+/g," ")), anchors: r.anchors });
     }
     if (!suites[c.suite] || suites[c.suite].at < d.info.startedAt) {
       const meta = d.info.suites.find(s => s.id === c.suite);
