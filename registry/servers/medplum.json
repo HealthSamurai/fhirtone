@@ -1,0 +1,7 @@
+{
+  "repo": "git+file:///Users/niquola/fhirtone-server-medplum",
+  "ref": "main",
+  "title": "Medplum (latest)",
+  "owner": "Medplum",
+  "tags": ["docker", "open-source"]
+}

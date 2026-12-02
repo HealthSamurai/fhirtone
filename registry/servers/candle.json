@@ -1,0 +1,7 @@
+{
+  "repo": "git+file:///Users/niquola/fhirtone-server-candle",
+  "ref": "main",
+  "title": "fhir-candle (latest)",
+  "owner": "HL7 / FHIR community",
+  "tags": ["docker", "open-source", "in-memory"]
+}
