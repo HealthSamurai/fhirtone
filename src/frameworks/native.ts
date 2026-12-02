@@ -196,8 +196,8 @@ export const nativeFramework: Framework = {
       const notes: string[] = [];
       let wrote: string | undefined;
       const audit = (method: string, url: string) => {
-        const absolute = new URL(url, cell.server.baseUrl.replace(/\/?$/, "/")).href;
-        if (!wrote && !isRead(method, absolute, def.config?.safe)) wrote = `${method} ${absolute}`;
+        const target = cell.server.baseUrl ? new URL(url, cell.server.baseUrl.replace(/\/?$/, "/")).href : url;
+        if (!wrote && !isRead(method, target, def.config?.safe)) wrote = `${method} ${target}`;
       };
       let out: Out;
       try {
@@ -258,7 +258,7 @@ function withJsonBody(f: (i: RequestInfo | URL, init?: RequestInit) => Promise<R
 
 /** A request without side effects: GET, HEAD, OPTIONS, POST to _search, or a POST the suite declared safe. */
 const isRead = (method: string, url: string, safe: RegExp[] = []) => ["GET", "HEAD", "OPTIONS"].includes(method) ||
-  (method === "POST" && (new URL(url).pathname.endsWith("/_search") || safe.some(re => new RegExp(re).test(url))));
+  (method === "POST" && (new URL(url, "http://adapter.invalid/").pathname.endsWith("/_search") || safe.some(re => new RegExp(re).test(url))));
 
 /** Default headers for FHIR: accept application/fhir+json, and the same content-type when there is a body.
  *  Headers given by the caller win. */

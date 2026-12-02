@@ -9,13 +9,13 @@ class Stub extends FHIRServer {
   async fetch(_input: RequestInfo | URL, _init?: RequestInit): Promise<Response> { return Response.json({}); }
 }
 
-async function runNative(source: string, inst = new Stub()) {
+async function runNative(source: string, inst = new Stub(), baseUrl = 'http://localhost') {
   const dir = mkdtempSync(join(tmpdir(), 'fhirtone-native-'));
   try {
     writeFileSync(join(dir, 'suite.ts'), source);
     return await nativeFramework.run({
       suite: { dir, id: 'example', framework: 'native', source: { dir, spec: '.' } },
-      server: { dir, id: 'stub', baseUrl: 'http://localhost', fhirVersion: '4.0.1', caps: { interactions: {}, searchParams: {}, operations: [] } },
+      server: { dir, id: 'stub', baseUrl, fhirVersion: '4.0.1', caps: { interactions: {}, searchParams: {}, operations: [] } },
       runId: 'run', workDir: dir, inst,
     });
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -58,4 +58,13 @@ test('native timeouts abort in-flight HTTP and stop late calls reaching the adap
   } }`, server);
   expect(results.map(r => r.status)).toEqual(['fail', 'pass']);
   expect(signals.map(s => s?.aborted)).toEqual([true, true]);
+});
+
+test('readOnly suites work with adapters that own URL resolution and expose no base field', async () => {
+  const results = await runNative(`export default { tests: {
+    read: { title: 'read', readOnly: true, test: ctx => ctx.server.fetch('metadata') },
+    search: { title: 'search', readOnly: true, test: ctx => ctx.server.fetch('_search', {method:'POST'}) },
+    write: { title: 'write', readOnly: true, test: ctx => ctx.server.fetch('Patient', {method:'POST'}) },
+  } }`, new Stub(), '');
+  expect(results.map(r => [r.status, r.reason])).toEqual([['pass', undefined], ['pass', undefined], ['fail', 'readOnly test wrote']]);
 });
