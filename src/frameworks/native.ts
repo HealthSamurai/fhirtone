@@ -165,7 +165,7 @@ export const nativeFramework: Framework = {
           if (why) return { status: "unsupported", reason: why };
           const got = await fixturesFor(fx.fixtures ?? [], [...stack, key], ex);
           if ("blocked" in got) return { ...got.blocked, ex };
-          return { status: "pass", value: await call(ctx => runFixture(fx, ctx), got.values, ex, [], 60_000), ex };
+          return { status: "pass", value: await call(ctx => runFixture(fx, ctx, cell.suite.dir), got.values, ex, [], 60_000), ex };
         } catch (e) {
           const err = e as Error;
           return e instanceof Unsupported ? { status: "unsupported", reason: err.message, ex } : { status: "error", reason: err.message, message: err.stack, ex };
@@ -202,7 +202,7 @@ export const nativeFramework: Framework = {
           : { status: "fail", message: cleanStack(err) };
       }
       if (t.def.readOnly && out.status === "pass") {
-        const w = ex.find(x => !x.note && !isRead(x));
+        const w = ex.find(x => !x.note && !isRead(x, def.config?.safe));
         if (w) out = { status: "fail", reason: "readOnly test wrote", message: `readOnly test sent ${w.method} ${w.url}` };
       }
       done.set(id, out);
@@ -246,8 +246,9 @@ function withJsonBody(f: (i: RequestInfo | URL, init?: RequestInit) => Promise<R
   };
 }
 
-/** A request without side effects: GET, HEAD, OPTIONS, or POST to _search. */
-const isRead = (x: Exchange) => ["GET", "HEAD", "OPTIONS"].includes(x.method.toUpperCase()) || (x.method.toUpperCase() === "POST" && /\/_search(\?|$)/.test(x.url));
+/** A request without side effects: GET, HEAD, OPTIONS, POST to _search, or a POST the suite declared safe. */
+const isRead = (x: Exchange, safe: RegExp[] = []) => ["GET", "HEAD", "OPTIONS"].includes(x.method.toUpperCase()) ||
+  (x.method.toUpperCase() === "POST" && [/\/_search(\?|$)/, ...safe].some(re => re.test(x.url)));
 
 /** Default headers for FHIR: accept application/fhir+json, and the same content-type when there is a body.
  *  Headers given by the caller win. */
@@ -261,9 +262,10 @@ function fhirDefaults(f: (i: RequestInfo | URL, init?: RequestInit) => Promise<R
   };
 }
 
-/** truncate → resources (in key order, "@key" references resolved) → setup. */
-async function runFixture(fx: FixtureDef, ctx: TestCtx): Promise<unknown> {
+/** truncate → import → resources (in key order, "@key" references resolved) → setup. */
+async function runFixture(fx: FixtureDef, ctx: TestCtx, suiteDir: string): Promise<unknown> {
   if (fx.truncate?.length) await ctx.server.truncate(fx.truncate);
+  if (fx.import?.length) await ctx.server.import(fx.import.map(f => /^https?:/.test(f) ? f : join(suiteDir, f)));
   const created: Record<string, Resource> = {};
   for (const [key, res] of Object.entries(fx.resources ?? {})) {
     const body = resolveRefs(structuredClone(res), created, key);

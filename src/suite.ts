@@ -83,6 +83,9 @@ export interface FixtureDef {
   /** Other fixtures this one builds on; in ctx.fixtures. */
   fixtures?: string[];
   truncate?: string[];
+  /** NDJSON files of the suite folder (or globs, or http(s) URLs) loaded with server.import(): ids are kept.
+   *  Runs after truncate, before resources. Not tracked for cleanup. The value in ctx.resources: { imported: n }. */
+  import?: string[];
   resources?: Record<string, Resource>;
   setup?(ctx: TestCtx & { resources: Record<string, Resource> }): unknown | Promise<unknown>;
 }
@@ -107,6 +110,9 @@ export interface SuiteConfig {
    *  const r = await ctx.server.fetch("Patient/1"); ctx.match(r, { status: 200, body: { id: "1" } }).
    *  r.json()/r.text() still work. false = a plain Response (for tests of raw streams). */
   json?: boolean;
+  /** POSTs that do not change the server, for the readOnly check: safe operations sent with a body,
+   *  e.g. [/\/\$sql-run(\?|$)/]. POST …/_search is always safe. */
+  safe?: RegExp[];
 }
 
 /** A table of rows → flat tests "<prefix>.<row.id>" (docs/design.md §17). Ids come from the row, not its index,

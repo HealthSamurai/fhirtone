@@ -1,0 +1,86 @@
+import { FHIRServer, resolve, type ImportResult, type StartOpts } from "fhirtone";
+import { Database } from "bun:sqlite";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
+import { $, type Subprocess } from "bun";
+
+// sof-js — the reference implementation of SQL on FHIR (https://github.com/FHIR/sql-on-fhir.js), $sql-run / $sql-export.
+// - Already running: SOFJS_URL=http://localhost:3000
+// - Otherwise start() runs `bun src/server.js` from SOFJS_DIR (default ~/sql-on-fhir.js/sof-js, after `bun install`)
+//   on the runner's port, with its own copy of the SQLite database (a copy-on-write clone of SOFJS_DIR/db.sqlite when
+//   there is one; otherwise sof-js downloads ~100 Synthea patients on first start).
+export default class SofJs extends FHIRServer {
+  title = "sof-js (SQL on FHIR reference)";
+  base = process.env.SOFJS_URL ?? "";
+  srcDir = process.env.SOFJS_DIR ?? join(homedir(), "sql-on-fhir.js/sof-js");
+  /** Its SQLite file: set by start(), or SOFJS_DB for a running instance. import() writes here. */
+  db = process.env.SOFJS_DB ?? "";
+  /** Set by start(): the work folder (database copy, export files), removed by stop(). */
+  work = "";
+  pid = 0;
+  private proc?: Subprocess;
+
+  async start({ port, runId, log }: StartOpts) {
+    if (this.base) return;
+    if (!existsSync(join(this.srcDir, "src/server.js"))) throw new Error(`sof-js not found in ${this.srcDir} (set SOFJS_DIR)`);
+    this.work = join("/tmp", `fhirtone-${runId}`);
+    mkdirSync(this.work, { recursive: true });
+    const db = this.db = join(this.work, "db.sqlite");
+    const seed = join(this.srcDir, "db.sqlite");
+    if (existsSync(seed)) await $`cp -c ${seed} ${db} || cp ${seed} ${db}`.quiet().nothrow();
+    log(`bun src/server.js on :${port} (db ${existsSync(seed) ? "copied from " + seed : "will be downloaded"})`);
+    this.proc = Bun.spawn(["bun", "src/server.js"], {
+      cwd: this.srcDir,
+      env: { ...process.env, PORT: String(port), DB_PATH: db, EXPORT_DIR: join(this.work, "export") },
+      stdout: Bun.file(join(this.work, "server.log")), stderr: Bun.file(join(this.work, "server.log")),
+    });
+    this.pid = this.proc.pid;
+    this.base = `http://localhost:${port}`;
+  }
+
+  async stop() {
+    if (!this.work) return;
+    if (this.pid) try { process.kill(this.pid); } catch {}
+    await Bun.sleep(200);
+    rmSync(this.work, { recursive: true, force: true });
+  }
+
+  /** Up = metadata answers and the Synthea data is loaded (a ViewDefinition over Patient returns rows). */
+  async ready(opts: { timeoutMs?: number } = {}) {
+    await super.ready(opts);
+    const until = Date.now() + (opts.timeoutMs ?? 300_000);
+    while (Date.now() < until) {
+      const r = await this.fetch("$sql-run?subjectReference=ViewDefinition/patient_demographics&_format=json&_limit=1").catch(() => null);
+      if (r?.ok && ((await r.json()) as unknown[]).length) return;
+      await Bun.sleep(1000);
+    }
+    throw new Error("sof-js: no Patient data after start");
+  }
+
+  /** sof-js has no create/update API: resources go straight into its SQLite store (table per type: id, resource). */
+  async import(files: string[]): Promise<ImportResult> {
+    if (!this.db) throw new Error("sof-js import: no database (started outside fhirtone without SOFJS_DB)");
+    const sql = new Database(this.db);
+    sql.exec("PRAGMA busy_timeout = 5000");
+    let count = 0;
+    try {
+      for (const f of files) {
+        const text = /^https?:/.test(f) ? await (await fetch(f)).text() : await Bun.file(f).text();
+        for (const line of text.split("\n")) {
+          if (!line.trim()) continue;
+          const r = JSON.parse(line);
+          const t = `"${r.resourceType.toLowerCase()}"`;
+          sql.exec(`CREATE TABLE IF NOT EXISTS ${t} (id text PRIMARY KEY, resource JSON)`);
+          sql.query(`INSERT OR REPLACE INTO ${t} (id, resource) VALUES (?, ?)`).run(r.id, JSON.stringify(r));
+          count++;
+        }
+      }
+    } finally { sql.close(); }
+    return { count };
+  }
+
+  fetch(input: RequestInfo | URL, init?: RequestInit) {
+    return fetch(new Request(resolve(this.base, input), init));
+  }
+}
