@@ -1,13 +1,30 @@
 import { expect, test } from 'bun:test';
 import { FHIRServer } from './server';
+import crud from '../suites/fhir-crud/suite';
 
 class Stub extends FHIRServer {
   calls: string[] = [];
-  async fetch(input: RequestInfo | URL): Promise<Response> {
+  async fetch(input: RequestInfo | URL, _init?: RequestInit): Promise<Response> {
     this.calls.push(String(input));
     return Response.json({});
   }
 }
+
+test('type-history truncate can remove a live chart without a cascade', async () => {
+  const server = new Stub();
+  const live = new Map([['Patient', []], ['Encounter', ['Patient']], ['Observation', ['Patient', 'Encounter']]]);
+  server.fetch = async (input, init) => {
+    const [type] = String(input).split(/[/?]/);
+    if (init?.method === 'GET') return Response.json({ entry: live.has(type) ? [{ resource: { id: 'one' } }] : [] });
+    if (init?.method === 'DELETE') {
+      if ([...live.values()].some(refs => refs.includes(type))) return new Response(null, { status: 409 });
+      live.delete(type);
+    }
+    return new Response(null, { status: 204 });
+  };
+  await server.truncate(crud.fixtures!['empty-patients'].truncate);
+  expect(live.size).toBe(0);
+});
 
 test('fixture imports reject missing sources and invalid PUT identities', async () => {
   const server = new Stub();

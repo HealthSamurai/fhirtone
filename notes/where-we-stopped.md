@@ -1,3 +1,7 @@
+# Live fixture follow-up
+
+HAPI 8.8.0 reproduced the Patient truncate conflict in `fhir-crud.type-history` (`2026-12-02T23-35-18-425Z-202f5887`). With chart dependents truncated first, type-history passed (`2026-12-02T23-36-44-079Z-98d822dd`). `fixture-import` passed 4/4 across HAPI and Aidbox, including cleanup of both imported IDs on each (`2026-12-02T23-36-44-975Z-f6de0e60`). No cascade was enabled.
+
 # Report release verification
 
 A clean local clone of `ecccaea` passed `bun install --frozen-lockfile`, all 36 tests (167 assertions), and `bun run typecheck`. Four suites (hello, fhir-crud, fixture-import, sql-on-fhir) produced 627 real outcomes: sof-js 183 pass / 9 fail / 17 unsupported; Aidbox and HAPI together 36 pass / 9 fail / 372 unsupported / 1 error. The HAPI error was a 409 during fixture cleanup: an Observation still referenced the Patient. These are server/fixture findings, not failures to render the reports.

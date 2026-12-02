@@ -17,8 +17,8 @@ export default defineSuite({
   spec: { canonical: "http://hl7.org/fhir/R4/http.html", version: "4.0.1" },
 
   fixtures: {
-    // An empty Patient table: for tests that count what is there.
-    "empty-patients": { truncate: ["Patient"] },
+    // The chart fixture may still be live. Delete its dependents before their targets.
+    "empty-patients": { truncate: ["Observation", "Encounter", "Patient"] },
 
     // One patient, as created by the server: ctx.fixtures.patient.pt
     patient: {

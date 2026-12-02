@@ -13,6 +13,6 @@ Each row is a real run of `bun src/cli.ts run hello fhir-crud fixture-import sql
 
 HAPI, Candle, Medplum and MS FHIR ran in isolated Compose projects. Aidbox used the existing local test instance at `http://localhost:18080/fhir`. Sof-js ran from the local source checkout with its own SQLite copy.
 
-- **HAPI:** the type-history fixture hit HTTP 409 while truncating Patient: an Encounter still referenced the Patient. This was a fixture error, not an unsupported test.
+- **HAPI:** the original type-history fixture truncated Patient while an Encounter or Observation still referenced it (HTTP 409). After declaring Observation → Encounter → Patient deletion order, `fhir-crud` passed type-history with no setup errors (17 pass, 1 unrelated stale-if-match failure). `fixture-import` passed both checks on HAPI and Aidbox.
 - **Medplum:** metadata returned `application/json`, not the FHIR JSON content type expected by hello. The transaction completed, but neither fixture could be read by its requested client-assigned ID (404).
 - **SQL on FHIR:** the five non-reference servers failed two capability assertions; 186 dependent tests were unsupported. Sof-js ran all 188: the nine failures were one CSV column-order assertion and eight boundary-function cases.
