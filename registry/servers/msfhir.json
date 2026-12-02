@@ -1,0 +1,7 @@
+{
+  "repo": "git+file:///Users/niquola/fhirtone-server-msfhir",
+  "ref": "main",
+  "title": "Microsoft FHIR Server (R4, SQL Server)",
+  "owner": "Microsoft",
+  "tags": ["docker", "open-source"]
+}
