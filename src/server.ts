@@ -224,13 +224,16 @@ export abstract class FHIRServer {
       async search<T extends Resource>(type: string, params?: SearchParams): Promise<T[]> {
         const out: T[] = [];
         let r = await must(`search ${type}`, s.search(type, params));
-        for (let page = 0; page < 100; page++) {
-          for (const e of r.body?.entry ?? []) if (e.resource && (e.search?.mode ?? "match") === "match") out.push(e.resource);
-          const next = (r.body?.link ?? []).find((l: any) => l.relation === "next")?.url;
-          if (!next) break;
+        const seen = new Set<string>();
+        for (let page = 1; ; page++) {
+          if (r.body?.resourceType !== "Bundle" || r.body?.type !== "searchset") throw new Error(`search ${type}: page ${page} is not a searchset Bundle`);
+          for (const e of r.body.entry ?? []) if (e.resource && (e.search?.mode ?? "match") === "match") out.push(e.resource);
+          const next = (r.body.link ?? []).find((l: any) => l.relation === "next")?.url;
+          if (!next) return out;
+          if (page >= 100 || seen.has(next)) throw new Error(`search ${type}: incomplete results (${page >= 100 ? "100 page limit" : "repeated next link"})`);
+          seen.add(next);
           r = await must(`search ${type} (next page)`, s.request("GET", next));
         }
-        return out;
       },
       async transaction(entries: Resource[] | { resourceType: "Bundle" }): Promise<any> {
         const bundle = Array.isArray(entries)

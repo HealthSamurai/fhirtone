@@ -19,3 +19,18 @@ test('fixture imports reject missing sources and invalid PUT identities', async 
     expect(server.calls).toEqual([]);
   } finally { source.stop(true); }
 });
+
+test('search helper returns all match pages or reports an incomplete search', async () => {
+  const server = new Stub();
+  const page = (id: string, next?: string) => Response.json({ resourceType: 'Bundle', type: 'searchset', entry: [{ resource: { resourceType: 'Patient', id } }], link: next ? [{ relation: 'next', url: next }] : [] });
+  server.fetch = async path => path === 'Patient' ? page('a', 'next') : page('b');
+  expect((await server.resources.search('Patient')).map(r => r.id)).toEqual(['a', 'b']);
+  server.fetch = async () => page('a', 'next');
+  await expect(server.resources.search('Patient')).rejects.toThrow('repeated next link');
+  let calls = 0;
+  server.fetch = async () => page('a', String(++calls));
+  await expect(server.resources.search('Patient')).rejects.toThrow('100 page limit');
+  expect(calls).toBe(100);
+  server.fetch = async () => Response.json({ resourceType: 'OperationOutcome' });
+  await expect(server.resources.search('Patient')).rejects.toThrow('not a searchset');
+});
