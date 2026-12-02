@@ -19,7 +19,7 @@ export default {
       title: "server returns a CapabilityStatement",
       test: async ctx => {
         const r = await ctx.server.fetch("metadata");
-        ctx.match(r, { status: 200, headers: { "content-type": "#fhir\\+json" } });
+        ctx.match(r, { status: 200, headers: { "content-type": /fhir\+json/ } });
         ctx.match(await r.json(), { resourceType: "CapabilityStatement" });
       },
     },
@@ -80,7 +80,7 @@ ctx.match(r, {
   headers: { location: "#Patient/[^/]+" },       // "#…" = regex; header names case-insensitive
   body: {
     resourceType: "Patient",                     // equal
-    id: "not-blank?",                            // non-empty string
+    id: /^[A-Za-z0-9\-.]{1,64}$/,                 // RegExp
     meta: { versionId: "present?" },             // not null
     deceasedBoolean: "nil?",                     // null / absent
     name: [{ family: "Smith" }],                 // array starts with an item matching this

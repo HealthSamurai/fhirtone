@@ -2,7 +2,8 @@
 //   scalar           equal
 //   { a: … }         actual has these keys matching (other keys ignored), recursively
 //   [p1, p2]         actual array starts with items matching p1, p2 (in order; more items allowed)
-//   "#regex"         string matches the regex
+//   /regex/          string matches the regex (a JS RegExp literal)
+//   "#regex"         the same, written as a string (Aidbox style)
 //   "present?"       not null/undefined;  "nil?" — null/undefined;  "not-blank?" — non-empty string
 //   { $enum: [..] }  equal to one of;      { $one-of: [p1, p2] } — matches one of the patterns
 //   { $contains: p } some item matches;     { $every: p } — every item matches
@@ -13,12 +14,13 @@
 export type Pattern = unknown;
 export interface Mismatch { path: string; expected: string; actual: unknown }
 
-const show = (v: unknown) => typeof v === "function" ? `fn ${v.name || "predicate"}` : JSON.stringify(v);
+const show = (v: unknown) => v instanceof RegExp ? String(v) : typeof v === "function" ? `fn ${v.name || "predicate"}` : JSON.stringify(v);
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
 export function match(actual: unknown, pattern: Pattern, path = "", out: Mismatch[] = []): Mismatch[] {
   const miss = (expected: string) => { out.push({ path: path || "(root)", expected, actual }); return out; };
 
+  if (pattern instanceof RegExp) return typeof actual === "string" && pattern.test(actual) ? out : miss(String(pattern));
   if (typeof pattern === "function") return (pattern as (v: unknown) => boolean)(actual) ? out : miss(show(pattern));
   if (typeof pattern === "string") {
     if (pattern === "present?") return actual != null ? out : miss("present");
