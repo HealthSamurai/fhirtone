@@ -33,9 +33,16 @@ if (cell.server) {
       return () => { throw new Error(`server ${s.id} has no admin.${k} — gate the test with requires("admin.${k}")`); };
     },
   }) as Required<ServerAdmin>;
-  const bound: BoundServer = { ...http, id: s.id, fhirVersion: s.fhirVersion, caps: s.caps, admin };
+  const extDef = (def.ext ?? {}) as Record<string, unknown>;
+  const ext = new Proxy(extDef, {
+    get(t, k: string) {
+      if (k in t) return t[k];
+      throw new Error(`server ${s.id} has no extension ${k} — gate the test with requires("ext.${k}")`);
+    },
+  }) as BoundServer["ext"];
+  const bound: BoundServer = { ...http, id: s.id, fhirVersion: s.fhirVersion, caps: s.caps, admin, ext };
   state.server = bound;
-  state.unmet = need => unmet(need, s.caps, adminDef);
+  state.unmet = need => unmet(need, s.caps, adminDef, extDef);
 }
 
 // Notes accumulate over all files of this bun test process; rewritten after every file.

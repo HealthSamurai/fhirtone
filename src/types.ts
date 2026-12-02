@@ -38,9 +38,14 @@ export interface CallOpts {
   headers?: Record<string, string>;
   query?: Record<string, string | string[]>;
 }
+/** fetch() with the same signature as the global one; a relative URL is resolved against the server base. */
+export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+
 /** Raw HTTP client bound to a base URL: no retries, no redirects. */
 export interface Http {
   baseUrl: string;
+  /** Full fetch: relative URLs resolve against baseUrl, the server's auth is added, the call is recorded. */
+  fetch: FetchLike;
   call(method: string, path: string, body?: unknown, opts?: CallOpts): Promise<Res>;
   callGET(path: string, opts?: CallOpts): Promise<Res>;
   callPOST(path: string, body?: unknown, opts?: CallOpts): Promise<Res>;
@@ -56,6 +61,18 @@ export interface ServerAdmin {
   load?(resources: Resource[]): Promise<void>;
   installPackage?(pkg: { name: string; version: string }): Promise<void>;
 }
+
+/**
+ * Extensions: server-side helpers that tests of a given area need and FHIR does not standardise
+ * (load a ViewDefinition for SQL on FHIR, wait for a bulk export job, …). Empty in the core: an extension
+ * package or a suite adds its contract with module augmentation —
+ *
+ *   declare module "fhirtone" { interface ServerExt { sof: { sql(q: string): Promise<unknown[]> } } }
+ *
+ * — a server implements it in server.ts under `ext: { sof: { … } }`, a test gates on requires("ext.sof")
+ * and calls server.ext.sof.sql(…). Missing extension → the test is "unsupported", never "fail".
+ */
+export interface ServerExt {}
 
 export interface ServerEnv {
   /** Directory of the server folder (for docker-compose files etc.). */
@@ -78,6 +95,8 @@ export interface ServerDef {
   /** Called once in every process that talks to the server, before the first request: get a token etc. */
   login?(baseUrl: string): Promise<void>;
   admin?: ServerAdmin;
+  /** Implementations of extensions this server supports (see ServerExt). */
+  ext?: Partial<ServerExt>;
 }
 export interface Server {
   id: string;
@@ -101,6 +120,8 @@ export interface BoundServer extends Http {
   fhirVersion: string;
   caps: Capabilities;
   admin: Required<ServerAdmin>;
+  /** Extensions; gate with requires("ext.<name>"). Using a missing one throws. */
+  ext: ServerExt;
 }
 
 // ---------- Framework ----------

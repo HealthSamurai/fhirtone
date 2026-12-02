@@ -20,9 +20,15 @@ export async function readCaps(http: Http): Promise<Capabilities> {
 }
 
 /** Why a need is not met, or null if it is. */
-export function unmet(need: string, caps: Capabilities, admin: Record<string, unknown>): string | null {
+export function unmet(need: string, caps: Capabilities, admin: Record<string, unknown>, ext: Record<string, unknown> = {}): string | null {
   const [kind, rest] = need.includes(":") ? need.split(/:(.*)/s) : [need, ""];
   if (kind.startsWith("admin.")) return typeof admin[kind.slice(6)] === "function" ? null : `server has no ${kind}`;
+  if (kind.startsWith("ext.")) {   // "ext.sof" or "ext.sof.sql"
+    const [name, fn] = kind.slice(4).split(".");
+    const e = ext[name] as Record<string, unknown> | undefined;
+    if (e == null) return `server has no extension ${name}`;
+    return fn && typeof e[fn] !== "function" ? `server has no ${kind}` : null;
+  }
   if (kind === "interaction") {
     const [type, code] = rest.split(".");
     return caps.interactions[type]?.includes(code) ? null : `CapabilityStatement: no ${code} on ${type}`;
