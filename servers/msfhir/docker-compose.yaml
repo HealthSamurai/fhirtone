@@ -1,0 +1,29 @@
+name: fhirtone-msfhir
+# network_mode: bridge — no new docker network per run; the FHIR server reaches SQL Server via the host port.
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    platform: linux/amd64          # no arm64 build; emulated on Apple silicon. 2025: the FHIR schema uses the vector type
+    network_mode: bridge
+    ports: ["${FHIRTONE_MSFHIR_SQL_PORT:-18111}:1433"]
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "Fhirtone_Passw0rd!"
+      MSSQL_PID: Developer
+  fhir:
+    image: mcr.microsoft.com/healthcareapis/r4-fhir-server:latest
+    network_mode: bridge
+    depends_on: [sql]
+    restart: on-failure            # SQL Server needs a while; the FHIR server exits until it can log in
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["${FHIRTONE_MSFHIR_PORT:-18110}:8080"]
+    environment:
+      FHIRServer__Security__Enabled: "false"
+      FHIRServer__Security__Authentication__Authority: "http://localhost"   # newer images need it even with security off
+      FHIRServer__Security__Authentication__Audience: "fhir-api"
+      SqlServer__ConnectionString: "Server=tcp:host.docker.internal,${FHIRTONE_MSFHIR_SQL_PORT:-18111};Initial Catalog=FHIR;Persist Security Info=False;User ID=sa;Password=Fhirtone_Passw0rd!;MultipleActiveResultSets=False;Connection Timeout=30;TrustServerCertificate=True;Encrypt=False;"
+      SqlServer__AllowDatabaseCreation: "true"
+      SqlServer__Initialize: "true"
+      SqlServer__SchemaOptions__AutomaticUpdatesEnabled: "true"
+      DataStore: SqlServer
+      ASPNETCORE_URLS: "http://+:8080"
