@@ -7,7 +7,7 @@
 //   fixtures: ["patient"] → ctx.fixtures.patient — data prepared once per server (fixtures below).
 //                           Tests never pass data to each other; a broken fixture makes its tests "error".
 //   ctx.ok(r)   — body of a 2xx response, otherwise "error" (setup broke, not the checked behaviour)
-import type { TestSuite } from "fhirtone";
+import { cases, type TestSuite } from "fhirtone";
 
 const representation = { headers: { Prefer: "return=representation" } };
 
@@ -115,7 +115,7 @@ export default {
 
     "stale-if-match": {
       title: "[http-concurrency] update with a stale If-Match is 412",
-      features: ["interaction:Patient.update"],
+      features: ["interaction:Patient.update", "caps:Patient.versioning=versioned-update"],
       fixtures: ["versioned"],
       test: async ctx => {
         const { v1 } = ctx.fixtures.versioned;
@@ -145,14 +145,16 @@ export default {
       },
     },
 
-    "read-unknown": {
-      title: "[http-read] read of an unknown id is 404 with OperationOutcome",
-      features: ["interaction:Patient.read"],
-      test: async ctx => {
-        const r = await ctx.server.read("Patient", ctx.gen.uid("does-not-exist-"));
-        ctx.match(r, { status: 404, body: { resourceType: "OperationOutcome" } });
+    // one test per row: ids read-unknown.patient, read-unknown.observation
+    ...cases("read-unknown", [{ id: "patient", type: "Patient" }, { id: "observation", type: "Observation" }], {
+      title: r => `[http-read] read of an unknown ${r.type} id is 404 with OperationOutcome`,
+      features: r => [`interaction:${r.type}.read`],
+      readOnly: true,
+      test: r => async ctx => {
+        const res = await ctx.server.read(r.type, ctx.gen.uid("does-not-exist-"));
+        ctx.match(res, { status: 404, body: { resourceType: "OperationOutcome" } });
       },
-    },
+    }),
 
     "create-wrong-type": {
       title: "[http-create] create with a wrong resourceType in body is 400",

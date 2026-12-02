@@ -109,6 +109,27 @@ export interface SuiteConfig {
   json?: boolean;
 }
 
+/** A table of rows → flat tests "<prefix>.<row.id>" (docs/design.md §17). Ids come from the row, not its index,
+ *  so they stay stable when rows are added. Fields may be values or functions of the row.
+ *
+ *    tests: { ...cases("date", rows, { title: r => `Patient?${r.q}`, test: r => async ctx => { … } }) } */
+export function cases<R extends { id: string }>(
+  prefix: string,
+  rows: R[],
+  t: { [K in keyof Omit<TestDef, "test">]?: TestDef[K] | ((row: R) => TestDef[K]) } & { title: string | ((row: R) => string); test: (row: R) => TestDef["test"] },
+): Record<string, TestDef> {
+  const out: Record<string, TestDef> = {};
+  for (const row of rows) {
+    const id = `${prefix}.${row.id}`;
+    if (!row.id || out[id]) throw new Error(`cases("${prefix}"): ${row.id ? `duplicate id "${row.id}"` : "a row without id"}`);
+    const def: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(t)) def[k] = k === "test" ? (v as (r: R) => unknown)(row) : typeof v === "function" ? (v as (r: R) => unknown)(row) : v;
+    def.data = { ...(def.data as object ?? {}), row };
+    out[id] = def as unknown as TestDef;
+  }
+  return out;
+}
+
 /** Thrown (or via ctx.unsupported) → "unsupported". */
 export class Unsupported extends Error { name = "Unsupported"; }
 /** Thrown (or via ctx.ok) → "error": the setup broke, not the checked behaviour. */

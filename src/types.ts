@@ -24,6 +24,8 @@ export interface Suite extends SuiteDef {
   dir: string;
   framework: string;
   source: SourceInfo;
+  /** Run only these test ids (from "suite#id,id"); an id also selects "<id>.*" (a cases() table). */
+  only?: string[];
 }
 
 // ---------- Server ----------
@@ -114,6 +116,8 @@ export interface Capabilities {
   interactions: Record<string, string[]>;   // "Patient" → ["read","create",…]
   searchParams: Record<string, string[]>;   // "Patient" → ["family","gender",…]
   operations: string[];
+  /** The CapabilityStatement itself — features (src/caps.ts) read it directly. */
+  cs?: any;
 }
 
 /** What a test sees as `server` for a legacy defineServer() server. */

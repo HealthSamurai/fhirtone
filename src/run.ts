@@ -62,7 +62,13 @@ export async function run(o: RunOpts) {
     dir: server.dir, runId, log: m => log(`[${server.id}] ${m}`),
     http: () => { if (!urls.has(server.id)) throw new Error(`${server.id}: http() before start`); return makeHttp(urls.get(server.id)!, server.def.headers); },
   }));
-  const suites = allSuites.filter(s => !o.suites?.length || o.suites.includes(s.id));
+  // "fhir-crud#read,vread" → suite fhir-crud, only tests read and vread (docs/design.md §18)
+  const only = new Map<string, string[]>();
+  for (const s of o.suites ?? []) { const [id, tests] = s.split("#"); if (tests) only.set(id, [...(only.get(id) ?? []), ...tests.split(",")]); }
+  const wanted = (o.suites ?? []).map(s => s.split("#")[0]);
+  const suites = allSuites.filter(s => !wanted.length || wanted.includes(s.id)).map(s => only.has(s.id) ? { ...s, only: only.get(s.id) } : s);
+  for (const id of wanted) if (!allSuites.some(s => s.id === id)) throw new Error(`no suite "${id}" in the sources`);
+  for (const s of suites) if (s.only && s.framework !== "native") throw new Error(`suite ${s.id}: "#test" works only for native suites`);
   const servers = allServers.filter(s => !o.servers?.length || o.servers.includes(s.id));
   info.current = "planning"; await save();
   log(`suites: ${suites.map(s => s.id).join(", ") || "none"} · servers: ${servers.map(s => s.id).join(", ") || "none"}`);
@@ -73,6 +79,7 @@ export async function run(o: RunOpts) {
     const fw = frameworks[s.framework];
     if (!fw) throw new Error(`suite ${s.id}: unknown framework "${s.framework}"`);
     plans[s.id] = await fw.plan(s, join(dir, "work", "plan", s.id));
+    for (const o of s.only ?? []) if (!plans[s.id].some(t => t.id === o || t.id.startsWith(o + "."))) throw new Error(`suite ${s.id}: no test "${o}"`);
     info.suites.push({ id: s.id, title: s.title, framework: s.framework, source: s.source, spec: s.spec, tests: plans[s.id].length });
     log(`plan ${s.id}: ${plans[s.id].length} tests`);
   }

@@ -395,7 +395,7 @@ For what CapabilityStatement cannot say (modifiers, chaining, `_summary`, `Prefe
 
 `ctx.eventually` retries until the function stops throwing, then gives up with the last mismatch.
 
-## 15. `features` — written against CapabilityStatement **(planned, first row works today)**
+## 15. `features` — written against CapabilityStatement
 
 ```ts
 features: [
@@ -420,17 +420,17 @@ Three answers:
 ```
 interaction:Patient.create   declared                  → test runs
 interaction:Patient.patch    not declared              → – unsupported  CapabilityStatement: no patch on Patient
-caps:Patient.updateCreate    flag absent (HAPI omits)  → test runs, note "not declared"
+caps:Patient.updateCreate    flag absent (HAPI omits)  → test runs, note "not declared" in the report
 caps:Patient.updateCreate    declared false            → – unsupported
 ```
 
 A typo is a suite error, not unsupported:
 
 ```
-features: ["interaction:Patient.creat"]   → ! error  unknown interaction "creat"
+features: ["interaction:Patient.creat"]   → ! error  unknown interaction "creat" — one of read, vread, …
 ```
 
-## 16. A suite as a CapabilityStatement **(planned)**
+## 16. A suite as a CapabilityStatement
 
 ```
 $ fhirtone caps fhir-crud
@@ -451,9 +451,11 @@ SHALL search:Patient.identifier   covered by us-core#patient-search-identifier
 SHALL search:Patient.name         not covered
 ```
 
-Built from the per-test `features`, so it always matches what the suite really checks.
+Built from the per-test `features`, so it always matches what the suite really checks. Features of the test's fixtures count too.
+`--coverage` takes a file or URL; the level comes from the `capabilitystatement-expectation` extension.
+Code: `src/requirements.ts`, `src/caps.ts` (tests: `src/caps.test.ts`).
 
-## 17. Many cases from a table **(planned)**
+## 17. Many cases from a table
 
 ```ts
 const rows = [
@@ -479,9 +481,11 @@ export default {
 ```
 
 `cases` returns ordinary flat tests with ids `date.eq-date`, `date.gt-date`, … — taken from the row, not
-its index, so ids stay stable when rows are added.
+its index, so ids stay stable when rows are added. Every field may be a value or a function of the row (`features: r => [...]`);
+the row is also in `ctx.data.row`. Working example: `read-unknown` in `suites/fhir-crud/suite.ts`.
+`fhirtone run fhir-crud#read-unknown` runs all rows of the table.
 
-## 18. One test at a time **(planned)**
+## 18. One test at a time
 
 ```
 $ fhirtone run fhir-crud#read --server hapi

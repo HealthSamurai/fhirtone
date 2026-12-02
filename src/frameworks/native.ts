@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { anchorsOf } from "../junit";
 import { recordFetch } from "../http";
-import { unmet } from "../caps";
+import { checkFeature, FeatureError, unmet } from "../caps";
 import { makeGen } from "../gen";
 import { is } from "../is";
 import { match, explain } from "../match";
@@ -33,9 +33,15 @@ async function load(suite: Suite): Promise<{ def: TestSuite; file: string; text:
 /** Line of `id:` / `"id":` in the file — where the test is defined. */
 function lineOf(text: string, id: string): number | undefined {
   const re = new RegExp(`^\\s*(?:"${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"|${/^[A-Za-z_$][\w$]*$/.test(id) ? id : "\\0"})\\s*:`);
-  const i = text.split("\n").findIndex(l => re.test(l));
+  const lines = text.split("\n");
+  let i = lines.findIndex(l => re.test(l));
+  // a test made by cases("prefix", …): the line of that call
+  for (let p = id; i < 0 && p.includes("."); ) { p = p.slice(0, p.lastIndexOf(".")); const q = p; i = lines.findIndex(l => l.includes(`cases("${q}"`)); }
   return i >= 0 ? i + 1 : undefined;
 }
+
+/** Is this test selected by suite.only? "date" selects "date" and "date.eq-date". */
+export const selected = (only: string[] | undefined, id: string) => !only?.length || only.some(o => id === o || id.startsWith(o + "."));
 
 export const isNativeSuite = (def: unknown) => !!def && typeof (def as TestSuite).tests === "object" && !Array.isArray((def as TestSuite).tests);
 
@@ -45,7 +51,7 @@ export const nativeFramework: Framework = {
   async plan(suite) {
     const { def, file, text } = await load(suite);
     const rel = relative(suite.dir, file);
-    return flatten(def.tests).map(f => ({ id: f.id, file: rel, path: [], title: f.def.title, anchors: anchorsOf(f.def.title), line: lineOf(text, f.id) }));
+    return flatten(def.tests).filter(f => selected(suite.only, f.id)).map(f => ({ id: f.id, file: rel, path: [], title: f.def.title, anchors: anchorsOf(f.def.title), line: lineOf(text, f.id) }));
   },
 
   async run(cell: Cell) {
@@ -59,12 +65,19 @@ export const nativeFramework: Framework = {
     const done = new Map<string, { status: Result["status"]; value?: unknown; reason?: string }>();
     const results: Result[] = [];
 
-    /** Features → why not met (unsupported), or a thrown error for an unknown feature (a mistake in the suite). */
-    const missing = (features: string[]) => {
+    /** Features → why not met (unsupported), or null. Undeclared optional flags go to notes and the test runs.
+     *  A mistake in a feature (unknown kind, code, flag) throws SetupError → the test is an error. */
+    const missing = (features: string[], notes: string[] = []) => {
       const why = features.map(f => {
-        const r = unmet(f, caps, {}, {}, server);
-        if (r?.startsWith("unknown need")) throw new SetupError(`unknown feature "${f}" — use interaction:, search:, op:`);
-        return r;
+        if (!f.includes(":")) return unmet(f, caps, {}, {}, server);   // "restart", "sof.sql": a method of the server class
+        try {
+          const a = checkFeature(f, caps);
+          if (a.answer === "undeclared") notes.push(`${f}: ${a.reason}`);
+          return a.answer === "no" ? a.reason : null;
+        } catch (e) {
+          if (e instanceof FeatureError) throw new SetupError(e.message);
+          throw e;
+        }
       }).filter(Boolean);
       return why.length ? why.join("; ") : null;
     };
@@ -175,7 +188,7 @@ export const nativeFramework: Framework = {
       const notes: string[] = [];
       let out: Out;
       try {
-        const why = missing(t.features);
+        const why = missing(t.features, notes);
         if (why) out = { status: "unsupported", reason: why };
         else {
           const got = await fixturesFor(t.def.fixtures ?? [], [], ex);
@@ -205,7 +218,7 @@ export const nativeFramework: Framework = {
       return out;
     };
 
-    for (const f of flat) await runOne(f.id);
+    for (const f of flat) if (selected(cell.suite.only, f.id)) await runOne(f.id);
 
     if (def.cleanup !== false && created.length) {
       let failed = 0;
@@ -217,7 +230,7 @@ export const nativeFramework: Framework = {
       cell.log?.(`cleanup: deleted ${created.length - failed} of ${new Set(created).size} created resources${failed ? ` (${failed} could not be deleted)` : ""}`);
     }
     // keep file order in the report
-    return flat.map(f => results.find(r => r.test === f.id)!).filter(Boolean);
+    return flat.filter(f => selected(cell.suite.only, f.id)).map(f => results.find(r => r.test === f.id)!).filter(Boolean);
   },
 };
 
