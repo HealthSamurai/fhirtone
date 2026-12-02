@@ -26,16 +26,16 @@ export function makeHttp(baseUrl: string, headers: () => Record<string, string> 
     try {
       r = await fetch(url, { method, headers: h, redirect: "manual", body: payload });
       text = await r.text();
-    } catch (e: any) {
-      x.error = String(e?.message ?? e); x.ms = Math.round(performance.now() - t0); onExchange?.(x);
+    } catch (e) {
+      x.error = e instanceof Error ? e.message : String(e); x.ms = Math.round(performance.now() - t0); onExchange?.(x);
       throw e;
     }
     Object.assign(x, { status: r.status, resHeaders: hide(Object.fromEntries(r.headers)), resBody: cut(text), ms: Math.round(performance.now() - t0) });
     onExchange?.(x);
     return {
       status: r.status, headers: r.headers, body: text,
-      json() {
-        try { return JSON.parse(text); }
+      json<T = unknown>() {
+        try { return JSON.parse(text) as T; }
         catch { throw new Error(`${method} ${url.pathname}: response is not JSON (status ${r.status}): ${text.slice(0, 200)}`); }
       },
     };
@@ -55,7 +55,7 @@ export function makeHttp(baseUrl: string, headers: () => Record<string, string> 
     const x: Exchange = { method: req.method, url: url.toString(), reqHeaders: hide(Object.fromEntries(req.headers)), reqBody: reqText === undefined ? undefined : cut(reqText), ms: 0 };
     let r: Response;
     try { r = await fetch(req); }
-    catch (e: any) { x.error = String(e?.message ?? e); x.ms = Math.round(performance.now() - t0); onExchange?.(x); throw e; }
+    catch (e) { x.error = e instanceof Error ? e.message : String(e); x.ms = Math.round(performance.now() - t0); onExchange?.(x); throw e; }
     const ct = r.headers.get("content-type") ?? "";
     const textual = !ct || /json|xml|text|ndjson|x-www-form/i.test(ct);
     const resBody = textual ? cut(await r.clone().text()) : `(${ct}, not recorded)`;
@@ -88,7 +88,7 @@ export function recordFetch(inner: (input: RequestInfo | URL, init?: RequestInit
     const t0 = performance.now();
     let r: Response;
     try { r = await inner(input, init); }
-    catch (e: any) { x.error = String(e?.message ?? e); x.ms = Math.round(performance.now() - t0); onExchange(x); throw e; }
+    catch (e) { x.error = e instanceof Error ? e.message : String(e); x.ms = Math.round(performance.now() - t0); onExchange(x); throw e; }
     if (r.url) x.url = r.url;
     const ct = r.headers.get("content-type") ?? "";
     const textual = !ct || /json|xml|text|ndjson|x-www-form/i.test(ct);

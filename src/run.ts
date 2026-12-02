@@ -127,7 +127,7 @@ export async function run(o: RunOpts) {
           const v = await inst.version();
           entry.software = { name: v.name, version: v.version };
           entry.fhirVersion = caps.fhirVersion ?? "";
-          const baseUrl = typeof (inst as any).base === "string" ? (inst as any).base : "";
+          const baseUrl = "base" in inst && typeof inst.base === "string" ? inst.base : "";
           entry.baseUrl = baseUrl;
           await save();
           log(`[${server.id}] ${baseUrl} · ${v.name} ${v.version} · FHIR ${entry.fhirVersion}`);
@@ -152,7 +152,7 @@ export async function run(o: RunOpts) {
       log(`[${server.id}] ${baseUrl} · ${caps.software?.name ?? "?"} ${caps.software?.version ?? ""} · FHIR ${entry.fhirVersion}`);
       // native suites need a FHIRServer: wrap the legacy server's client
       const h = makeHttp(baseUrl, server.def.headers);
-      const legacy = new (class extends FHIRServer { fetch(i: RequestInfo | URL, init?: RequestInit) { return h.fetch(i as any, init); } })();
+      const legacy = new (class extends FHIRServer { fetch(i: RequestInfo | URL, init?: RequestInit) { return h.fetch(i, init); } })();
       legacy.id = server.id;
       const reset = server.def.admin?.reset;
       if (reset) legacy.truncate = async () => { await reset(); };

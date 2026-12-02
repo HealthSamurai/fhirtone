@@ -121,3 +121,24 @@ test("definition helpers retain plain native suite objects and legacy metadata",
   expect(defineSuite(metadata)).toBe(metadata);
   expect(defineSuite(metadata).revision).toBe(1);
 });
+
+// Adapter calls carry caller-defined shapes, never a schema chosen from the URL.
+async function serverContracts(ctx: TestCtx) {
+  const seed = ctx.gen.resource('LocalExample', { rank: 2, tags: ['a'] });
+  seed.tags[0].toUpperCase();
+  const created = await ctx.server.create(seed);
+  // @ts-expect-error a response can have no JSON body
+  created.body.rank;
+  ctx.ok(created).rank.toFixed();
+  const plain = ctx.ok(await ctx.server.read('Patient', 'x'));
+  // @ts-expect-error native resource fields are not implicitly typed FHIR fields
+  plain.name.map(String);
+  const raw = await ctx.server.request('GET', 'custom');
+  // @ts-expect-error custom response JSON is unknown unless specified
+  raw.body.ok;
+  const matches = await ctx.server.resources.search<typeof seed>('LocalExample');
+  matches[0].rank.toFixed();
+  const bundle = ctx.gen.transaction([seed]);
+  await ctx.server.resources.transaction(bundle);
+}
+void serverContracts;

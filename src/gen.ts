@@ -23,6 +23,11 @@ function withSubject<D extends Resource>(defaults: () => D) {
   return generate;
 }
 
+/** Build custom resource JSON without a catalogue of resource types. */
+function resource<K extends string>(type: K): { resourceType: K };
+function resource<K extends string, O extends Fields>(type: K, over: O): Omit<O, "resourceType"> & { resourceType: K };
+function resource(type: string, over?: Fields) { return { ...over, resourceType: type }; }
+
 export type Gen = ReturnType<typeof makeGen>;
 
 export function makeGen(tag: string) {
@@ -44,9 +49,9 @@ export function makeGen(tag: string) {
     })),
     organization: generator(() => ({ resourceType: "Organization", name: uid("Org "), active: true })),
     practitioner: generator(() => ({ resourceType: "Practitioner", name: [{ family: uid("Doc"), given: ["Test"] }] })),
-    resource<K extends string, O extends Fields>(type: K, over?: O) { return { ...over, resourceType: type }; },
+    resource,
     transaction(resources: Resource[]) {
-      return { resourceType: "Bundle", type: "transaction", entry: resources.map(resource => ({
+      return { resourceType: "Bundle" as const, type: "transaction" as const, entry: resources.map(resource => ({
         fullUrl: `urn:uuid:${crypto.randomUUID()}`, resource, request: { method: "POST", url: resource.resourceType },
       })) };
     },

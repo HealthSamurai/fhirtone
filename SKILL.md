@@ -5,7 +5,7 @@ description: Write and run FHIR conformance test suites with fhirtone (suites ×
 
 # fhirtone
 
-A suite is a plain TypeScript object in `suites/<id>/suite.ts`. A server is a class in `servers/<id>/server.ts`.
+A native suite exports `defineSuite({ ... })` from `suites/<id>/suite.ts`. A server is a class in `servers/<id>/server.ts`.
 `fhirtone run` runs every suite on every server and writes a matrix of results.
 
 The repo root is this skill: `SKILL.md` here, the full spec in `docs/design.md` (suites, by example)
@@ -18,6 +18,7 @@ bun src/cli.ts ls                                         # suites and servers
 bun src/cli.ts plan fhir-crud#read                         # tests, features, fixtures — no server
 bun src/cli.ts run hello fhir-crud --server aidbox,hapi    # run; one test: fhir-crud#read,vread
 bun src/cli.ts caps fhir-crud --against hapi               # each feature vs the server's CapabilityStatement
+bun run typecheck                                          # strict check, including suites and servers
 bun test src                                               # unit tests of fhirtone itself
 ```
 
@@ -28,9 +29,9 @@ A running server is taken from env (`AIDBOX_URL`, `HAPI_URL`, `CANDLE_URL`, `MED
 ## The smallest suite
 
 ```ts
-import type { TestSuite } from "fhirtone";
+import { defineSuite } from "fhirtone";
 
-export default {
+export default defineSuite({
   title: "Hello",
   tests: {
     metadata: {
@@ -45,7 +46,7 @@ export default {
       },
     },
   },
-} satisfies TestSuite;
+});
 ```
 
 - `tests` is one flat level; the key is the test id (report, UI, `suite#id` on the CLI).
@@ -80,19 +81,19 @@ Rules that make a good test:
 5. **Shared data is a fixture; a test that changes data makes its own** with `ctx.gen.patient({...})`.
    Tests never pass data to each other.
 6. **Mark tests that only read** `readOnly: true`. Writes are detected at the request, whatever is in the report.
-7. **`ctx.ok(r)`** when a call is preparation, not the check: non-2xx → `error`, not `fail`.
+7. Use **`ctx.ok(r)`** when preparation needs a JSON body. On a non-2xx or a null body it throws `SetupError` (`error`, not `fail`). For a DELETE that can succeed without a body, use `ctx.match(await ctx.server.delete("Patient", pt.id), { status: (s: number) => s >= 200 && s < 300 })`.
 
 ## `ctx`
 
 | | |
 |---|---|
 | `ctx.server.fetch(url, init)` | JS `fetch` to the FHIR base, auth added, JSON body parsed into `r.body` |
-| `ctx.server.read/vread/create/update/patch/delete/search/history/transaction/batch/operation` | one request each; never throw; `{ status, headers, body, text }` |
+| `ctx.server.read/vread/create/update/patch/delete/search/history/transaction/batch/operation` | one request each; 4xx/5xx are returned, not thrown. `FHIRResponse<T>.body` is `T \| null` (empty or non-JSON → null) |
 | `ctx.server.resources.create/read/search…` | throw on non-2xx, return the resource; `search` follows `next` links |
 | `ctx.match(actual, pattern)` | partial match, see below |
 | `ctx.is.*` | predicates for match |
 | `ctx.expect` | bun's expect |
-| `ctx.ok(r)` | 2xx → body, else `error` |
+| `ctx.ok(r)` | non-null body of a 2xx, else `SetupError` |
 | `ctx.unsupported(why)` | end as `unsupported` |
 | `ctx.eventually(fn, { timeoutMs, everyMs })` | retry until it stops throwing (async jobs, indexing) |
 | `ctx.gen.patient/observation/transaction/uid` | fresh valid test data, unique per run |
@@ -130,20 +131,22 @@ ctx.match(r, {
 
 ```ts
 fixtures: {
-  org:     { resources: { o: { resourceType: "Organization", name: "Acme" } } },
   patient: {
-    fixtures: ["org"],                        // builds on another fixture
     truncate: ["Patient"],                    // delete all of the type first (owned servers only)
     import: ["data/*.ndjson"],                // NDJSON, ids kept; also https://… and git+https://repo.git#<ref>:path/*.ndjson
-    resources: {                              // created in key order
+    resources: {                              // @key refers to an earlier resource of THIS fixture
+      o:   { resourceType: "Organization", name: "Acme" },
       pt:  { resourceType: "Patient", managingOrganization: { reference: "@o" } },   // "@key" → Type/<id>
       obs: { resourceType: "Observation", status: "final", code: { text: "x" }, subject: { reference: "@pt" } },
     },
-    setup: async ctx => { /* any code; sees ctx.resources; return value becomes the fixture */ },
+    setup: async ctx => ({ pt: ctx.resources.pt, observationId: ctx.resources.obs.id }),
   },
 },
 ```
 
+- Write resources as plain JSON with `resourceType`; no generated FHIR types are required. Field names and shapes come from your object, not a FHIR schema validator.
+- `ctx.resources.pt` has the declared fields and a stored `id: string`; `meta` and `meta.versionId` remain optional. With `fixtures: ["patient"]`, a test sees the setup result (`ctx.fixtures.patient.pt` and `.observationId`). Without a return value it sees the created resources by key instead.
+- `defineSuite` checks fixture names on both tests and fixture dependencies. A test sees only the fixtures it requests.
 - Steps run in order: `truncate → import → resources → setup`, once per server, on first use.
 - A failed fixture makes its tests `error`, not `fail`.
 - Everything created or imported is deleted after the suite. Turn it off with `cleanup: false`.
@@ -152,24 +155,27 @@ fixtures: {
 ## Many cases from a table
 
 ```ts
-import { cases, type TestSuite } from "fhirtone";
-const rows = [{ id: "eq", q: "birthdate=1990-02-03", n: 1 }, { id: "lt", q: "birthdate=lt1990-01-01", n: 0 }];
+import { cases, defineSuite } from "fhirtone";
 
-tests: {
-  ...cases("date", rows, {
-    title: r => `[3.1.1.5] Patient?${r.q} → ${r.n}`,
-    fixtures: ["one"], readOnly: true,
-    test: r => async ctx => ctx.match(ctx.ok(await ctx.server.search("Patient", `${r.q}&_id=${ctx.fixtures.one.pt.id}`)), { total: r.n }),
-  }),
-}
+export default defineSuite({
+  title: "Read unknown resources",
+  tests: {
+    ...cases("unknown", [{ id: "patient", type: "Patient" }, { id: "observation", type: "Observation" }], {
+      title: r => `[http-read] unknown ${r.type} id returns 404`,
+      features: r => [`interaction:${r.type}.read`],
+      readOnly: true,
+      test: r => async ctx => ctx.match(await ctx.server.read(r.type, ctx.gen.uid("absent-")), { status: 404 }),
+    }),
+  },
+});
 ```
 
-Ids come from the row (`date.eq`), so they stay stable when rows are added.
+Ids come from the row (`unknown.patient`), so they stay stable when rows are added.
 
 ## Other suite fields
 
-- `data` — plain data for tests (`ctx.data`), never sent to the server.
-- `after: ["read"]` on a test — run after those tests; nothing is passed.
+- `data` — plain data, never sent to the server. `ctx.data` in a test infers suite fields plus that test’s own `data`; the test value wins for a shared key. Fixture setup sees only suite data.
+- `after: ["read"]` on a test — names must be test ids in this suite; run those tests first, without passing their results.
 - `timeoutMs` on a test — then its requests are aborted and new ones refused.
 - `config: { json: false }` — plain `Response`; `config: { safe: [/\/\$sql-run(\?|$)/] }` — POSTs that do not write.
 - `spec: { canonical, version }` — the spec the suite checks.
@@ -183,15 +189,15 @@ Ids come from the row (`date.eq`), so they stay stable when rows are added.
 
 ```ts
 // servers/<id>/server.ts
-import { FHIRServer, type StartOpts } from "fhirtone";
+import { FHIRServer, resolve, type StartOpts } from "fhirtone";
 
 export default class MyServer extends FHIRServer {
   title = "My FHIR server";
   base = process.env.MY_URL ?? "";
   async start(o: StartOpts) { /* docker compose up -p o.runId in o.dir, wait for /metadata */ }
   async stop() { /* docker compose down -v */ }
-  async fetch(input: RequestInfo | URL, init?: RequestInit) {
-    return fetch(input, { ...init, headers: { ...init?.headers, authorization: "Bearer …" } });
+  fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    return fetch(resolve(this.base, input), init);
   }
   // optional: truncate(type), import(files) — when the server has a faster way than the REST API
 }
@@ -204,4 +210,4 @@ Full interface, lifecycle and admin hooks: `docs/server.md`. Examples: `servers/
 1. `bun src/cli.ts plan <suite>` — the tests, features and fixtures look right.
 2. Run on at least two servers. A test that fails everywhere is usually a wrong test, not a bad server —
    check it against the spec text.
-3. `bun test src` and `tsc -p .` stay green.
+3. `bun test src` and `bun run typecheck` stay green.

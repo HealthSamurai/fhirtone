@@ -10,9 +10,9 @@ Working example: `suites/fhir-crud/suite.ts`. Marked **(planned)** = not impleme
 
 ```ts
 // suites/hello/suite.ts
-import type { TestSuite } from "fhirtone";
+import { defineSuite } from "fhirtone";
 
-export default {
+export default defineSuite({
   title: "Hello",
   tests: {
     metadata: {
@@ -27,7 +27,7 @@ export default {
       },
     },
   },
-} satisfies TestSuite;
+});
 ```
 
 ```
@@ -42,7 +42,7 @@ Each run claims a new report directory. Generated ids combine a timestamp and ra
 `--run-id` must be a single directory name that does not already exist. Reusing an id never appends to
 or overwrites previous evidence.
 
-- A suite is a plain exported object in `suites/<id>/suite.ts`. Nothing is registered, nothing is global.
+- Export `defineSuite({ ... })` from `suites/<id>/suite.ts`. The helper returns the same object and gives callbacks types from the suite definition. Nothing is registered. Run `bun run typecheck` to check the native suites, servers and runner together; no live server is needed.
 - `tests` is one flat level. The key (`metadata`) is the test id: in the report, the UI URL, the CLI.
 - Titles may cite named requirements (`[exp-6]`, `[http-read]`) or numbered spec sections (`[3.1.0.8]`).
   The runner records all such anchors in the plan and results; they are not test ids or feature gates.
@@ -80,7 +80,8 @@ HTTP: POST Patient → 200 (12 ms)   [request and response bodies]
 ```
 
 - `ctx.server.create/read/update/…` are one FHIR request each over `fetch`. They never throw on 4xx/5xx;
-  they return `{ status, headers, body, text }` with the body already parsed — handy for `ctx.match`.
+  they return a `FHIRResponse<T>` with `status`, `headers`, `text` and parsed `body: T | null`.
+  An empty or non-JSON body is `null`, even on a 2xx. Match the response when testing status, headers or body. Use `ctx.ok` (§9) only when preparation needs the parsed body.
   Use `fetch` when the exact HTTP matters (raw body, odd headers, wrong content type).
 - `ctx.match` lists every mismatch, not the first one.
 - Every HTTP call of the test is kept in the report.
@@ -160,7 +161,7 @@ tests: {
     features: ["interaction:Patient.read"],
     fixtures: ["patient"],
     test: async ctx => {
-      const { pt } = ctx.fixtures.patient;          // as the server returned it: with id and meta
+      const { pt } = ctx.fixtures.patient;          // stored resource: pt.id is a string; pt.meta is optional
       const r = await ctx.server.read("Patient", pt.id);
       ctx.match(r, { status: 200, body: { id: pt.id, birthDate: "1990-02-03" } });
     },
@@ -170,7 +171,9 @@ tests: {
     fixtures: ["patient"],                          // same patient, created once
     test: async ctx => {
       const { pt } = ctx.fixtures.patient;
-      ctx.match(await ctx.server.read("Patient", pt.id), { headers: { etag: `#${pt.meta.versionId}` } });
+      const versionId = pt.meta?.versionId;
+      if (!versionId) throw new Error("Expected a versionId for the ETag check");
+      ctx.match(await ctx.server.read("Patient", pt.id), { headers: { etag: `W/"${versionId}"` } });
     },
   },
 },
@@ -183,6 +186,8 @@ HTTP calls in the report of `read`:
                   GET  Patient/7f3a → 200
 ```
 
+- Resources are plain JSON objects with `resourceType`. No Patient interface or generated FHIR model is required. TypeScript infers the fields you wrote; it does not validate them against a FHIR profile. A successfully stored fixture resource also has `id: string`; `meta` and its `versionId` are optional.
+- `fixtures: ["patient"]` selects which keys are available on the test’s `ctx.fixtures`. A typo in the list, a fixture dependency that names no fixture, or access to a fixture the test did not select is a type error.
 - A fixture runs once per server, the first time a test asks for it; all its tests get the same value.
 - Tests never pass data to each other. Shared data is a fixture.
 - One level: fixtures live in the suite, next to the tests.
@@ -211,7 +216,10 @@ or unmatched path is an import error, not an empty fixture. Prefer a commit hash
 ## 5a. Data vs fixtures
 
 ```ts
-export default {
+import { defineSuite } from "fhirtone";
+
+export default defineSuite({
+  title: "Patient inputs",
   data: {                                   // plain data: NOT sent to the server
     families: ["Smith", "Doe"],
     badDates: ["03/02/1990", "1990-13-01"],
@@ -231,14 +239,17 @@ export default {
       },
     },
   },
-};
+});
 ```
+
+`ctx.data` in `reject-bad-dates` has both `badDates: string[]` and `status: number[]`.
+The merge is shallow: a test field replaces a suite field of the same name. Other tests and fixture setup do not see this test’s `status`.
 
 | | `data` | `fixtures` |
 |---|---|---|
 | what | inputs, expected values, tables | resources the server must have |
 | touches the server | never | yes: truncate / import / create / setup |
-| in the test | `ctx.data.x` | `ctx.fixtures.key` (as the server returned it) |
+| in the test | `ctx.data.x` | `ctx.fixtures.key` (setup result, or created resources) |
 | when | always there | set up once per server, on first use |
 
 Files of the suite folder: `await ctx.file("data/cases.json")` (`.ndjson` → array, `.json` → value,
@@ -274,7 +285,7 @@ data without new fixtures **(planned)**. Tests without the mark are assumed to w
 chart: {
   resources: {
     pt:  { resourceType: "Patient", gender: "male" },
-    enc: { resourceType: "Encounter", status: "finished", class: {…}, subject: { reference: "@pt" } },
+    enc: { resourceType: "Encounter", status: "finished", class: { system: "http://terminology.hl7.org/CodeSystem/v3-ActCode", code: "AMB" }, subject: { reference: "@pt" } },
     hr:  { resourceType: "Observation", status: "final", code: { text: "heart rate" },
            subject: { reference: "@pt" }, encounter: { reference: "@enc" } },
   },
@@ -291,15 +302,18 @@ versioned: {
   resources: { v1: { resourceType: "Patient", gender: "female" } },
   setup: async ctx => {
     const v1 = ctx.resources.v1;                                  // created by `resources`
-    const v2 = ctx.ok(await ctx.server.update({ ...v1, gender: "male" }));
+    const v2 = ctx.ok(await ctx.server.update({ ...v1, gender: "male" }, {
+      headers: { Prefer: "return=representation" },
+    }));
     return { v1, v2 };                                            // the value of the fixture
   },
 },
 ```
 
 - Order: `truncate` → `import` → `resources` → `setup`. Each is optional.
-- `setup` returns the value; if it returns nothing, the value is the created resources.
-- `ctx.ok(r)` gives the body of a 2xx answer; otherwise it stops with `error` (see §9).
+- Within setup, `ctx.resources` contains this fixture’s created resources. A test declaring `fixtures: ["versioned"]` gets the inferred setup result: `ctx.fixtures.versioned.v1` and `.v2`. If setup is absent or returns nothing, the test gets the created resource map instead.
+- A fixture can list other fixtures in `fixtures`. Those keys are checked; a dependency’s value inside another fixture’s setup is `unknown` and must be narrowed before use.
+- `ctx.ok(r)` needs a non-null JSON body and 2xx status; otherwise it throws `SetupError` (see §9).
 
 ## 8. Starting from an empty type
 
@@ -310,8 +324,9 @@ tests: {
     title: "[http-history] _history on a type lists exactly what was written",
     fixtures: ["empty-patients"],
     test: async ctx => {
-      ctx.ok(await ctx.server.create(ctx.gen.patient()));
-      ctx.ok(await ctx.server.create(ctx.gen.patient()));
+      for (let i = 0; i < 2; i++) {
+        ctx.match(await ctx.server.create(ctx.gen.patient()), { status: 201 });
+      }
       ctx.match(await ctx.server.history("Patient"), { status: 200, body: { entry: { $length: 2 } } });
     },
   },
@@ -326,15 +341,16 @@ such a fixture is `unsupported`.
 ```ts
 deleted: {
   resources: { pt: { resourceType: "Patient" } },
-  setup: async ctx => { ctx.ok(await ctx.server.delete("Patient", ctx.resources.pt.id)); },
+  setup: async ctx => {
+    const r = await ctx.server.delete("Patient", ctx.resources.pt.id);
+    ctx.match(r, { status: (s: number) => s >= 200 && s < 300 });
+  },
 },
 ```
 
-If the DELETE answers 405, every test with `fixtures: ["deleted"]`:
+DELETE may succeed with 204 and no body, so check the status rather than calling `ctx.ok`. If the DELETE answers 405, the fixture’s match fails: every test that needs `deleted` is reported as `error`.
 
-```
-! error   fixture deleted: DELETE …/Patient/7f3a → 405: …
-```
+When a preparation step *requires* a response body, use `ctx.ok(r)`. It returns the non-null parsed body of a 2xx response; any other status or a null body throws `SetupError` and is reported as `error`, including when called inside a test.
 
 `fail` = the server answered a check wrongly. `error` = we could not even prepare the check. They are
 counted apart.
@@ -343,11 +359,14 @@ counted apart.
 
 ```ts
 update: {
-  title: "[http-update] update returns 200 and increments versionId",
+  title: "[http-update] update returns 200 and a different versionId",
   test: async ctx => {
+    const representation = { headers: { Prefer: "return=representation" } };
     const pt = ctx.ok(await ctx.server.create(ctx.gen.patient(), representation));
-    const r  = await ctx.server.update({ ...pt, gender: "male" }, representation);
-    ctx.match(r, { status: 200, body: { meta: { versionId: (v: string) => v !== pt.meta.versionId } } });
+    const previous = pt.meta?.versionId;
+    if (!pt.id || !previous) throw new Error("Expected an id and versionId after create");
+    const r = await ctx.server.update({ ...pt, gender: "male" }, representation);
+    ctx.match(r, { status: 200, body: { meta: { versionId: (v: unknown) => typeof v === "string" && !!v && v !== previous } } });
   },
 },
 ```
@@ -390,7 +409,7 @@ retains the suite’s data. `FHIRTONE_KEEP=1` retains both data and runner-start
 },
 ```
 
-`read` and `read-etag` run first, whatever their result. Nothing is passed. Rarely needed: tests that
+`after` takes test ids from the same suite, not fixture names; `defineSuite` checks them. `read` and `read-etag` run first, whatever their result. Nothing is passed. Rarely needed: tests that
 share a fixture usually should not change it.
 
 ## 13. Something the test finds out itself
@@ -494,29 +513,27 @@ Code: `src/requirements.ts`, `src/caps.ts` (tests: `src/caps.test.ts`).
 ## 17. Many cases from a table
 
 ```ts
-const rows = [
-  { id: "eq-date",  q: "birthdate=1990-02-03", expect: 1 },
-  { id: "gt-date",  q: "birthdate=gt1990-01-01", expect: 1 },
-  { id: "lt-date",  q: "birthdate=lt1990-01-01", expect: 0 },
-];
+import { cases, defineSuite } from "fhirtone";
 
-export default {
-  title: "date search",
-  fixtures: { one: { resources: { pt: { resourceType: "Patient", birthDate: "1990-02-03" } } } },
+const rows = [{ id: "patient", type: "Patient" }, { id: "observation", type: "Observation" }];
+
+export default defineSuite({
+  title: "Read unknown resources",
   tests: {
-    ...cases("date", rows, {
-      title: r => `Patient?${r.q} → ${r.expect}`,
-      fixtures: ["one"],
+    ...cases("read-unknown", rows, {
+      title: r => `[http-read] unknown ${r.type} id returns 404`,
+      features: r => [`interaction:${r.type}.read`],
+      readOnly: true,
       test: r => async ctx => {
-        const b = ctx.ok(await ctx.server.search("Patient", `${r.q}&_id=${ctx.fixtures.one.pt.id}`));
-        ctx.match(b, { total: r.expect });
+        const res = await ctx.server.read(r.type, ctx.gen.uid("absent-"));
+        ctx.match(res, { status: 404, body: { resourceType: "OperationOutcome" } });
       },
     }),
   },
-} satisfies TestSuite;
+});
 ```
 
-`cases` returns ordinary flat tests with ids `date.eq-date`, `date.gt-date`, … — taken from the row, not
+`cases` returns ordinary flat tests with ids `read-unknown.patient`, `read-unknown.observation`, … — taken from the row, not
 its index, so ids stay stable when rows are added. Every field may be a value or a function of the row (`features: r => [...]`);
 the row is also in `ctx.data.row`. Working example: `read-unknown` in `suites/fhir-crud/suite.ts`.
 `fhirtone run fhir-crud#read-unknown` runs all rows of the table.
@@ -543,7 +560,7 @@ test: async ctx => {
   ctx.is.String     // predicates for match (§3)
   ctx.expect(a)     // bun's expect (no snapshots)
   ctx.fixtures.x    // §5
-  ctx.ok(r)         // 2xx → body, otherwise error (§9)
+  ctx.ok(r)         // 2xx with non-null body → body; otherwise SetupError (§9)
   ctx.unsupported() // §13
   ctx.eventually()  // §14
   ctx.gen           // §10
@@ -560,7 +577,7 @@ test: async ctx => {
 ✔ pass         the check held
 ✘ fail         the server answered, the check did not hold
 – unsupported  the server does not declare what the test needs (or the test said so)
-! error        could not prepare: fixture failed, ctx.ok on a non-2xx, fixture timeout, bad suite
+! error        could not prepare: fixture failed, ctx.ok on a non-2xx or null body, fixture timeout, bad suite
 ○ skip         filtered out
 ```
 
@@ -574,6 +591,5 @@ Fixture setup has its own 60-second deadline; setup failures are reported as err
 
 - Parallel runs: servers in parallel first; tests in parallel only without `truncate` fixtures.
 
-- `ctx.fixtures` is untyped (`any`); a `defineSuite` helper could infer types from `fixtures`.
-- Move fhir-search and fhir262 to this format, the other servers to `FHIRServer` classes, then delete
+- Move the remaining bun:test suites to this format, the other servers to `FHIRServer` classes, then delete
   the `bun test` framework.

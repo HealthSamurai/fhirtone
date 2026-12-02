@@ -32,17 +32,18 @@ export interface FhirtoneGlobal {
   unmet(need: string): string | null;
 }
 export const g = (): FhirtoneGlobal => {
-  const x = (globalThis as any).__fhirtone as FhirtoneGlobal | undefined;
+  const x = (globalThis as typeof globalThis & { __fhirtone?: FhirtoneGlobal }).__fhirtone;
   if (!x) throw new Error("fhirtone: no server injected — run tests with `fhirtone run` (or bun test --preload fhirtone/preload)");
   return x;
 };
 
 /** The server under test. A FHIRServer subclass instance; legacy defineServer() servers expose the old call* API. */
-export const server: FHIRServer & Omit<LegacyServer, keyof FHIRServer> = new Proxy({} as any, {
+type InjectedServer = FHIRServer & Omit<LegacyServer, keyof FHIRServer>;
+export const server = new Proxy({} as InjectedServer, {
   get(_t, k) {
     const s = g().server;
     if (!s) throw new Error(`fhirtone: server.${String(k)} used while only planning`);
-    return (s as any)[k];
+    return Reflect.get(s, k);
   },
 });
 
@@ -60,13 +61,13 @@ export function requires(...needs: string[]): { test: TestLike; it: TestLike; de
   const reasons = st.plan || !st.server ? [] : needs.map(n => st.unmet(n)).filter((x): x is string => !!x);
   const file = callerFile();
   const reason = reasons.length ? reasons.join("; ") : undefined;
-  const wrap = <F extends (...a: any[]) => any>(real: F, skip: F, kind: "test" | "describe"): F =>
-    ((title: string, ...rest: any[]) => {
-      st.notes.push({ file, title, kind, needs, reason });
-      return (reason ? skip : real)(title, ...rest);
-    }) as unknown as F;
-  const t = wrap(bunTest as any, bunTest.skip as any, "test") as TestLike;
-  return { test: t, it: t, describe: wrap(bunDescribe as any, bunDescribe.skip as any, "describe") as DescribeLike };
+  const wrap = <F extends (...args: never[]) => unknown>(real: F, skip: (...args: never[]) => unknown, kind: "test" | "describe"): F =>
+    new Proxy(real, { apply(target, receiver: unknown, args: unknown[]) {
+      st.notes.push({ file, title: String(args[0]), kind, needs, reason });
+      return Reflect.apply(reason ? skip : target, receiver, args);
+    } });
+  const t = wrap(bunTest, bunTest.skip, "test");
+  return { test: t, it: t, describe: wrap(bunDescribe, bunDescribe.skip, "describe") };
 }
 
 export function defineServer(def: ServerDef | ((env: ServerEnv) => ServerDef)) { return def; }

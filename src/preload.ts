@@ -18,7 +18,7 @@ const exchanges: Record<number, Exchange[]> = {};
 let seq = 0;
 const record = (x: Exchange) => { if (current.length < 200) current.push(x); };
 const state: FhirtoneGlobal = { server: null, plan: cell.plan, notes: [], unmet: () => null };
-(globalThis as any).__fhirtone = state;
+Object.assign(globalThis, { __fhirtone: state });
 
 const exp0 = cell.server ? (await import(`${cell.server.dir}/server.ts`)).default : null;
 if (cell.server && isServerClass(exp0)) {
@@ -29,7 +29,8 @@ if (cell.server && isServerClass(exp0)) {
   const own = inst.fetch.bind(inst);
   inst.fetch = recordFetch(own, record);
   // Old API for suites not migrated yet: callGET/…, admin.load, caps.
-  const adminDef: Record<string, any> = { load: (rs: Resource[]) => (inst as any).putAll(rs) };
+  // Bridge the class adapter's protected loader for unmigrated suites only.
+  const adminDef = { load: (rs: Resource[]) => inst["putAll"](rs) };
   Object.assign(inst, legacyCalls(inst.fetch), { admin: adminDef, ext: {}, caps: s.caps, fhirVersion: s.fhirVersion });
   state.server = inst;
   state.unmet = need => unmet(need, s.caps, adminDef, {}, inst);
@@ -40,10 +41,11 @@ if (cell.server && isServerClass(exp0)) {
   const def: ServerDef = typeof exp === "function" ? exp({ dir: s.dir, runId: s.runId, log: (m: string) => console.error(`[${s.id}] ${m}`), http: () => http }) : exp;
   await def.login?.(s.baseUrl);
   http = makeHttp(s.baseUrl, def.headers ?? (() => ({})), record);
-  const adminDef = (def.admin ?? {}) as Record<string, any>;
+  const adminDef = def.admin ?? {};
   const admin = new Proxy(adminDef, {
     get(t, k: string) {
-      if (typeof t[k] === "function") return t[k].bind(t);
+      const member: unknown = Reflect.get(t, k);
+      if (typeof member === "function") return member.bind(t);
       return () => { throw new Error(`server ${s.id} has no admin.${k} — gate the test with requires("admin.${k}")`); };
     },
   }) as Required<ServerAdmin>;
@@ -56,11 +58,11 @@ if (cell.server && isServerClass(exp0)) {
   }) as LegacyServer["ext"];
   // New API on top of the old server: a FHIRServer whose fetch is the old recorded client.
   const h = http;
-  const inst = new (class extends FHIRServer { fetch(input: RequestInfo | URL, init?: RequestInit) { return h.fetch(input as any, init); } })();
+  const inst = new (class extends FHIRServer { fetch(input: RequestInfo | URL, init?: RequestInit) { return h.fetch(input, init); } })();
   Object.assign(inst, { ...http, id: s.id, fhirVersion: s.fhirVersion, caps: s.caps, admin, ext });
-  if (adminDef.reset) inst.truncate = async () => adminDef.reset();
-  if (adminDef.load) inst.import = async (files: string[]) => { const rs = readNdjson(files); await adminDef.load(rs); return { count: rs.length }; };
-  state.server = inst as unknown as LegacyServer;
+  if (adminDef.reset) inst.truncate = async () => admin.reset();
+  if (adminDef.load) inst.import = async (files: string[]) => { const rs = readNdjson(files); await admin.load(rs); return { count: rs.length }; };
+  state.server = inst;
   state.unmet = need => unmet(need, s.caps, adminDef, extDef);
 }
 
@@ -86,7 +88,7 @@ function legacyCalls(f: (input: RequestInfo | URL, init?: RequestInit) => Promis
     const headers: Record<string, string> = { accept: "application/fhir+json", ...(body !== undefined ? { "content-type": "application/fhir+json" } : {}), ...opts.headers };
     const r = await f(url, { method, headers, redirect: "manual", body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
     const text = await r.text();
-    return { status: r.status, headers: r.headers, body: text, json() { try { return JSON.parse(text); } catch { throw new Error(`${method} ${path}: response is not JSON (status ${r.status}): ${text.slice(0, 200)}`); } } };
+    return { status: r.status, headers: r.headers, body: text, json<T = unknown>() { try { return JSON.parse(text) as T; } catch { throw new Error(`${method} ${path}: response is not JSON (status ${r.status}): ${text.slice(0, 200)}`); } } };
   }
   return {
     call, callGET: (p: string, o?: CallOpts) => call("GET", p, undefined, o), callPOST: (p: string, b?: unknown, o?: CallOpts) => call("POST", p, b, o),

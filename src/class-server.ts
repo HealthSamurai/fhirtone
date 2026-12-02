@@ -1,7 +1,8 @@
 import type { FHIRServer } from "./server";
+import type { Resource } from "./types";
 
 /** Start when supported, wait for readiness, and release the adapter even after a failed start/probe. */
-export async function withClassServer<T>(inst: FHIRServer, dir: string, runId: string, log: (msg: string) => void, use: (statement: any) => Promise<T>): Promise<T> {
+export async function withClassServer<T>(inst: FHIRServer, dir: string, runId: string, log: (msg: string) => void, use: (statement: Resource) => Promise<T>): Promise<T> {
   let started = false;
   try {
     if (inst.start) {
@@ -13,6 +14,7 @@ export async function withClassServer<T>(inst: FHIRServer, dir: string, runId: s
     await inst.ready();
     const cs = await inst.capabilities();
     if (cs.status !== 200) throw new Error(`metadata → ${cs.status}`);
+    if (!cs.body || typeof cs.body.resourceType !== "string") throw new Error("metadata is not a FHIR resource");
     return await use(cs.body);
   } finally {
     if (started && !process.env.FHIRTONE_KEEP) {
