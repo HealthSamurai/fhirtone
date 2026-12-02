@@ -33,8 +33,10 @@ export interface TestCtx {
   unsupported(why: string): never;
   /** Retry fn until it does not throw (default 10 s, every 500 ms); then rethrow the last error. */
   eventually<T>(fn: () => Promise<T>, o?: { timeoutMs?: number; everyMs?: number }): Promise<T>;
-  /** Read an NDJSON file of the suite folder (e.g. "data/patients.ndjson"). */
-  data(file: string): Promise<Resource[]>;
+  /** Plain data for the test, never sent to the server: suite `data` merged with the test's own `data`. */
+  data: Record<string, any>;
+  /** Read a file of the suite folder: .ndjson → array, .json → value, anything else → text. */
+  file(path: string): Promise<any>;
   /** Test data generators: ctx.gen.patient({ id }) → a valid Patient; fields given override the defaults. */
   gen: Gen;
   /** A note in the report next to the HTTP calls. */
@@ -56,6 +58,12 @@ export interface TestDef {
   /** Keys of fixtures this test needs; they are set up first (once per server) and come in ctx.fixtures.<key>.
    *  A fixture that failed → this test is "error"; unsupported → "unsupported". Tests never pass data to each other. */
   fixtures?: string[];
+  /** true = the test only reads (GET/HEAD, POST _search): no side effects on the server.
+   *  The runner checks it — a write in such a test is a fail — and may run read-only tests in parallel
+   *  and on shared servers. Fixtures may still write. Default: not declared. */
+  readOnly?: boolean;
+  /** Plain data for this test (ctx.data), merged over the suite's `data`. Not loaded into the server. */
+  data?: Record<string, unknown>;
   /** Ids of tests that must run first, whatever their result (order only, nothing is passed). */
   after?: string[];
   /** Default 30 s. */
@@ -83,7 +91,10 @@ export interface FixtureDef {
 export interface TestSuite {
   title: string;
   spec?: { canonical: string; version: string };
+  /** Data loaded INTO the server before the tests that need them (create / truncate / setup). */
   fixtures?: Record<string, FixtureDef>;
+  /** Plain data shared by all tests (ctx.data): inputs, expected values, tables. Never sent to the server. */
+  data?: Record<string, unknown>;
   /** Default true: everything the suite created (201 + Location, transaction entries) is deleted at the end. */
   cleanup?: boolean;
   config?: SuiteConfig;

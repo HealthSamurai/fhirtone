@@ -81,7 +81,7 @@ export const nativeFramework: Framework = {
     };
 
     /** ctx for one test or fixture; its server records calls into `ex`. */
-    const makeCtx = (ex: Exchange[], fixtures: Record<string, unknown>, signal: AbortSignal, notes: string[]): TestCtx => {
+    const makeCtx = (ex: Exchange[], fixtures: Record<string, unknown>, signal: AbortSignal, notes: string[], data: Record<string, any>): TestCtx => {
       const s = Object.create(server) as FHIRServer;
       const raw = fhirDefaults(recordFetch(server.fetch.bind(server), x => { if (ex.length < 200) ex.push(x); track(x); }));
       s.fetch = def.config?.json ? withJsonBody(raw) : raw;
@@ -103,8 +103,12 @@ export const nativeFramework: Framework = {
             catch (e) { if (Date.now() > until || signal.aborted) throw e; await Bun.sleep(o.everyMs ?? 500); }
           }
         },
-        async data(file: string): Promise<Resource[]> {
-          return readFileSync(join(cell.suite.dir, file), "utf8").split("\n").filter(l => l.trim()).map(l => JSON.parse(l));
+        data,
+        async file(path: string) {
+          const text = readFileSync(join(cell.suite.dir, path), "utf8");
+          if (path.endsWith(".ndjson")) return text.split("\n").filter(l => l.trim()).map(l => JSON.parse(l));
+          if (path.endsWith(".json")) return JSON.parse(text);
+          return text;
         },
         log(msg: string, value?: unknown) { notes.push(value === undefined ? msg : `${msg} ${JSON.stringify(value)}`); },
       };
@@ -113,11 +117,11 @@ export const nativeFramework: Framework = {
     type Out = { status: Result["status"]; value?: unknown; reason?: string; message?: string; ex?: Exchange[] };
 
     /** Call fn(ctx) with a timeout; ctx records HTTP calls into ex. */
-    const call = async (fn: (ctx: TestCtx) => unknown, fx: Record<string, unknown>, ex: Exchange[], notes: string[], ms: number) => {
+    const call = async (fn: (ctx: TestCtx) => unknown, fx: Record<string, unknown>, ex: Exchange[], notes: string[], ms: number, data: Record<string, any> = def.data ?? {}) => {
       const ac = new AbortController();
       let timer: Timer | undefined;
       const timeout = new Promise<never>((_, rej) => { timer = setTimeout(() => { ac.abort(); rej(new Error(`timeout after ${ms} ms`)); }, ms); });
-      try { return await Promise.race([Promise.resolve(fn(makeCtx(ex, fx, ac.signal, notes))), timeout]); }
+      try { return await Promise.race([Promise.resolve(fn(makeCtx(ex, fx, ac.signal, notes, data))), timeout]); }
       finally { clearTimeout(timer); }
     };
 
@@ -176,13 +180,17 @@ export const nativeFramework: Framework = {
         else {
           const got = await fixturesFor(t.def.fixtures ?? [], [], ex);
           out = "blocked" in got ? got.blocked
-            : { status: "pass", value: await call(ctx => t.def.test(ctx), got.values, ex, notes, t.def.timeoutMs ?? 30_000) };
+            : { status: "pass", value: await call(ctx => t.def.test(ctx), got.values, ex, notes, t.def.timeoutMs ?? 30_000, { ...def.data, ...t.def.data }) };
         }
       } catch (e) {
         const err = e as Error;
         out = e instanceof Unsupported ? { status: "unsupported", reason: err.message }
           : e instanceof SetupError ? { status: "error", reason: err.message, message: err.stack }
           : { status: "fail", message: cleanStack(err) };
+      }
+      if (t.def.readOnly && out.status === "pass") {
+        const w = ex.find(x => !x.note && !isRead(x));
+        if (w) out = { status: "fail", reason: "readOnly test wrote", message: `readOnly test sent ${w.method} ${w.url}` };
       }
       done.set(id, out);
       {
@@ -224,6 +232,9 @@ function withJsonBody(f: (i: RequestInfo | URL, init?: RequestInit) => Promise<R
     return r;
   };
 }
+
+/** A request without side effects: GET, HEAD, OPTIONS, or POST to _search. */
+const isRead = (x: Exchange) => ["GET", "HEAD", "OPTIONS"].includes(x.method.toUpperCase()) || (x.method.toUpperCase() === "POST" && /\/_search(\?|$)/.test(x.url));
 
 /** Default headers for FHIR: accept application/fhir+json, and the same content-type when there is a body.
  *  Headers given by the caller win. */

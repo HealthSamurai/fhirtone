@@ -67,6 +67,7 @@ export default {
     read: {
       title: "[http-read] read returns 200 and the same content",
       features: ["interaction:Patient.read"],
+      readOnly: true,
       fixtures: ["patient"],
       test: async ctx => {
         const { pt } = ctx.fixtures.patient;
@@ -92,6 +93,7 @@ export default {
     vread: {
       title: "[http-vread] vread returns the first version",
       features: ["interaction:Patient.vread"],
+      readOnly: true,
       fixtures: ["versioned"],
       test: async ctx => {
         const { v1 } = ctx.fixtures.versioned;
@@ -103,6 +105,7 @@ export default {
     "instance-history": {
       title: "[http-history] instance history lists both versions",
       features: ["interaction:Patient.history-instance"],
+      readOnly: true,
       fixtures: ["versioned"],
       test: async ctx => {
         const r = await ctx.server.history("Patient", ctx.fixtures.versioned.v1.id);
@@ -134,6 +137,7 @@ export default {
     "read-deleted": {
       title: "[http-delete] read after delete is 410 Gone",
       features: ["interaction:Patient.read", "interaction:Patient.delete"],
+      readOnly: true,
       fixtures: ["deleted"],
       test: async ctx => {
         const r = await ctx.server.read("Patient", ctx.fixtures.deleted.pt.id);

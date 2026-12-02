@@ -180,6 +180,62 @@ HTTP calls in the report of `read`:
 - Tests never pass data to each other. Shared data is a fixture.
 - One level: fixtures live in the suite, next to the tests.
 
+## 5a. Data vs fixtures
+
+```ts
+export default {
+  data: {                                   // plain data: NOT sent to the server
+    families: ["Smith", "Doe"],
+    badDates: ["03/02/1990", "1990-13-01"],
+  },
+  fixtures: {                               // loaded INTO the server before the tests that need them
+    patient: { resources: { pt: { resourceType: "Patient", name: [{ family: "Smith" }] } } },
+  },
+  tests: {
+    "reject-bad-dates": {
+      title: "create with a bad birthDate is rejected",
+      data: { status: [400, 422] },         // the test's own data, merged over the suite's
+      test: async ctx => {
+        for (const d of ctx.data.badDates) {
+          const r = await ctx.server.create(ctx.gen.patient({ birthDate: d }));
+          ctx.match(r, { status: ctx.is.OneOf(...ctx.data.status) });
+        }
+      },
+    },
+  },
+};
+```
+
+| | `data` | `fixtures` |
+|---|---|---|
+| what | inputs, expected values, tables | resources the server must have |
+| touches the server | never | yes: truncate / create / setup |
+| in the test | `ctx.data.x` | `ctx.fixtures.key` (as the server returned it) |
+| when | always there | set up once per server, on first use |
+
+Files of the suite folder: `await ctx.file("data/cases.json")` (`.ndjson` → array, `.json` → value,
+otherwise text).
+
+## 5b. Read-only tests
+
+```ts
+read: {
+  title: "[http-read] read returns 200 and the same content",
+  readOnly: true,                 // the test only reads: no side effects
+  fixtures: ["patient"],          // fixtures may still write
+  test: async ctx => { … },
+},
+```
+
+The runner checks it: any request of the test other than GET / HEAD / `POST …/_search` turns a pass into
+
+```
+✘ fail   readOnly test wrote: POST http://…/Patient
+```
+
+What it gives: read-only tests can run in parallel and on shared servers, and run again against the same
+data without new fixtures **(planned)**. Tests without the mark are assumed to write.
+
 ## 6. Resources that point to each other
 
 ```ts
@@ -451,7 +507,8 @@ test: async ctx => {
   ctx.unsupported() // §13
   ctx.eventually()  // §14
   ctx.gen           // §10
-  ctx.data("data/patients.ndjson")   // resources from a file in the suite folder
+  ctx.data.x        // plain data of the suite and the test (§5a)
+  ctx.file("data/patients.ndjson")   // a file of the suite folder
   ctx.log("note", value)             // a line in the report
   ctx.signal        // aborted on timeout
 }

@@ -1,0 +1,233 @@
+# fhirtone — how it works
+
+The whole path of one run: from `fhirtone run` to a cell in the matrix. What a suite author writes is in
+[design.md](design.md); the server class is in [server.md](server.md). Marked **(planned)** = not built yet.
+
+## 1. The pieces
+
+```
+ fhirtone.config.ts ──► sources (paths, git repos)
+                           │ discover by folder convention
+             ┌─────────────┴─────────────┐
+      suites/<id>/suite.ts        servers/<id>/server.ts
+      (plain objects: tests,      (class extends FHIRServer:
+       fixtures, features)         start, fetch with auth, truncate, import)
+             └─────────────┬─────────────┘
+                        runner  (src/run.ts + src/frameworks/native.ts)
+                           │ per server: start → ready → CapabilityStatement
+                           │ per suite:  plan → fixtures → tests → cleanup
+                           ▼
+                 results (one per test × server)
+                  ├─ store: SQLite + files (.fhirtone/)
+                  ├─ report: matrix.html, results.ndjson, junit.xml
+                  └─ UI: localhost:4790, live while the run goes
+```
+
+| piece | file | knows about |
+|---|---|---|
+| CLI | `src/cli.ts` | arguments → `run(config)` |
+| sources | `src/sources.ts` | where suites and servers live; git checkout; `import "fhirtone"` resolves to this repo |
+| server base | `src/server.ts` | `FHIRServer`: lifecycle, `fetch`, FHIR interactions, `truncate`, `import` |
+| runner | `src/run.ts` | the loop over servers and suites, results, events, store |
+| native framework | `src/frameworks/native.ts` | one suite on one server: features, fixtures, tests, cleanup |
+| suite API | `src/suite.ts`, `match.ts`, `is.ts`, `gen.ts` | what suite code sees (`ctx`) |
+| store, report, UI | `src/store/`, `report.ts`, `src/ui/` | results on disk and on screen |
+
+A suite never imports a server, a server never imports a suite. They meet only in the runner, through
+`FHIRServer`.
+
+## 2. One run, step by step
+
+```
+$ fhirtone run fhir-crud hello --server aidbox,hapi
+```
+
+1. **Config.** `fhirtone.config.ts` → `sources: ["."]`, `out`, `store`.
+2. **Sources.** Each source is a folder or `git+<url>#<ref>` (cloned into a cache, pinned to a sha).
+   Every source gets `node_modules/fhirtone` → this checkout, so `import … from "fhirtone"` works in it.
+3. **Discover.** `suites/<id>/suite.ts` and `servers/<id>/server.ts` (also under `fhirtone/` in any repo).
+   The same id from two sources is an error. Importing a suite only reads the object; nothing runs.
+4. **Plan.** For each suite: the list of test ids, titles, anchors and source lines — before any server
+   is touched. The UI shows the empty matrix now.
+5. **Per server** (one after another today):
+   1. `new Aidbox()` — the class from `servers/aidbox/server.ts`.
+   2. `start({ port, runId, dir, log })` if the class has it. The runner gives a free block of 10 ports
+      and a unique `runId` (the docker compose project name). A server that is already running
+      (`AIDBOX_URL` set) returns at once.
+   3. `ready()` — poll `metadata` until 200.
+   4. `capabilities()` → parsed once into `caps` (interactions, search params, operations per type);
+      `version()` → name and version for the report header.
+   5. **Per suite:** the native framework runs it (§4).
+   6. `stop()` if the runner started it.
+6. **Results** stream as they come: each one goes to the store, to `results.ndjson` and as an event to
+   the UI. Every planned test ends with exactly one result — a missing one becomes `error`, never silence.
+7. **Report.** `matrix.html`, `junit.xml`, totals in the log.
+
+## 3. How the server gets into a test
+
+The server author writes one class:
+
+```ts
+// servers/aidbox/server.ts
+export default class Aidbox extends FHIRServer {
+  base = process.env.AIDBOX_URL ?? "";
+
+  async start({ port, runId, dir }: StartOpts) { /* docker compose up on `port` */ }
+
+  fetch(input: RequestInfo | URL, init?: RequestInit) {
+    const req = new Request(resolve(this.base, input), init);       // relative → FHIR base
+    req.headers.set("authorization", "Basic " + btoa(`${this.clientId}:${this.secret}`));
+    return fetch(req);
+  }
+
+  async truncate(types?: string[]) { /* fast way: SQL; default is search + DELETE */ }
+}
+```
+
+`fetch` is the only required method. All FHIR interactions in the base class are built on it:
+
+```
+ctx.server.read("Patient", "1")
+   └─► request("GET", "Patient/1")
+         └─► this.fetch("Patient/1", …)        ← the server's own fetch: base URL, auth
+```
+
+For each test (and each fixture) the runner makes a thin per-test copy of the instance. Only `fetch` is
+replaced; everything else is the server's own code:
+
+```ts
+const s = Object.create(inst);                  // same instance underneath, own `fetch`
+s.fetch = jsonBody(                             // suite config { json: true } → r.body
+            fhirDefaults(                       // accept / content-type: application/fhir+json, unless given
+              record(inst.fetch, exchanges)));  // every request + response saved for this test
+ctx.server = s;
+```
+
+So:
+
+- **Everything is recorded**, whatever the test calls — `fetch`, `read`, `search`, or a method the server
+  class adds itself (`ctx.server.sql(…)` on Aidbox) — because all of them end in `this.fetch`.
+- **Auth and base URL are the server's business.** The suite never sees tokens or hosts.
+- **Server-specific extras** are just methods: a test asks for them with a feature (`features: ["sql"]` →
+  unsupported where the class has no `sql`).
+- **The real instance is shared** by all suites on that server in this run (one login, one container).
+
+## 4. One suite on one server
+
+`native.run(suite, server)`:
+
+```
+plan:      ids in key order; `after` moves tests later
+for each test:
+   1. features      → checked against caps            ✗ → unsupported (test not called)
+   2. fixtures      → set up on first use, memoized   ✗ → unsupported / error "fixture <key>: …"
+   3. ctx           → server copy, match, is, gen, fixtures, data (suite data + test data), …
+   4. test(ctx)     → with timeout
+   5. readOnly?     → any write request of the test (not of its fixtures) turns pass into fail
+   6. result        → pass / fail / unsupported / error + HTTP calls + mismatches + line
+cleanup:   delete everything created, newest first
+```
+
+How a thrown thing becomes a status:
+
+| thrown | status |
+|---|---|
+| nothing | pass |
+| `match` / `expect` failure, any other error | fail |
+| `Unsupported` (`ctx.unsupported(why)`) | unsupported |
+| `SetupError` (`ctx.ok(r)` on non-2xx), timeout | error |
+
+## 5. How fixtures are loaded
+
+Two kinds of test input:
+
+- `data` — plain values (inputs, expected results, tables) in `ctx.data`. Never sent to the server.
+- `fixtures` — data loaded **into the server** before the tests that need them. That is what this section is about.
+
+A fixture belongs to a suite and lives as long as the suite runs on one server.
+
+```
+test "vread" needs ["versioned"]
+   │
+   ├─ memo has "versioned" for this server?  yes → same value, same outcome
+   │                                         no  ↓
+   ├─ its own features met?                  no  → unsupported (memoized)
+   ├─ its own fixtures (recursively, cycle → error)
+   ├─ truncate: ["Patient"]                  → server.truncate(["Patient"])
+   ├─ resources: { v1, … } in key order      → server.create(each), "@key" → "Type/<id>"
+   ├─ setup(ctx)                             → ctx.resources = created; may call the server
+   └─ value = setup's return ?? created resources       (memoized: pass, or the failure)
+```
+
+- **Once per server.** The first test that needs it pays; the rest get the same object. A failed fixture
+  is not retried: every test that needs it gets the same `error`.
+- **Its HTTP calls are copied** into each test that uses it, marked `fixture <key>`, so a test's report
+  shows how its data was made.
+- **Its resources are tracked** like the tests' ones and deleted at the end of the suite.
+- **Data files (planned).** For big data sets (search suites, fhir262):
+
+  ```ts
+  fixtures: {
+    population: { import: ["data/patients.ndjson", "data/observations.ndjson"] },
+  },
+  ```
+
+  → `server.import(files)`: ids are kept (PUT by id), the default loads transaction chunks, a server may
+  override it with its own bulk loader (`$import`, SQL). Value: the resources by `Type/id`. Not tracked
+  for cleanup; such suites start with `truncate` instead.
+- **Packages (planned).** `suite.packages: ["hl7.fhir.us.core@6.1.0"]` → `server.installPackages()` once
+  per server before the suite, for profile and terminology suites.
+
+**Truncate and shared servers (planned).** `truncate` wipes a type. The server config says whether that is
+allowed (`owned: true` for servers fhirtone started or marked disposable). On a shared server a fixture
+with `truncate` makes its tests `unsupported`.
+
+## 6. Cleanup
+
+```
+POST Patient         → 201 Location: Patient/a1          created: [Patient/a1]
+POST /  (transaction)→ 200, entry 201 Encounter/e1, …     created: [..., Encounter/e1, Observation/o1]
+...end of suite
+DELETE Observation/o1, Encounter/e1, Patient/a1           (newest first: references point backwards)
+log: cleanup: deleted 15 of 15 created resources
+```
+
+Off with `cleanup: false` on the suite. Resources made with PUT-by-id (`import`) are not tracked.
+
+## 7. Results
+
+```ts
+{ suite: "fhir-crud", server: "hapi", test: "vread",
+  status: "pass", ms: 12, line: 88, anchors: ["http-vread"],
+  reason?, message?,                       // mismatch list / stack for fail and error
+  exchanges: [                             // fixture calls first, then the test's own
+    { note: "fixture versioned", method: "POST", url, reqHeaders, reqBody, status: 201, resHeaders, resBody, ms },
+    { method: "GET", url: ".../Patient/7f3a/_history/1", status: 200, ... } ] }
+```
+
+Stored in SQLite (`.fhirtone/results.db`) and as files per run (`.fhirtone/reports/<run>/`). The UI reads
+the store and follows a live run through events (`cell` started / finished, `test` done).
+
+## 8. What runs where
+
+| | where | when |
+|---|---|---|
+| suite file import | runner process | discover, once |
+| `server.start / ready / stop` | runner process | once per server per run |
+| fixtures, tests, cleanup | runner process, in-process calls | per suite per server |
+| the server itself | docker / remote | outside fhirtone |
+
+Everything is one Bun process; no test files are spawned, no globals, no preload.
+
+## 9. Planned next
+
+- **Parallel.** Servers in parallel (each has its own ports and instance). Inside a suite tests stay
+  sequential; later `readOnly` tests in parallel, after their fixtures are set up.
+- **Shared servers.** On a server fhirtone does not own, run only `readOnly` tests and fixtures without
+  `truncate`.
+- **Timeouts that stop the test.** Pass `ctx.signal` into every server call.
+- **One test:** `fhirtone run fhir-crud#vread --server hapi` → that test, its fixtures, cleanup.
+- **Features** written against CapabilityStatement (design.md §15), suite → requirements
+  CapabilityStatement (§16).
+- **Remove the old path:** the `bun test` framework, `src/preload.ts`, `defineServer` servers (hapi,
+  candle, medplum, msfhir → `FHIRServer` classes), the legacy wrapper in `run.ts`.
