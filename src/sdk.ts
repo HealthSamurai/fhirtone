@@ -12,11 +12,11 @@
 // `server` is the server under test, injected by the fhirtone preload. `requires()` skips a test or a
 // describe when the server lacks a capability and records why, so the report says "unsupported: …".
 import { describe as bunDescribe, test as bunTest } from "bun:test";
-import type { BoundServer, ServerDef, ServerEnv, SuiteDef } from "./types";
+import type { FHIRServer, ServerDef, ServerEnv, SuiteDef } from "./types";
 export type * from "./types";
 
 export interface FhirtoneGlobal {
-  server: BoundServer | null;
+  server: FHIRServer | null;
   plan: boolean;
   /** needs recorded per (file, title) — written to a sidecar file for the reporter */
   notes: { file: string; title: string; kind: "test" | "describe"; needs: string[]; reason?: string }[];
@@ -29,7 +29,7 @@ export const g = (): FhirtoneGlobal => {
 };
 
 /** The server under test. */
-export const server: BoundServer = new Proxy({} as BoundServer, {
+export const server: FHIRServer = new Proxy({} as FHIRServer, {
   get(_t, k) {
     const s = g().server;
     if (!s) throw new Error(`fhirtone: server.${String(k)} used while only planning`);

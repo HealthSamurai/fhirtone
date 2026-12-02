@@ -2,7 +2,7 @@
 // Cell is passed as a JSON file path in FHIRTONE_CELL.
 import { makeHttp } from "./http";
 import { unmet } from "./caps";
-import type { BoundServer, Capabilities, Exchange, ServerAdmin, ServerDef } from "./types";
+import type { FHIRServer, Capabilities, Exchange, ServerAdmin, ServerDef } from "./types";
 import type { FhirtoneGlobal } from "./sdk";
 import { afterAll, afterEach } from "bun:test";
 import { writeFileSync } from "node:fs";
@@ -39,8 +39,8 @@ if (cell.server) {
       if (k in t) return t[k];
       throw new Error(`server ${s.id} has no extension ${k} — gate the test with requires("ext.${k}")`);
     },
-  }) as BoundServer["ext"];
-  const bound: BoundServer = { ...http, id: s.id, fhirVersion: s.fhirVersion, caps: s.caps, admin, ext };
+  }) as FHIRServer["ext"];
+  const bound: FHIRServer = { ...http, id: s.id, fhirVersion: s.fhirVersion, caps: s.caps, admin, ext };
   state.server = bound;
   state.unmet = need => unmet(need, s.caps, adminDef, extDef);
 }

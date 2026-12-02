@@ -41,7 +41,7 @@ export interface ServerEnv {
 Tests do not call `ServerDef` directly. They get `server` — a bound HTTP client plus what the runner learned:
 
 ```ts
-export interface BoundServer extends Http {
+export interface FHIRServer extends Http {
   id: string;
   fhirVersion: string;
   caps: Capabilities;            // parsed from GET /metadata

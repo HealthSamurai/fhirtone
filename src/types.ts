@@ -115,7 +115,7 @@ export interface Capabilities {
 }
 
 /** What a test sees as `server`. */
-export interface BoundServer extends Http {
+export interface FHIRServer extends Http {
   id: string;
   fhirVersion: string;
   caps: Capabilities;
