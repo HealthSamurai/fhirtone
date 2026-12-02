@@ -1,27 +1,23 @@
-import { defineServer } from "fhirtone";
-import { $ } from "bun";
+import { ComposeServer, type StartOpts } from "fhirtone";
 
-// Microsoft FHIR Server for Azure (open source, SQL Server backend). Resources live at the root, not /fhir.
-// Ported from fhir262 impl/msfhir.
-const port = process.env.FHIRTONE_MSFHIR_PORT ?? "18110";
+export default class MicrosoftFHIR extends ComposeServer {
+  title = "Microsoft FHIR Server (R4, SQL Server)";
+  base = process.env.MSFHIR_URL ?? "";
 
-export default defineServer(({ dir, log }) => ({
-  title: "Microsoft FHIR Server (R4, SQL Server)",
-  fhirVersion: "4.0.1",
-
-  // Only used when MSFHIR_URL is not set. SQL Server schema setup takes a few minutes on first start.
-  async start() {
-    log("docker compose up (msfhir + sql server)…");
-    const up = await $`docker compose -f ${dir}/docker-compose.yaml up -d`.quiet().nothrow();
-    if (up.exitCode) throw new Error(`docker compose up: ${up.stderr.toString().trim().split("\n").pop()}`);
-    const base = `http://localhost:${port}`;
-    for (let i = 0; i < 400; i++) {
-      try { if ((await fetch(`${base}/health/check`)).ok) break; } catch {}
+  async start(opts: StartOpts) {
+    if (this.base) return;
+    const port = process.env.FHIRTONE_MSFHIR_PORT ?? String(opts.port);
+    await this.up(opts, `http://localhost:${port}`, {
+      FHIRTONE_MSFHIR_PORT: port, FHIRTONE_MSFHIR_SQL_PORT: process.env.FHIRTONE_MSFHIR_SQL_PORT ?? String(opts.port + 1),
+    });
+    // Metadata can answer before the SQL database and its schema have finished initializing.
+    const deadline = AbortSignal.timeout(400_000);
+    while (true) {
+      deadline.throwIfAborted();
+      const r = await this.fetch("health/check", { signal: deadline }).catch(() => null);
+      await r?.body?.cancel();
+      if (r?.ok) return;
       await Bun.sleep(1000);
     }
-    return { baseUrl: base };
-  },
-  async stop() {
-    await $`docker compose -f ${dir}/docker-compose.yaml down -v`.quiet();
-  },
-}));
+  }
+}
