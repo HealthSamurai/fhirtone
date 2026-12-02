@@ -1,0 +1,8 @@
+{
+  "repo": "git+file:///Users/niquola/fhirtone-suite-fhir262",
+  "ref": "main",
+  "title": "FHIR R4 CRUD (from fhir262)",
+  "owner": "fhir262",
+  "spec": { "canonical": "http://hl7.org/fhir/R4/http.html", "version": "4.0.1" },
+  "tags": ["fhir262", "crud"]
+}
