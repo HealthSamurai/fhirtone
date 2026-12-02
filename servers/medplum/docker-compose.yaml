@@ -1,0 +1,28 @@
+name: fhirtone-medplum
+# network_mode: bridge — no new docker network per run; medplum reaches postgres and redis via host ports.
+services:
+  postgres:
+    image: postgres:18
+    network_mode: bridge
+    ports: ["${FHIRTONE_MEDPLUM_DB_PORT:-18121}:5432"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: medplum
+      PGDATA: /pgtmp/data
+    tmpfs: ["/pgtmp:rw,size=2g"]
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    volumes: ["./init.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d medplum"], interval: 2s, timeout: 3s, retries: 30 }
+  redis:
+    image: redis:7
+    network_mode: bridge
+    ports: ["${FHIRTONE_MEDPLUM_REDIS_PORT:-18122}:6379"]
+  medplum:
+    image: medplum/medplum-server:latest
+    network_mode: bridge
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    command: ["file:/srv/config.json"]
+    volumes: ["./config.json:/srv/config.json:ro"]
+    ports: ["${FHIRTONE_MEDPLUM_PORT:-18120}:8103"]
