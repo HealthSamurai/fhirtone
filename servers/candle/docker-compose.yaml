@@ -1,0 +1,7 @@
+name: fhirtone-candle
+services:
+  candle:
+    image: ghcr.io/fhir/fhir-candle:latest
+    network_mode: bridge
+    command: ["--r4", "r4"]
+    ports: ["${FHIRTONE_CANDLE_PORT:-18100}:5826"]
