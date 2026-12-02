@@ -5,6 +5,8 @@ The whole path of one run: from `fhirtone run` to a cell in the matrix. What a s
 
 ## 1. The pieces
 
+![how a run works](img/architecture.svg)
+
 ```
  fhirtone.config.ts ──► sources (paths, git repos)
                            │ discover by folder convention
