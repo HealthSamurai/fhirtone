@@ -70,6 +70,8 @@ export async function run(o: RunOpts) {
   for (const id of wanted) if (!allSuites.some(s => s.id === id)) throw new Error(`no suite "${id}" in the sources`);
   for (const s of suites) if (s.only && s.framework !== "native") throw new Error(`suite ${s.id}: "#test" works only for native suites`);
   const servers = allServers.filter(s => !o.servers?.length || o.servers.includes(s.id));
+  for (const id of o.servers ?? []) if (!servers.some(s => s.id === id)) throw new Error(`no server "${id}" in the sources`);
+  if (!suites.length || !servers.length) throw new Error(`cannot run: no ${suites.length ? "servers" : "suites"} in the sources`);
   info.current = "planning"; await save();
   log(`suites: ${suites.map(s => s.id).join(", ") || "none"} · servers: ${servers.map(s => s.id).join(", ") || "none"}`);
 
