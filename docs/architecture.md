@@ -247,5 +247,4 @@ Everything is one Bun process; no test files are spawned, no globals, no preload
 - **Timeouts that stop the test.** Pass `ctx.signal` into every server call.
 - **Typed fixtures.** `ctx.fixtures` is `any`; a `defineSuite` helper could infer types from `fixtures`.
 - **Repeatable data.** `ctx.gen` with a seed, usable as a library.
-- **Remove the old path:** the `bun test` framework, `src/preload.ts`, `defineServer` servers (hapi,
-  candle, medplum, msfhir → `FHIRServer` classes), the legacy wrapper in `run.ts`.
+- **Legacy compatibility.** All shipped servers now use `FHIRServer`. Keep the `defineServer` loader for older external adapters and examples; see [class servers and legacy compatibility](server.md#class-servers-and-legacy-compatibility).

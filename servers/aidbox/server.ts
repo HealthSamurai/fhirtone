@@ -34,6 +34,8 @@ export default class Aidbox extends FHIRServer {
 
   fetch(input: RequestInfo | URL, init?: RequestInit) {
     const req = new Request(resolve(this.base, input), init);
+    if (!req.headers.has("accept")) req.headers.set("accept", "application/fhir+json");
+    if (!req.headers.has("content-type")) req.headers.set("content-type", "application/fhir+json");
     if (new URL(req.url).origin === new URL(this.base).origin && !req.headers.has("authorization"))
       req.headers.set("authorization", "Basic " + btoa(`${this.clientId}:${this.secret}`));
     return fetch(req);

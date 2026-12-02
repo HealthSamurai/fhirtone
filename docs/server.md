@@ -1,7 +1,7 @@
 # FHIRServer — the server interface
 
 Status: **draft, agreed scope**. The methods below are the ones chosen from 40
-candidates (see "Considered and not taken now"); "Changes from the current code" lists what differs from `src/` today.
+candidates (see "Considered and not taken now"); [class servers and legacy compatibility](#class-servers-and-legacy-compatibility) compares the two adapter interfaces.
 
 ```ts
 import { FHIRServer, server, getServer, requires, defineSuite } from "fhirtone";
@@ -492,9 +492,13 @@ From the 40 candidates (based on fhirtone needs and the 374 Aidbox tests in sans
 | `sql`, `storage`, `inbox`, `mock`, `clock` | areas, when their suites appear |
 | `snapshot/restore`, `exportAll`, `validate`, `health`, `metrics`, `secret`, `proxy`, `messaging`, `reset` | not needed, covered by others, or not a server concern |
 
-## Changes from the current code
+## Class servers and legacy compatibility
 
-| now (`src/types.ts`) | here |
+All six shipped adapters (`aidbox`, `candle`, `hapi`, `medplum`, `msfhir`, `sof-js`) use `FHIRServer`. New adapters should export a class. **Keep `defineServer` and the legacy loader** for existing external adapters and the examples under `examples/fhirtone/servers/`; migrating the shipped registry does not remove that public API.
+
+See the [live suite results for all six adapters](server-runs.md) for counts, unsupported features and fixture errors.
+
+| legacy API | class API |
 |---|---|
 | `defineServer({...})`, `defineServer(env => ({...}))` | `class X extends FHIRServer` |
 | fhirtone owns the HTTP client; server gives `baseUrl`, `headers()`, `login()` | server owns `fetch`; fhirtone wraps it to record |

@@ -7,7 +7,7 @@ services:
     ports: ["${FHIRTONE_AIDBOX_DB_PORT:-18081}:5432"]
     environment: { POSTGRES_USER: aidbox, POSTGRES_PASSWORD: fhirtone, POSTGRES_DB: aidbox, PGDATA: /pgtmp/data }
     tmpfs: ["/pgtmp:size=2g"]
-    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U aidbox"], interval: 2s, timeout: 3s, retries: 30 }
   aidbox:
     image: healthsamurai/aidboxone:edge
@@ -25,12 +25,14 @@ services:
       BOX_DB_DATABASE: aidbox
       BOX_WEB_PORT: "8080"
       BOX_WEB_BASE_URL: http://localhost:${FHIRTONE_AIDBOX_PORT:-18080}
-      BOX_ROOT_CLIENT_SECRET: fhirtone-root
+      BOX_ROOT_CLIENT_SECRET: ${AIDBOX_CLIENT_SECRET:-fhirtone-root}
       BOX_SECURITY_DEV_MODE: "true"
       BOX_SETTINGS_MODE: read-write
       BOX_FHIR_COMPLIANT_MODE: "true"
       BOX_FHIR_CORRECT_AIDBOX_FORMAT: "true"
       BOX_FHIR_SCHEMA_VALIDATION: "true"
+      BOX_FHIR_TERMINOLOGY_ENGINE: hybrid
+      BOX_FHIR_TERMINOLOGY_SERVICE_BASE_URL: https://tx.health-samurai.io/fhir
       BOX_FHIR_SEARCH_COMPARISONS: "true"
       BOX_SEARCH_DATE_MULTIRANGE: "true"
       BOX_SEARCH_INCLUDE_CONFORMANT: "true"

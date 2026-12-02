@@ -51,8 +51,10 @@ export default class SofJs extends FHIRServer {
     await super.ready(opts);
     const until = Date.now() + (opts.timeoutMs ?? 300_000);
     while (Date.now() < until) {
-      const r = await this.fetch("$sql-run?subjectReference=ViewDefinition/patient_demographics&_format=json&_limit=1").catch(() => null);
-      if (r?.ok && ((await r.json()) as unknown[]).length) return;
+      // FHIR JSON negotiates a Binary wrapper; readiness needs the underlying JSON rows.
+      const r = await this.fetch("$sql-run?subjectReference=ViewDefinition/patient_demographics&_format=json&_limit=1", { headers: { accept: "application/json" } }).catch(() => null);
+      const rows: unknown = r?.ok ? await r.json() : null;
+      if (Array.isArray(rows) && rows.length) return;
       await Bun.sleep(1000);
     }
     throw new Error("sof-js: no Patient data after start");
@@ -82,8 +84,27 @@ export default class SofJs extends FHIRServer {
     } finally { sql.close(); }
   }
 
+  /** fhir262 SQL-on-FHIR client: preserve 303s and opaque absolute result/output URLs. */
+  readonly sof = {
+    request: async (method: string, url: string, opts: { headers?: Record<string, string>; body?: unknown } = {}) => {
+      const body = opts.body == null ? undefined : typeof opts.body === "string" ? opts.body : JSON.stringify(opts.body);
+      const headers = new Headers(opts.headers);
+      if (body !== undefined && !headers.has("content-type")) headers.set("content-type", "application/fhir+json");
+      const r = await this.fetch(url, { method, headers, body, redirect: "manual" });
+      const text = await r.text();
+      let parsed: unknown = text || null;
+      if (text && /json/i.test(r.headers.get("content-type") ?? "")) {
+        try { parsed = JSON.parse(text); } catch { /* malformed JSON stays available as text */ }
+      }
+      return { status: r.status, headers: Object.fromEntries(r.headers), body: parsed, text };
+    },
+  };
+
   fetch(input: RequestInfo | URL, init?: RequestInit) {
-    return fetch(new Request(resolve(this.base, input), init));
+    const req = new Request(resolve(this.base, input), init);
+    if (!req.headers.has("accept")) req.headers.set("accept", "application/fhir+json");
+    if (!req.headers.has("content-type")) req.headers.set("content-type", "application/fhir+json");
+    return fetch(req);
   }
 }
 
