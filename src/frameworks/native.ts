@@ -68,10 +68,21 @@ export const nativeFramework: Framework = {
       return why.length ? why.join("; ") : null;
     };
 
+    /** Everything the suite created on this server ("Type/id"), from 201 + Location and transaction responses.
+     *  Deleted at the end of the suite, newest first, unless suite.cleanup === false. */
+    const created: string[] = [];
+    const typeId = (loc: string) => loc.match(/([A-Z][A-Za-z]+\/[A-Za-z0-9\-.]{1,64})(?:\/_history\/[^/]+)?\/?$/)?.[1];
+    const track = (x: Exchange) => {
+      if (x.status === 201 && x.resHeaders?.location) { const t = typeId(x.resHeaders.location); if (t) created.push(t); }
+      if (x.method === "POST" && x.status === 200 && x.resBody?.includes("-response")) {
+        try { for (const e of JSON.parse(x.resBody).entry ?? []) if (/^201/.test(e.response?.status ?? "") && e.response?.location) { const t = typeId(e.response.location); if (t) created.push(t); } } catch {}
+      }
+    };
+
     /** ctx for one test or fixture; its server records calls into `ex`. */
     const makeCtx = (ex: Exchange[], fixtures: Record<string, unknown>, signal: AbortSignal, notes: string[]): TestCtx => {
       const s = Object.create(server) as FHIRServer;
-      s.fetch = recordFetch(server.fetch.bind(server), x => { if (ex.length < 200) ex.push(x); });
+      s.fetch = recordFetch(server.fetch.bind(server), x => { if (ex.length < 200) ex.push(x); track(x); });
       return {
         server: s, expect, fixtures, signal, gen: makeGen(`${cell.runId}-${cell.server.id}`.replace(/[^A-Za-z0-9-]/g, "").slice(-24)),
         ok<T>(r: FHIRResponse): T {
@@ -185,6 +196,16 @@ export const nativeFramework: Framework = {
     };
 
     for (const f of flat) await runOne(f.id);
+
+    if (def.cleanup !== false && created.length) {
+      let failed = 0;
+      for (const t of [...new Set(created)].reverse()) {
+        const [type, id] = t.split("/");
+        const r = await server.delete(type, id).catch(() => null);
+        if (!r || (r.status >= 300 && r.status !== 404 && r.status !== 410)) failed++;
+      }
+      cell.log?.(`cleanup: deleted ${created.length - failed} of ${new Set(created).size} created resources${failed ? ` (${failed} could not be deleted)` : ""}`);
+    }
     // keep file order in the report
     return flat.map(f => results.find(r => r.test === f.id)!).filter(Boolean);
   },

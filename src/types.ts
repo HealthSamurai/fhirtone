@@ -140,6 +140,8 @@ export interface PlannedTest {
 export interface Cell {
   suite: Suite;
   server: { id: string; dir: string; baseUrl: string; caps: Capabilities; fhirVersion: string; fields?: Record<string, unknown> };
+  /** Progress line in the run log. */
+  log?(msg: string): void;
   /** The server object itself — native suites call it in this process. */
   inst?: import("./server").FHIRServer;
   runId: string;

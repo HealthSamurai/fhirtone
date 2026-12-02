@@ -81,6 +81,8 @@ export interface TestSuite {
   title: string;
   spec?: { canonical: string; version: string };
   fixtures?: Record<string, FixtureDef>;
+  /** Default true: everything the suite created (201 + Location, transaction entries) is deleted at the end. */
+  cleanup?: boolean;
   /** One flat level: id → test. Order = order of keys. */
   tests: Record<string, TestDef>;
 }

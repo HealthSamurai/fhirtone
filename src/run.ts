@@ -176,7 +176,7 @@ export async function run(o: RunOpts) {
         try {
           rs = await frameworks[suite.framework].run({
             suite, runId, workDir: join(dir, "work", server.id, suite.id),
-            server: { id: server.id, dir: server.dir, baseUrl, caps, fhirVersion: entry.fhirVersion!, fields }, inst,
+            server: { id: server.id, dir: server.dir, baseUrl, caps, fhirVersion: entry.fhirVersion!, fields }, inst, log: (m: string) => log(`[${server.id}] ${suite.id}: ${m}`),
             onTest: t => event({ type: "test", server: server.id, suite: suite.id, ...t }),
           });
         } catch (e) { log(`[${server.id}] ${suite.id}: ${(e as Error).message}`); rs = plans[suite.id].map(t => ({ suite: suite.id, server: server.id, test: t.id, status: "error" as const, reason: (e as Error).message, anchors: t.anchors, ms: 0 })); }
