@@ -2,7 +2,7 @@
 // A server is a subclass in fhirtone/servers/<id>/server.ts. Only fetch() is required; everything else has a
 // default built on fetch. Tests see the instance as `server`.
 import { readFileSync } from "node:fs";
-import { resolve as resolvePath } from "node:path";
+import { expandFiles } from "./import-files";
 import type { Resource } from "./types";
 
 export interface StartOpts {
@@ -284,22 +284,6 @@ function query(params?: SearchParams): string {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) for (const one of Array.isArray(v) ? v : [v]) q.append(k, String(one));
   return q.toString();
-}
-
-async function expandFiles(files: string[]): Promise<string[]> {
-  const out: string[] = [];
-  for (const f of files) {
-    if (/^https?:/.test(f)) { out.push(f); continue; }
-    if (/[*?[{]/.test(f)) {
-      const before = out.length;
-      for await (const m of new Bun.Glob(f).scan({ cwd: process.cwd(), absolute: true })) out.push(m);
-      if (out.length === before) throw new Error(`import: no files match ${f}`);
-      continue;
-    }
-    out.push(resolvePath(f));
-  }
-  if (!out.length) throw new Error(`import: no files match ${files.join(", ")}`);
-  return out.sort();
 }
 
 /** Own fields that can travel to the test processes as JSON (functions and objects with functions stay behind). */

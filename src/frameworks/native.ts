@@ -2,7 +2,7 @@
 // for each test, test(ctx) is called with the server instance — no bun test, no preload, no JUnit.
 import { expect } from "bun:test";
 import { readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { resolve, join, relative } from "node:path";
 import { anchorsOf } from "../junit";
 import { recordFetch } from "../http";
 import { checkFeature, FeatureError, unmet } from "../caps";
@@ -276,7 +276,7 @@ function fhirDefaults(f: (i: RequestInfo | URL, init?: RequestInit) => Promise<R
 /** truncate → import → resources (in key order, "@key" references resolved) → setup. */
 async function runFixture(fx: FixtureDef, ctx: TestCtx, suiteDir: string): Promise<unknown> {
   if (fx.truncate?.length) await ctx.server.truncate(fx.truncate);
-  if (fx.import?.length) await ctx.server.import(fx.import.map(f => /^https?:/.test(f) ? f : join(suiteDir, f)));
+  if (fx.import?.length) await ctx.server.import(fx.import.map(f => /^(?:https?:|git\+)/.test(f) ? f : resolve(suiteDir, f)));
   const created: Record<string, Resource> = {};
   for (const [key, res] of Object.entries(fx.resources ?? {})) {
     const body = resolveRefs(structuredClone(res), created, key);

@@ -179,6 +179,18 @@ HTTP calls in the report of `read`:
 - Tests never pass data to each other. Shared data is a fixture.
 - One level: fixtures live in the suite, next to the tests.
 
+A fixture may import versioned NDJSON, for example:
+
+```ts
+fixtures: { linked: { import: ["git+https://github.com/FHIR/sql-on-fhir-v2.git#main:tests/data/*.ndjson"] } }
+```
+
+Use `git+https://<repo>#<ref>:<relative-path-or-glob>` (or `git+file:///…` for a local repo).
+Branches, tags and reachable commit hashes work. The runner fetches a shallow checkout once per URL/ref
+under `.fhirtone/cache/fixtures/` in the working directory. Repeated runs reuse that snapshot, even for
+a moving branch; use a different commit ref or remove the cache entry to refresh it. An unfetchable ref
+or unmatched path is an import error, not an empty fixture. Prefer a commit hash for reproducibility.
+
 ## 5a. Data vs fixtures
 
 ```ts
