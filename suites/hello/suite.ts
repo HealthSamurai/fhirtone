@@ -1,6 +1,6 @@
-import type { TestSuite } from "fhirtone";
+import { defineSuite } from "fhirtone";
 
-export default {
+export default defineSuite({
   title: "Hello",
   data: { expectedType: "CapabilityStatement" },   // plain data for tests: ctx.data
   tests: {
@@ -17,4 +17,4 @@ export default {
       },
     },
   },
-} satisfies TestSuite;
+});

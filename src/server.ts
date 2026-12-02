@@ -15,11 +15,11 @@ export interface StartOpts {
   log(msg: string): void;
 }
 
-export interface FHIRResponse {
+export interface FHIRResponse<T = unknown> {
   status: number;
   headers: Headers;
   /** Parsed JSON, or null when the body is empty or not JSON. */
-  body: any;
+  body: T | null;
   text: string;
   response: Response;
 }
@@ -27,6 +27,15 @@ export interface FHIRResponse {
 export interface RequestOpts { headers?: Record<string, string> }
 export type SearchParams = Record<string, string | number | (string | number)[]> | URLSearchParams;
 export interface ImportResult { count: number; ids?: Record<string, string> }
+
+/** Fields that fhirtone's search, paging and transaction helpers consume. Entries stay plain JSON. */
+export interface Bundle<T extends Resource = Resource> extends Resource {
+  resourceType: "Bundle";
+  type: string;
+  total?: number;
+  link?: { relation: string; url: string }[];
+  entry?: { resource?: T; fullUrl?: string; search?: { mode?: string }; response?: { status?: string; location?: string } }[];
+}
 
 /** Relative URL → against the FHIR base ("Patient/1", "/Patient/1", "metadata"); absolute and Request unchanged. */
 export function resolve(base: string, input: RequestInfo | URL): string | Request {
@@ -42,9 +51,18 @@ export class FHIRError extends Error {
     super(`${what}: ${response.status}${outcomeText(response.body) ? " — " + outcomeText(response.body) : response.text ? " — " + response.text.slice(0, 300) : ""}`);
   }
 }
-function outcomeText(b: any): string {
-  if (b?.resourceType !== "OperationOutcome") return "";
-  return (b.issue ?? []).map((i: any) => i.diagnostics ?? i.details?.text ?? i.code).filter(Boolean).join("; ").slice(0, 500);
+function record(x: unknown): Record<string, unknown> {
+  return x !== null && typeof x === "object" ? x as Record<string, unknown> : {};
+}
+function outcomeText(body: unknown): string {
+  const b = record(body);
+  if (b.resourceType !== "OperationOutcome" || !Array.isArray(b.issue)) return "";
+  return b.issue.map(value => { const i = record(value); return i.diagnostics ?? record(i.details).text ?? i.code; })
+    .filter(x => typeof x === "string").join("; ").slice(0, 500);
+}
+function requireBody<T>(what: string, r: FHIRResponse<T>): T {
+  if (r.body === null) throw new Error(`${what}: expected a JSON response body`);
+  return r.body;
 }
 
 const ok = (r: FHIRResponse) => r.status >= 200 && r.status < 300;
@@ -89,7 +107,8 @@ export abstract class FHIRServer {
   /** Name and version from CapabilityStatement.software. */
   async version(): Promise<{ name: string; version: string }> {
     const cs = (await this.capabilities()).body;
-    return { name: cs?.software?.name ?? this.id, version: cs?.software?.version ?? "" };
+    const sw = record(cs?.software);
+    return { name: typeof sw.name === "string" ? sw.name : this.id, version: typeof sw.version === "string" ? sw.version : "" };
   }
 
   // ---------------------------------------------------------------- requests
@@ -111,12 +130,12 @@ export abstract class FHIRServer {
   /** Delete all resources of the given types (default: every type in CapabilityStatement), with history where possible.
    *  Default: search + DELETE each hit, then $expunge if the server has it. */
   async truncate(types?: string[]): Promise<void> {
-    const list = types ?? ((await this.capabilities()).body?.rest?.[0]?.resource ?? []).map((r: any) => r.type);
+    const list = types ?? ((await this.capabilities<Resource & {rest?: {resource?: {type: string}[]}[]}>()).body?.rest?.[0]?.resource ?? []).map(r => r.type);
     for (const type of list) {
       for (let guard = 0; guard < 1000; guard++) {
         const r = await this.search(type, { _count: 100, _elements: "id" });
         if (!ok(r)) throw new FHIRError(`truncate ${type}: search`, r);
-        const ids: string[] = (r.body?.entry ?? []).map((e: any) => e.resource?.id).filter(Boolean);
+        const ids = (r.body?.entry ?? []).map(e => e.resource?.id).filter((id): id is string => !!id);
         if (!ids.length) break;
         for (const id of ids) {
           const d = await this.delete(type, id);
@@ -172,7 +191,7 @@ export abstract class FHIRServer {
   // ---------------------------------------------------------------- exact FHIR interactions: one request, full response
 
   /** One FHIR request through fetch; the body is parsed when it is JSON. */
-  async request(method: string, url: string, body?: unknown, opts: RequestOpts & { contentType?: string } = {}): Promise<FHIRResponse> {
+  async request<T = unknown>(method: string, url: string, body?: unknown, opts: RequestOpts & { contentType?: string } = {}): Promise<FHIRResponse<T>> {
     const headers: Record<string, string> = { accept: "application/fhir+json" };
     if (body !== undefined) headers["content-type"] = opts.contentType ?? "application/fhir+json";
     const response = await this.fetch(url, {
@@ -180,60 +199,60 @@ export abstract class FHIRServer {
       body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
     });
     const text = await response.text();
-    let parsed: any = null;
+    let parsed: T | null = null;
     if (text.trim()) try { parsed = JSON.parse(text); } catch {}
     return { status: response.status, headers: response.headers, body: parsed, text, response };
   }
 
-  read(type: string, id: string, opts?: RequestOpts) { return this.request("GET", `${type}/${id}`, undefined, opts); }
-  vread(type: string, id: string, vid: string, opts?: RequestOpts) { return this.request("GET", `${type}/${id}/_history/${vid}`, undefined, opts); }
-  create(resource: Resource, opts?: RequestOpts) { return this.request("POST", resource.resourceType, resource, opts); }
-  update(resource: Resource, opts?: RequestOpts) {
+  read<T extends Resource = Resource>(type: string, id: string, opts?: RequestOpts) { return this.request<T>("GET", `${type}/${id}`, undefined, opts); }
+  vread<T extends Resource = Resource>(type: string, id: string, vid: string, opts?: RequestOpts) { return this.request<T>("GET", `${type}/${id}/_history/${vid}`, undefined, opts); }
+  create<T extends Resource>(resource: T, opts?: RequestOpts) { return this.request<T & Resource>("POST", resource.resourceType, resource, opts); }
+  update<T extends Resource>(resource: T, opts?: RequestOpts) {
     if (!resource.id) throw new Error("update: the resource has no id");
-    return this.request("PUT", `${resource.resourceType}/${resource.id}`, resource, opts);
+    return this.request<T & Resource>("PUT", `${resource.resourceType}/${resource.id}`, resource, opts);
   }
   /** JSON Patch (an array) or FHIRPath Patch (a Parameters resource). */
-  patch(type: string, id: string, patch: unknown, opts?: RequestOpts) {
+  patch<T extends Resource = Resource>(type: string, id: string, patch: unknown, opts?: RequestOpts) {
     const contentType = Array.isArray(patch) ? "application/json-patch+json" : "application/fhir+json";
-    return this.request("PATCH", `${type}/${id}`, patch, { ...opts, contentType });
+    return this.request<T>("PATCH", `${type}/${id}`, patch, { ...opts, contentType });
   }
   delete(type: string, id: string, opts?: RequestOpts) { return this.request("DELETE", `${type}/${id}`, undefined, opts); }
-  search(type: string | null, params?: SearchParams, opts?: RequestOpts) {
+  search<T extends Resource = Resource>(type: string | null, params?: SearchParams, opts?: RequestOpts) {
     const q = query(params);
-    return this.request("GET", `${type ?? ""}${q ? "?" + q : ""}` || "?", undefined, opts);
+    return this.request<Bundle<T>>("GET", `${type ?? ""}${q ? "?" + q : ""}` || "?", undefined, opts);
   }
   history(type?: string, id?: string, params?: SearchParams, opts?: RequestOpts) {
     const q = query(params);
-    return this.request("GET", [type, id, "_history"].filter(Boolean).join("/") + (q ? "?" + q : ""), undefined, opts);
+    return this.request<Bundle>("GET", [type, id, "_history"].filter(Boolean).join("/") + (q ? "?" + q : ""), undefined, opts);
   }
-  transaction(bundle: unknown, opts?: RequestOpts) { return this.request("POST", "", bundle, opts); }
-  batch(bundle: unknown, opts?: RequestOpts) { return this.request("POST", "", bundle, opts); }
+  transaction(bundle: unknown, opts?: RequestOpts) { return this.request<Bundle>("POST", "", bundle, opts); }
+  batch(bundle: unknown, opts?: RequestOpts) { return this.request<Bundle>("POST", "", bundle, opts); }
   /** "$validate" or "validate". A resource in params → POST it; plain params → GET with a query (or POST when method says). */
-  operation(name: string, at: { type?: string; id?: string; params?: unknown; method?: string } = {}, opts?: RequestOpts) {
+  operation<T = unknown>(name: string, at: { type?: string; id?: string; params?: unknown; method?: string } = {}, opts?: RequestOpts) {
     const path = [at.type, at.id, name.startsWith("$") ? name : "$" + name].filter(Boolean).join("/");
     const isResource = !!(at.params && typeof at.params === "object" && "resourceType" in (at.params as object));
     const method = at.method ?? (isResource ? "POST" : "GET");
-    if (method === "GET") { const q = query(at.params as SearchParams); return this.request("GET", path + (q ? "?" + q : ""), undefined, opts); }
-    return this.request(method, path, at.params, opts);
+    if (method === "GET") { const q = query(at.params as SearchParams); return this.request<T>("GET", path + (q ? "?" + q : ""), undefined, opts); }
+    return this.request<T>(method, path, at.params, opts);
   }
-  capabilities(opts?: RequestOpts) { return this.request("GET", "metadata", undefined, opts); }
+  capabilities<T extends Resource = Resource>(opts?: RequestOpts) { return this.request<T>("GET", "metadata", undefined, opts); }
 
   // ---------------------------------------------------------------- resources: setup helpers — resource or throw
 
   /** Helpers for setup: return the resource, throw FHIRError on non-2xx. A server may override them. */
   get resources() {
     const s = this;
-    const must = async (what: string, p: Promise<FHIRResponse>) => { const r = await p; if (!ok(r)) throw new FHIRError(what, r); return r; };
+    const must = async <T>(what: string, p: Promise<FHIRResponse<T>>) => { const r = await p; if (!ok(r)) throw new FHIRError(what, r); return r; };
     const pref = { headers: { Prefer: "return=representation" } };
     return {
-      async create<T extends Resource>(resource: T): Promise<T> {
+      async create<T extends Resource>(resource: T): Promise<T & Resource> {
         const r = await must(`create ${resource.resourceType}`, s.create(resource, pref));
         return r.body ?? (await s.resources.read<T>(resource.resourceType, locationId(r)));
       },
-      async read<T extends Resource>(type: string, id: string): Promise<T> {
-        return (await must(`read ${type}/${id}`, s.read(type, id))).body;
+      async read<T extends Resource = Resource>(type: string, id: string): Promise<T> {
+        return requireBody(`read ${type}/${id}`, await must(`read ${type}/${id}`, s.read<T>(type, id)));
       },
-      async update<T extends Resource>(resource: T): Promise<T> {
+      async update<T extends Resource>(resource: T): Promise<T & Resource> {
         const r = await must(`update ${resource.resourceType}/${resource.id}`, s.update(resource, pref));
         return r.body ?? (await s.resources.read<T>(resource.resourceType, resource.id!));
       },
@@ -241,33 +260,33 @@ export abstract class FHIRServer {
         const r = await s.delete(type, id);
         if (!ok(r) && r.status !== 404 && r.status !== 410) throw new FHIRError(`delete ${type}/${id}`, r);
       },
-      async patch<T extends Resource>(type: string, id: string, patch: unknown): Promise<T> {
-        const r = await must(`patch ${type}/${id}`, s.patch(type, id, patch, pref));
+      async patch<T extends Resource = Resource>(type: string, id: string, patch: unknown): Promise<T> {
+        const r = await must(`patch ${type}/${id}`, s.patch<T>(type, id, patch, pref));
         return r.body ?? (await s.resources.read<T>(type, id));
       },
       /** Resources of the matches (search mode "match"), following next links. */
-      async search<T extends Resource>(type: string, params?: SearchParams): Promise<T[]> {
+      async search<T extends Resource = Resource>(type: string, params?: SearchParams): Promise<T[]> {
         const out: T[] = [];
-        let r = await must(`search ${type}`, s.search(type, params));
+        let r = await must(`search ${type}`, s.search<T>(type, params));
         const seen = new Set<string>();
         for (let page = 1; ; page++) {
           if (r.body?.resourceType !== "Bundle" || r.body?.type !== "searchset") throw new Error(`search ${type}: page ${page} is not a searchset Bundle`);
           for (const e of r.body.entry ?? []) if (e.resource && (e.search?.mode ?? "match") === "match") out.push(e.resource);
-          const next = (r.body.link ?? []).find((l: any) => l.relation === "next")?.url;
+          const next = (r.body.link ?? []).find(l => l.relation === "next")?.url;
           if (!next) return out;
           if (page >= 100 || seen.has(next)) throw new Error(`search ${type}: incomplete results (${page >= 100 ? "100 page limit" : "repeated next link"})`);
           seen.add(next);
-          r = await must(`search ${type} (next page)`, s.request("GET", next));
+          r = await must(`search ${type} (next page)`, s.request<Bundle<T>>("GET", next));
         }
       },
-      async transaction(entries: Resource[] | { resourceType: "Bundle" }): Promise<any> {
+      async transaction(entries: Resource[] | Bundle): Promise<Bundle> {
         const bundle = Array.isArray(entries)
           ? { resourceType: "Bundle", type: "transaction", entry: entries.map(res => ({ resource: res, request: res.id ? { method: "PUT", url: `${res.resourceType}/${res.id}` } : { method: "POST", url: res.resourceType } })) }
           : entries;
-        return (await must("transaction", s.transaction(bundle))).body;
+        return requireBody("transaction", await must("transaction", s.transaction(bundle)));
       },
-      async operation(name: string, at?: { type?: string; id?: string; params?: unknown }): Promise<any> {
-        return (await must(`operation ${name}`, s.operation(name, at))).body;
+      async operation<T = unknown>(name: string, at?: { type?: string; id?: string; params?: unknown }): Promise<T | null> {
+        return (await must(`operation ${name}`, s.operation<T>(name, at))).body;
       },
     };
   }
@@ -296,5 +315,5 @@ export function carryFields(inst: object): Record<string, unknown> {
 
 /** Is this default export a FHIRServer subclass (not a legacy defineServer object)? */
 export function isServerClass(x: unknown): x is new () => FHIRServer {
-  return typeof x === "function" && typeof (x as any).prototype?.fetch === "function";
+  return typeof x === "function" && typeof x.prototype?.fetch === "function";
 }

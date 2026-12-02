@@ -92,3 +92,22 @@ test('cleanup includes successful import updates and deduplicates ids; keep and 
     expect(deleted).toEqual([]);
   } finally { if (keep === undefined) delete process.env.FHIRTONE_KEEP; else process.env.FHIRTONE_KEEP = keep; }
 });
+
+test('ok never hands a null body to a typed suite', async () => {
+  const server = new Stub();
+  server.fetch = async () => new Response(null, { status: 204 });
+  const results = await runNative(`export default {tests: {
+    empty: {title:'empty', test:async ctx => ctx.ok(await ctx.server.delete('Patient','one'))},
+    status: {title:'status', test:async ctx => ctx.match(await ctx.server.delete('Patient','two'), {status:204})}
+  }}`, server);
+  expect(results.map(r => r.status)).toEqual(['error', 'pass']);
+  expect(results[0].reason).toContain('expected a JSON response body');
+});
+
+test('a fixture does not expose a created resource without a logical id', async () => {
+  const results = await runNative(`export default {fixtures:{chart:{resources:{pt:{resourceType:'Patient'}}}}, tests:{
+    use: {title:'use', fixtures:['chart'], test:() => { throw Error('unreachable'); }}
+  }}`);
+  expect(results[0].status).toBe('error');
+  expect(results[0].reason).toContain('neither an id nor a Location');
+});

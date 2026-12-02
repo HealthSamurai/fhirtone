@@ -1,19 +1,22 @@
-// Run-unique data so the suite works on a shared server without reset.
-export const tag = `ft${Date.now().toString(36)}`;
-export const SYS = `http://fhirtone.test/${tag}`;
-export const fam = (s: string) => `${s}${tag}`;   // e.g. "Smithft1abc" — prefix searches still work
-
-export const patients = [
-  { resourceType: "Patient", id: `${tag}-p1`, identifier: [{ system: SYS, value: "p1" }], name: [{ family: fam("Smith"), given: ["John"] }], gender: "male", birthDate: "1970-01-01", active: true },
-  { resourceType: "Patient", id: `${tag}-p2`, identifier: [{ system: SYS, value: "p2" }], name: [{ family: fam("Smith"), given: ["Jane"] }], gender: "female", birthDate: "1985-06-15", active: true },
-  { resourceType: "Patient", id: `${tag}-p3`, identifier: [{ system: SYS, value: "p3" }], name: [{ family: fam("Smythe"), given: ["Ann"] }], gender: "female", birthDate: "2001-12-31", active: false },
-];
-export const observations = [
-  { resourceType: "Observation", id: `${tag}-o1`, identifier: [{ system: SYS, value: "o1" }], status: "final",
+// Generate a fresh namespace even when two runs share a process and a FHIR server.
+// The native fixture loader resolves @p1/@p2 to the IDs assigned by that server.
+export function makeChart() {
+  const tag = crypto.randomUUID();
+  const system = `http://fhirtone.test/${tag}`;
+  const patient = (value: string, family: string, given: string, gender: string, birthDate: string, active: boolean) => ({
+    resourceType: "Patient", identifier: [{ system, value }], name: [{ family: family + tag, given: [given] }], gender, birthDate, active,
+  });
+  const observation = (value: string, reference: string, effectiveDateTime: string, rate: number) => ({
+    resourceType: "Observation", identifier: [{ system, value }], status: "final",
     code: { coding: [{ system: "http://loinc.org", code: "8867-4", display: "Heart rate" }] },
-    subject: { reference: `Patient/${tag}-p1` }, effectiveDateTime: "2024-03-01T10:00:00Z", valueQuantity: { value: 72, unit: "/min", system: "http://unitsofmeasure.org", code: "/min" } },
-  { resourceType: "Observation", id: `${tag}-o2`, identifier: [{ system: SYS, value: "o2" }], status: "final",
-    code: { coding: [{ system: "http://loinc.org", code: "8867-4", display: "Heart rate" }] },
-    subject: { reference: `Patient/${tag}-p2` }, effectiveDateTime: "2024-03-02T10:00:00Z", valueQuantity: { value: 110, unit: "/min", system: "http://unitsofmeasure.org", code: "/min" } },
-];
-export const ids = (bundle: any) => (bundle.entry ?? []).filter((e: any) => (e.search?.mode ?? "match") === "match").map((e: any) => e.resource.id.replace(`${tag}-`, "")).sort();
+    subject: { reference }, effectiveDateTime,
+    valueQuantity: { value: rate, unit: "/min", system: "http://unitsofmeasure.org", code: "/min" },
+  });
+  return {
+    p1: patient("p1", "Smith", "John", "male", "1970-01-01", true),
+    p2: patient("p2", "Smith", "Jane", "female", "1985-06-15", true),
+    p3: patient("p3", "Smythe", "Ann", "female", "2001-12-31", false),
+    o1: observation("o1", "@p1", "2024-03-01T10:00:00Z", 72),
+    o2: observation("o2", "@p2", "2024-03-02T10:00:00Z", 110),
+  };
+}

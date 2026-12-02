@@ -46,3 +46,13 @@ test('readiness deadline aborts a pending metadata request, even if the adapter 
   await expect(new Unresponsive().ready({ timeoutMs: 20 })).rejects.toThrow('not ready after 20 ms');
   expect(signal?.aborted).toBe(true);
 });
+
+test('requests preserve an empty or non-JSON response without promising a body', async () => {
+  const s = new Stub();
+  s.fetch = async () => new Response('not json', { status: 502 });
+  const r = await s.request<{ score: number }>('GET', 'example');
+  expect(r.body).toBeNull();
+  expect(r.text).toBe('not json');
+  s.fetch = async () => new Response(null, { status: 204 });
+  await expect(s.resources.read('Example', '1')).rejects.toThrow('expected a JSON response body');
+});

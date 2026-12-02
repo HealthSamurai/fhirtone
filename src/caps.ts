@@ -13,6 +13,7 @@
 // "undeclared" (an optional flag the server simply does not state) → run, with a note.
 // A typo (unknown kind, interaction code or flag) throws FeatureError → the test is an error, not unsupported.
 import type { Capabilities, Http } from "./types";
+import { isObject, objects, string, strings, serverRests, type JsonObject } from "./caps-json";
 
 export async function readCaps(http: Http): Promise<Capabilities> {
   const r = await http.callGET("/metadata");
@@ -24,21 +25,23 @@ const noVersion = (u: string) => u.split("|")[0];
 const opName = (s: string) => s.replace(/^\$/, "");
 
 /** Only rest entries with mode = server count; client-mode entries say what the server calls, not what it serves. */
-export function parseCaps(cs: any): Capabilities {
-  const caps: Capabilities = { software: cs?.software, fhirVersion: cs?.fhirVersion, interactions: {}, searchParams: {}, operations: [], cs };
-  const rests = (cs?.rest ?? []).filter((r: any) => (r.mode ?? "server") === "server");
-  caps.interactions["*"] = [];
-  for (const rest of rests) {
-    caps.interactions["*"].push(...(rest.interaction ?? []).map((i: any) => i.code));
-    for (const op of rest.operation ?? []) caps.operations.push(opName(op.name));
-    for (const res of rest.resource ?? []) {
-      caps.interactions[res.type] = (res.interaction ?? []).map((i: any) => i.code);
-      const sp = (res.searchParam ?? []).map((p: any) => p.name);
-      if ((res.searchInclude ?? []).length) sp.push("_include");
-      if ((res.searchRevInclude ?? []).length) sp.push("_revinclude");
+export function parseCaps(cs: unknown): Capabilities {
+  const doc = isObject(cs) ? cs : {};
+  const software = isObject(doc.software) ? { name: string(doc.software.name), version: string(doc.software.version) } : undefined;
+  const caps: Capabilities = { software, fhirVersion: string(doc.fhirVersion), interactions: { "*": [] }, searchParams: {}, operations: [], cs };
+  const names = (value: unknown, key: string) => strings(objects(value).map(o => o[key]));
+  for (const rest of serverRests(cs)) {
+    caps.interactions["*"].push(...names(rest.interaction, "code"));
+    caps.operations.push(...names(rest.operation, "name").map(opName));
+    for (const res of objects(rest.resource)) {
+      if (typeof res.type !== "string") continue;
+      caps.interactions[res.type] = names(res.interaction, "code");
+      const sp = names(res.searchParam, "name");
+      if (strings(res.searchInclude).length) sp.push("_include");
+      if (strings(res.searchRevInclude).length) sp.push("_revinclude");
       caps.searchParams[res.type] = sp;
     }
-    for (const p of rest.searchParam ?? []) for (const t of Object.keys(caps.searchParams)) caps.searchParams[t].push(p.name);
+    for (const sp of Object.values(caps.searchParams)) sp.push(...names(rest.searchParam, "name"));
   }
   return caps;
 }
@@ -88,9 +91,9 @@ export function parseFeature(text: string): Feature {
 /** Does the server declare this feature? Throws FeatureError for a mistake in the feature itself. */
 export function checkFeature(text: string, caps: Capabilities): Answer {
   const f = parseFeature(text);
-  const cs = caps.cs ?? {};
-  const rests: any[] = (cs.rest ?? []).filter((r: any) => (r.mode ?? "server") === "server");
-  const resource = (type: string) => rests.flatMap(r => r.resource ?? []).find((r: any) => r.type === type);
+  const cs = isObject(caps.cs) ? caps.cs : {};
+  const rests = serverRests(cs);
+  const resource = (type: string) => rests.flatMap(r => objects(r.resource)).find(r => r.type === type);
   const no = (reason: string): Answer => ({ answer: "no", reason: `CapabilityStatement: ${reason}` });
   const undeclared = (reason: string): Answer => ({ answer: "undeclared", reason: `not declared: ${reason}` });
   const yes: Answer = { answer: "yes" };
@@ -100,37 +103,37 @@ export function checkFeature(text: string, caps: Capabilities): Answer {
     case "interaction": {
       if (!f.type) {
         if (!SYSTEM_INTERACTIONS.includes(f.ref)) throw new FeatureError(`unknown interaction "${f.ref}" — system level: ${SYSTEM_INTERACTIONS.join(", ")}; type level needs Type.code`);
-        return rests.some(r => (r.interaction ?? []).some((i: any) => i.code === f.ref)) ? yes : no(`no system ${f.ref}`);
+        return rests.some(r => objects(r.interaction).some(i => i.code === f.ref)) ? yes : no(`no system ${f.ref}`);
       }
       if (!TYPE_INTERACTIONS.includes(f.ref)) throw new FeatureError(`unknown interaction "${f.ref}" — one of ${TYPE_INTERACTIONS.join(", ")}`);
       const r = resource(f.type);
       if (!r) return no(`no ${f.type}`);
-      return (r.interaction ?? []).some((i: any) => i.code === f.ref) ? yes : no(`no ${f.ref} on ${f.type}`);
+      return objects(r.interaction).some(i => i.code === f.ref) ? yes : no(`no ${f.ref} on ${f.type}`);
     }
     case "search": {
       const type = needType();
       const r = resource(type);
       if (!r) return no(`no ${type}`);
-      const params = [...(r.searchParam ?? []), ...rests.flatMap(x => x.searchParam ?? [])];
+      const params = [...objects(r.searchParam), ...rests.flatMap(x => objects(x.searchParam))];
       const isUrl = /^https?:/.test(f.ref);
-      if (params.some((p: any) => isUrl ? noVersion(p.definition ?? "") === noVersion(f.ref) : p.name === f.ref)) return yes;
-      if (f.ref === "_include" && (r.searchInclude ?? []).length) return yes;
-      if (f.ref === "_revinclude" && (r.searchRevInclude ?? []).length) return yes;
+      if (params.some(p => isUrl ? noVersion(string(p.definition) ?? "") === noVersion(f.ref) : p.name === f.ref)) return yes;
+      if (f.ref === "_include" && strings(r.searchInclude).length) return yes;
+      if (f.ref === "_revinclude" && strings(r.searchRevInclude).length) return yes;
       if (RESULT_PARAMS.includes(f.ref)) return undeclared(`search param ${f.ref} on ${type}`);
       return no(`no search param ${f.ref} on ${type}`);
     }
     case "op": {
       const isUrl = /^https?:/.test(f.ref);
-      const hit = (op: any) => isUrl ? noVersion(op.definition ?? "") === noVersion(f.ref) : opName(op.name ?? "") === opName(f.ref);
-      if (rests.some(r => (r.operation ?? []).some(hit))) return yes;                 // system level counts for every type
-      if (f.type) return (resource(f.type)?.operation ?? []).some(hit) ? yes : no(`no operation ${f.ref} on ${f.type}`);
-      return rests.flatMap(r => r.resource ?? []).some((r: any) => (r.operation ?? []).some(hit)) ? yes : no(`no operation ${f.ref}`);
+      const hit = (op: JsonObject) => isUrl ? noVersion(string(op.definition) ?? "") === noVersion(f.ref) : opName(string(op.name) ?? "") === opName(f.ref);
+      if (rests.some(r => objects(r.operation).some(hit))) return yes;                 // system level counts for every type
+      if (f.type) return objects(resource(f.type)?.operation).some(hit) ? yes : no(`no operation ${f.ref} on ${f.type}`);
+      return rests.flatMap(r => objects(r.resource)).some(r => objects(r.operation).some(hit)) ? yes : no(`no operation ${f.ref}`);
     }
     case "profile": {
       const type = needType();
       const r = resource(type);
       if (!r) return no(`no ${type}`);
-      const all = [r.profile, ...(r.supportedProfile ?? [])].filter(Boolean).map(noVersion);
+      const all = [...strings([r.profile]), ...strings(r.supportedProfile)].map(noVersion);
       return all.includes(noVersion(f.ref)) ? yes : no(`no profile ${f.ref} on ${type}`);
     }
     case "caps": {
@@ -149,19 +152,19 @@ export function checkFeature(text: string, caps: Capabilities): Answer {
       return String(v) === want ? yes : no(`${type}.${f.ref} = ${v}`);
     }
     case "instantiates": {
-      const all = [...(cs.instantiates ?? []), ...(cs.implementationGuide ?? [])].map(noVersion);
+      const all = [...strings(cs.instantiates), ...strings(cs.implementationGuide)].map(noVersion);
       return all.includes(noVersion(f.ref)) ? yes : no(`does not instantiate ${f.ref}`);
     }
     case "feature": {
       // HL7 Application Feature Framework: extension "feature" with sub-extensions definition + value, anywhere in the CS.
       const found: unknown[] = [];
-      const walk = (x: any) => {
+      const walk = (x: unknown): void => {
         if (Array.isArray(x)) return x.forEach(walk);
-        if (!x || typeof x !== "object") return;
+        if (!isObject(x)) return;
         if (typeof x.url === "string" && /\/StructureDefinition\/feature$/.test(x.url) && Array.isArray(x.extension)) {
-          const def = x.extension.find((e: any) => e.url === "definition");
-          if (def && noVersion(def.valueCanonical ?? def.valueUri ?? "") === noVersion(f.ref)) {
-            const val = x.extension.find((e: any) => e.url === "value");
+          const def = objects(x.extension).find(e => e.url === "definition");
+          if (def && noVersion(string(def.valueCanonical) ?? string(def.valueUri) ?? "") === noVersion(f.ref)) {
+            const val = objects(x.extension).find(e => e.url === "value");
             found.push(val ? Object.entries(val).find(([k]) => k.startsWith("value"))?.[1] : true);
           }
         }
@@ -178,10 +181,10 @@ export function checkFeature(text: string, caps: Capabilities): Answer {
 
 /** Why a need is not met, or null if it is (or it is only undeclared). Used by the bun preload and the native framework.
  *  Besides the CapabilityStatement kinds: "restart", "sof.sql" (a method or field of a class server), "admin.x", "ext.x". */
-export function unmet(need: string, caps: Capabilities, admin: Record<string, unknown>, ext: Record<string, unknown> = {}, server?: object): string | null {
+export function unmet(need: string, caps: Capabilities, admin: object, ext: Record<string, unknown> = {}, server?: object): string | null {
   const kind = need.split(":")[0];
   if (!need.includes(":")) {
-    if (kind.startsWith("admin.")) return typeof admin[kind.slice(6)] === "function" ? null : `server has no ${kind}`;
+    if (kind.startsWith("admin.")) return typeof Reflect.get(admin, kind.slice(6)) === "function" ? null : `server has no ${kind}`;
     if (kind.startsWith("ext.")) {   // "ext.sof" or "ext.sof.sql"
       const [name, fn] = kind.slice(4).split(".");
       const e = ext[name] as Record<string, unknown> | undefined;
@@ -189,8 +192,8 @@ export function unmet(need: string, caps: Capabilities, admin: Record<string, un
       return fn && typeof e[fn] !== "function" ? `server has no ${kind}` : null;
     }
     if (server) { // class servers: "restart", "sof", "sof.sql"
-      let v: any = server;
-      for (const part of kind.split(".")) v = v?.[part];
+      let v: unknown = server;
+      for (const part of kind.split(".")) v = isObject(v) ? v[part] : undefined;
       return v == null ? `server has no ${kind}` : null;
     }
   }

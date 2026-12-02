@@ -35,6 +35,17 @@ test("parse", () => {
   expect(parseFeature("instantiates:http://x.org/CapabilityStatement/a")).toMatchObject({ type: undefined, ref: "http://x.org/CapabilityStatement/a" });
 });
 
+test("metadata parser narrows unknown JSON, keeping valid declarations", () => {
+  const caps = parseCaps({ fhirVersion: 4, rest: [null, { interaction: {}, operation: [1, { name: "$export" }],
+    resource: [{ type: "Patient", interaction: [null, { code: 5 }, { code: "read" }] }], searchParam: [{ name: "_id" }] }] });
+  expect(caps.fhirVersion).toBeUndefined();
+  expect(caps.operations).toEqual(["export"]);
+  expect(caps.interactions.Patient).toEqual(["read"]);
+  expect(caps.searchParams.Patient).toEqual(["_id"]);
+  expect(checkFeature("interaction:Patient.read", caps).answer).toBe("yes");
+  expect(checkFeature("interaction:Patient.read", parseCaps(null)).answer).toBe("no");
+});
+
 test("interaction", () => {
   expect(a("interaction:Patient.create")).toBe("yes");
   expect(a("interaction:Patient.patch")).toBe("no");

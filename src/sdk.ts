@@ -12,13 +12,13 @@
 // `server` is the server under test, injected by the fhirtone preload. `requires()` skips a test or a
 // describe when the server lacks a capability and records why, so the report says "unsupported: …".
 import { describe as bunDescribe, test as bunTest } from "bun:test";
-import type { LegacyServer, ServerDef, ServerEnv, SuiteDef } from "./types";
+import type { LegacyServer, ServerDef, ServerEnv } from "./types";
 import type { FHIRServer } from "./server";
 export { FHIRServer, FHIRError, resolve } from "./server";
 export { ComposeServer } from "./compose-server";
-export type { FHIRResponse, StartOpts, ImportResult, SearchParams, RequestOpts } from "./server";
+export type { Bundle, FHIRResponse, StartOpts, ImportResult, SearchParams, RequestOpts } from "./server";
 export type * from "./types";
-export { Unsupported, SetupError, cases } from "./suite";
+export { Unsupported, SetupError, cases, defineSuite } from "./suite";
 export type { TestSuite, TestDef, FixtureDef, TestCtx } from "./suite";
 export type { Gen } from "./gen";
 export { match } from "./match";
@@ -70,4 +70,3 @@ export function requires(...needs: string[]): { test: TestLike; it: TestLike; de
 }
 
 export function defineServer(def: ServerDef | ((env: ServerEnv) => ServerDef)) { return def; }
-export function defineSuite<T extends SuiteDef>(def: T) { return def; }

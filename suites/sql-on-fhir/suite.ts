@@ -6,7 +6,8 @@
 // all ids starting "ftsof-", so the views only see our rows even on a server full of other data.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cases, type TestCtx, type TestSuite } from "fhirtone";
+import { cases, defineSuite, type TestCtx } from "fhirtone";
+import { ids, json, list, ndjson, object, rows, string, type Row } from "./json";
 
 const U = "http://fhirtone.dev/sof";
 const VD = "ViewDefinition/ftsof-patients";
@@ -22,24 +23,29 @@ async function runPost(ctx: TestCtx, parameter: unknown[], headers: Record<strin
   const r = await ctx.server.fetch("$sql-run", { method: "POST", body: JSON.stringify(P(parameter)), headers: { accept: "*/*", ...headers } });
   return { status: r.status, headers: r.headers, text: await r.text() };
 }
-const json = (t: string) => { try { return JSON.parse(t); } catch { return undefined; } };
-const ndjson = (t: string) => t.split("\n").filter(l => l.trim()).map(l => JSON.parse(l));
-const ids = (rows: { id: string }[]) => rows.map(r => r.id).sort();
 
 // ------------------------------------------------------------------ engine tests (shared JSON test suite)
 
-interface EngineCase { title: string; tags?: string[]; view: any; expect?: any[]; expectColumns?: string[]; expectError?: boolean }
+function engineCase(t: Row) {
+  if (t.expectError !== undefined && typeof t.expectError !== "boolean") throw new Error("Expected boolean expectError");
+  return {
+    title: string(t.title), tags: list(t.tags ?? []).map(string), view: object(t.view),
+    expect: rows(t.expect ?? []), expectColumns: t.expectColumns === undefined ? undefined : list(t.expectColumns).map(string),
+    expectError: t.expectError,
+  };
+}
 const engineDir = join(import.meta.dir, "engine");
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const engineRows = readdirSync(engineDir).filter(f => f.endsWith(".json")).sort().flatMap(f => {
-  const file = JSON.parse(readFileSync(join(engineDir, f), "utf8")) as { title: string; resources: any[]; tests: EngineCase[]; fhirVersion?: string[] };
-  return file.tests.map(t => ({ id: `${f.replace(/\.json$/, "")}.${slug(t.title)}`, group: file.title, resources: file.resources, t }));
+  const file = object(json(readFileSync(join(engineDir, f), "utf8")));
+  const group = string(file.title), resources = rows(file.resources);
+  return rows(file.tests).map(engineCase).map(t => ({ id: `${f.replace(/\.json$/, "")}.${slug(t.title)}`, group, resources, t }));
 });
 
 /** Rows compared as sets: order is not part of the result (the shared runner sorts too). */
-const canon = (rows: any[]) => rows.map(r => JSON.stringify(Object.fromEntries(Object.entries(r).sort(([a], [b]) => a.localeCompare(b))))).sort();
+const canon = (rows: Row[]) => rows.map(r => JSON.stringify(Object.fromEntries(Object.entries(r).sort(([a], [b]) => a.localeCompare(b))))).sort();
 
-export default {
+export default defineSuite({
   title: "SQL on FHIR v2 — $sql-run / $sql-export",
   spec: { canonical: "http://hl7.org/fhir/uv/sql-on-fhir", version: "3.0.0-ballot" },
   config: { safe: [/\/\$sql-run(\?|$)/] }, // $sql-run is a safe operation even over POST
@@ -71,11 +77,12 @@ export default {
       features: ["op:sql-run"],
       readOnly: true,
       test: async ctx => {
-        const cs = ctx.ok(await ctx.server.capabilities());
-        const op = cs.rest.flatMap((r: any) => r.operation ?? []).find((o: any) => /^\$?sql-run$/.test(o.name));
+        const cs = object(ctx.ok(await ctx.server.capabilities()));
+        const op = rows(cs.rest).flatMap(r => rows(r.operation ?? [])).find(o => typeof o.name === "string" && /^\$?sql-run$/.test(o.name));
+        const definition = string(op?.definition).split("|")[0];
         const guide = "http://hl7.org/fhir/uv/sql-on-fhir/OperationDefinition/SQLRun";
-        if (op.definition.split("|")[0] === guide) return;
-        const r = await ctx.server.search("OperationDefinition", { url: op.definition.split("|")[0] });
+        if (definition === guide) return;
+        const r = await ctx.server.search("OperationDefinition", { url: definition });
         ctx.match(r, { status: 200, body: { entry: ctx.is.contains({ resource: { base: new RegExp(`^${guide}`) } }) } });
       },
     },
@@ -224,7 +231,7 @@ export default {
       },
     },
     ...cases("format", [
-      { id: "json", ct: /application\/json/, check: (t: string) => JSON.parse(t).length === 3 },
+      { id: "json", ct: /application\/json/, check: (t: string) => rows(json(t)).length === 3 },
       { id: "ndjson", ct: /application\/x-ndjson/, check: (t: string) => ndjson(t).length === 3 },
       { id: "csv", ct: /text\/csv/, check: (t: string) => t.trim().split(/\r?\n/).length === 4 && /^id,gender,birth_date$/.test(t.split(/\r?\n/)[0]) },
     ], {
@@ -279,9 +286,9 @@ export default {
       test: async ctx => {
         const r = await run(ctx, [["subjectReference", VD], ["_format", "csv"]], { accept: "application/fhir+json" });
         if (r.status === 406) return;
-        const b = json(r.text);
+        const b = object(json(r.text));
         ctx.match({ status: r.status, body: b }, { status: 200, body: { resourceType: "Binary", contentType: /text\/csv/, data: ctx.is.String } });
-        ctx.expect(atob(b.data).split(/\r?\n/)[0]).toBe("id,gender,birth_date");
+        ctx.expect(atob(string(b.data)).split(/\r?\n/)[0]).toBe("id,gender,birth_date");
       },
     },
 
@@ -344,7 +351,7 @@ export default {
           status: 404,
           body: { issue: ctx.is.every({ expression: ctx.is.Array }) },
         });
-        ctx.expect(json(r.text).issue.length).toBeGreaterThanOrEqual(2);
+        ctx.expect(list(object(json(r.text)).issue).length).toBeGreaterThanOrEqual(2);
       },
     },
     "limit": {
@@ -371,10 +378,9 @@ export default {
       features: ["op:sql-export"], fixtures: ["data"],
       timeoutMs: 60_000,
       test: async ctx => {
-        const m = await exportJob(ctx, [subject("patients", VD), { name: "_format", valueCode: "csv" }]);
-        const out = m.parameter.filter((p: any) => p.name === "output");
-        ctx.expect(out).toHaveLength(1);
-        const loc = out[0].part.find((p: any) => p.name === "location").valueUri;
+        const outputs = await exportJob(ctx, [subject("patients", VD), { name: "_format", valueCode: "csv" }]);
+        ctx.expect(outputs).toHaveLength(1);
+        const loc = outputPart(outputs[0], "location", "valueUri");
         const file = await ctx.server.fetch(loc, { headers: { accept: "*/*" } });
         ctx.match(file, { status: 200, headers: { "content-type": /text\/csv/ } });
         ctx.expect((await file.text()).trim().split(/\r?\n/)[0]).toBe("id,gender,birth_date");
@@ -385,8 +391,8 @@ export default {
       features: ["op:sql-export"], fixtures: ["data"],
       timeoutMs: 60_000,
       test: async ctx => {
-        const m = await exportJob(ctx, [subject("patients", VD)], { accept: "text/csv, application/fhir+json" });
-        const loc = m.parameter.find((p: any) => p.name === "output").part.find((p: any) => p.name === "location").valueUri;
+        const outputs = await exportJob(ctx, [subject("patients", VD)], { accept: "text/csv, application/fhir+json" });
+        const loc = outputPart(outputs[0], "location", "valueUri");
         const file = await ctx.server.fetch(loc, { headers: { accept: "*/*" } });
         ctx.expect(ndjson(await file.text())).toHaveLength(3);
       },
@@ -396,8 +402,8 @@ export default {
       features: ["op:sql-export"], fixtures: ["data"],
       timeoutMs: 60_000,
       test: async ctx => {
-        const m = await exportJob(ctx, [subject("pts_a", VD), subject("counts", "Library/ftsof-count")]);
-        const names = m.parameter.filter((p: any) => p.name === "output").map((o: any) => o.part.find((p: any) => p.name === "name").valueString).sort();
+        const outputs = await exportJob(ctx, [subject("pts_a", VD), subject("counts", "Library/ftsof-count")]);
+        const names = outputs.map(o => outputPart(o, "name", "valueString")).sort();
         ctx.expect(names).toEqual(["counts", "pts_a"]);
       },
     },
@@ -406,8 +412,8 @@ export default {
       features: ["op:sql-export"], fixtures: ["data"],
       timeoutMs: 60_000,
       test: async ctx => {
-        const m = await exportJob(ctx, [subject("obs", "ViewDefinition/ftsof-obs"), { name: "patient", valueReference: { reference: "Patient/ftsof-p2" } }]);
-        const loc = m.parameter.find((p: any) => p.name === "output").part.find((p: any) => p.name === "location").valueUri;
+        const outputs = await exportJob(ctx, [subject("obs", "ViewDefinition/ftsof-obs"), { name: "patient", valueReference: { reference: "Patient/ftsof-p2" } }]);
+        const loc = outputPart(outputs[0], "location", "valueUri");
         const rows = ndjson(await (await ctx.server.fetch(loc, { headers: { accept: "*/*" } })).text());
         ctx.expect(ids(rows)).toEqual(["ftsof-o2", "ftsof-o3"]);
       },
@@ -458,7 +464,7 @@ export default {
       test: async ctx => {
         const k = await ctx.server.fetch("$sql-export", { method: "POST", headers: { prefer: "respond-async" }, body: JSON.stringify(P([subject("x", VD)])) });
         ctx.match(k, { status: 202, headers: { "content-location": ctx.is.String } });
-        const status = k.headers.get("content-location")!;
+        const status = string(k.headers.get("content-location"));
         const d = await ctx.server.fetch(status, { method: "DELETE" });
         ctx.expect([200, 202, 204]).toContain(d.status);
         ctx.match(await ctx.server.fetch(status), { status: 404 });
@@ -468,7 +474,7 @@ export default {
     // ---------------------------------------------------------------- the ViewDefinition engine, through $sql-run
     ...cases("engine", engineRows, {
       title: r => `${r.group}: ${r.t.title}`,
-      tags: r => ["engine", ...(r.t.tags ?? [])],
+      tags: r => ["engine", ...r.t.tags],
       features: ["op:sql-run"],
       readOnly: true,
       test: r => async ctx => {
@@ -483,17 +489,17 @@ export default {
           return;
         }
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        const rows = json(res.text) as any[];
+        const actual = rows(json(res.text));
         if (r.t.expectColumns) {
           // column order is only defined for formats with a header: check it on CSV
           const csv = await runPost(ctx, [{ name: "subjectResource", resource: view }, ...r.resources.map(x => ({ name: "resource", resource: x })), { name: "_format", valueCode: "csv" }]);
           ctx.expect(csv.text.split(/\r?\n/)[0].split(","), "CSV header").toEqual(r.t.expectColumns);
         }
-        ctx.expect(canon(rows)).toEqual(canon(r.t.expect ?? []));
+        ctx.expect(canon(actual)).toEqual(canon(r.t.expect));
       },
     }),
   },
-} satisfies TestSuite;
+});
 
 // ------------------------------------------------------------------ $sql-export helpers
 
@@ -501,18 +507,23 @@ function subject(name: string, ref: string) {
   return { name: "subject", part: [{ name: "name", valueString: name }, { name: "subjectReference", valueReference: { reference: ref } }] };
 }
 
-/** Kick off, poll until 303, follow to the manifest. Returns the manifest Parameters. */
+function outputPart(output: Row | undefined, part: string, field: string) {
+  const p = rows(output?.part).find(p => p.name === part);
+  return string(p?.[field]);
+}
+
+/** Kick off, poll until 303, follow to the manifest. Returns its output parameters. */
 async function exportJob(ctx: TestCtx, parameter: unknown[], headers: Record<string, string> = {}) {
   const k = await ctx.server.fetch("$sql-export", { method: "POST", headers: { prefer: "respond-async", ...headers }, body: JSON.stringify(P(parameter)) });
   ctx.match(k, { status: 202, headers: { "content-location": ctx.is.String } });
-  const status = k.headers.get("content-location")!;
+  const status = string(k.headers.get("content-location"));
   const done = await ctx.eventually(async () => {
     const s = await ctx.server.fetch(status, { redirect: "manual" });
     if (s.status === 202) throw new Error("still 202");
     return s;
   }, { timeoutMs: 50_000, everyMs: 300 });
   ctx.match(done, { status: 303, headers: { location: ctx.is.String } });
-  const m = await ctx.server.fetch(done.headers.get("location")!);
+  const m = await ctx.server.request("GET", string(done.headers.get("location")));
   ctx.match(m, { status: 200, body: { resourceType: "Parameters", parameter: ctx.is.contains({ name: "status", valueCode: "completed" }) } });
-  return (m as any).body;
+  return rows(object(ctx.ok(m)).parameter).filter(p => p.name === "output");
 }

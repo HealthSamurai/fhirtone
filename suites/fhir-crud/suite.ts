@@ -7,12 +7,12 @@
 //   ctx.gen     — test data: ctx.gen.patient({ gender: "male" }) → a valid Patient, unique per run
 //   fixtures: ["patient"] → ctx.fixtures.patient — data prepared once per server (fixtures below).
 //                           Tests never pass data to each other; a broken fixture makes its tests "error".
-//   ctx.ok(r)   — body of a 2xx response, otherwise "error" (setup broke, not the checked behaviour)
-import { cases, type TestSuite } from "fhirtone";
+//   ctx.ok(r)   — non-null body of a 2xx response, otherwise "error" (setup broke, not the checked behaviour)
+import { cases, defineSuite } from "fhirtone";
 
 const representation = { headers: { Prefer: "return=representation" } };
 
-export default {
+export default defineSuite({
   title: "FHIR R4 RESTful API — create / read / update / delete / history",
   spec: { canonical: "http://hl7.org/fhir/R4/http.html", version: "4.0.1" },
 
@@ -30,15 +30,20 @@ export default {
       resources: { v1: { resourceType: "Patient", name: [{ family: "CrudVersioned" }], gender: "female" } },
       setup: async ctx => {
         const v1 = ctx.resources.v1;
+        const versionId = v1.meta?.versionId;
+        if (!versionId) throw new Error("Expected meta.versionId on the first Patient version");
         const v2 = ctx.ok(await ctx.server.update({ ...v1, gender: "male" }, representation));
-        return { v1, v2 };
+        return { v1, v2, versionId };
       },
     },
 
     // A patient that was deleted: ctx.fixtures.deleted.pt
     deleted: {
       resources: { pt: { resourceType: "Patient", name: [{ family: "CrudDeleted" }] } },
-      setup: async ctx => { ctx.ok(await ctx.server.delete("Patient", ctx.resources.pt.id!)); },
+      setup: async ctx => {
+        const r = await ctx.server.delete("Patient", ctx.resources.pt.id);
+        ctx.match(r, { status: (s: number) => s >= 200 && s < 300 });
+      },
     },
 
     // Resources as data: created in this order; "@pt" becomes "Patient/<id the server gave>".
@@ -72,10 +77,12 @@ export default {
       fixtures: ["patient"],
       test: async ctx => {
         const { pt } = ctx.fixtures.patient;
+        const versionId = pt.meta?.versionId;
+        if (!versionId) throw new Error("Expected meta.versionId on the fixture Patient");
         const r = await ctx.server.read("Patient", pt.id);
         ctx.match(r, {
           status: 200,
-          headers: { etag: `#${pt.meta.versionId}` },
+          headers: { etag: `#${versionId}` },
           body: { id: pt.id, name: [{ family: "CrudRead" }], birthDate: "1990-02-03" },
         });
       },
@@ -86,8 +93,10 @@ export default {
       features: ["interaction:Patient.update"],
       test: async ctx => {
         const pt = ctx.ok(await ctx.server.create(ctx.gen.patient(), representation));
-        const r = await ctx.server.update({ ...pt, gender: "male" }, representation);
-        ctx.match(r, { status: 200, body: { gender: "male", meta: { versionId: (v: string) => v !== pt.meta.versionId } } });
+        const oldVersion = pt.meta?.versionId;
+        if (!pt.id || !oldVersion) throw new Error("Expected id and meta.versionId on the created Patient");
+        const r = await ctx.server.update({ ...pt, id: pt.id, gender: "male" }, representation);
+        ctx.match(r, { status: 200, body: { gender: "male", meta: { versionId: (v: unknown) => typeof v === "string" && v !== oldVersion } } });
       },
     },
 
@@ -97,9 +106,9 @@ export default {
       readOnly: true,
       fixtures: ["versioned"],
       test: async ctx => {
-        const { v1 } = ctx.fixtures.versioned;
-        const r = await ctx.server.vread("Patient", v1.id, v1.meta.versionId);
-        ctx.match(r, { status: 200, body: { gender: "female", meta: { versionId: v1.meta.versionId } } });
+        const { v1, versionId } = ctx.fixtures.versioned;
+        const r = await ctx.server.vread("Patient", v1.id, versionId);
+        ctx.match(r, { status: 200, body: { gender: "female", meta: { versionId } } });
       },
     },
 
@@ -119,8 +128,8 @@ export default {
       features: ["interaction:Patient.update", "caps:Patient.versioning=versioned-update"],
       fixtures: ["versioned"],
       test: async ctx => {
-        const { v1 } = ctx.fixtures.versioned;
-        const r = await ctx.server.update({ ...v1, gender: "other" }, { headers: { "If-Match": `W/"${v1.meta.versionId}"` } });
+        const { v1, versionId } = ctx.fixtures.versioned;
+        const r = await ctx.server.update({ ...v1, gender: "other" }, { headers: { "If-Match": `W/"${versionId}"` } });
         ctx.match(r, { status: 412 });
       },
     },
@@ -130,6 +139,7 @@ export default {
       features: ["interaction:Patient.delete"],
       test: async ctx => {
         const pt = ctx.ok(await ctx.server.create(ctx.gen.patient(), representation));
+        if (!pt.id) throw new Error("Expected an id on the created Patient");
         const r = await ctx.server.delete("Patient", pt.id);
         ctx.match(r, { status: { $enum: [200, 204] } });
       },
@@ -209,16 +219,22 @@ export default {
       features: ["interaction:transaction"],
       test: async ctx => {
         const pt = ctx.gen.patient();
-        const bundle: any = ctx.gen.transaction([pt]);
-        const ptUrl = bundle.entry[0].fullUrl;
-        bundle.entry.push({ resource: ctx.gen.observation({ subject: ptUrl }), request: { method: "POST", url: "Observation" } });
-        const r = await ctx.server.transaction(bundle);
-        ctx.expect(r.status).toBe(200);
-        ctx.expect(r.body.type).toBe("transaction-response");
+        const bundle = ctx.gen.transaction([pt]);
+        const obsEntry = {
+          resource: ctx.gen.observation({ subject: bundle.entry[0].fullUrl }),
+          request: { method: "POST", url: "Observation" },
+        };
+        const r = await ctx.server.transaction({ ...bundle, entry: [...bundle.entry, obsEntry] });
+        ctx.match(r, { status: 200, body: { type: "transaction-response" } });
+        const patientLocation = r.body?.entry?.[0]?.response?.location;
+        const obsLocation = r.body?.entry?.[1]?.response?.location;
+        if (typeof patientLocation !== "string" || typeof obsLocation !== "string") {
+          throw new Error("Expected locations for the Patient and Observation in the transaction response");
+        }
         const ref = (loc: string) => loc.replace(/^.*?\/?([A-Z][A-Za-z]+\/[^/]+)(\/_history.*)?$/, "$1"); // "Patient/123"
-        const [obsType, obsId] = ref(r.body.entry[1].response.location).split("/");
+        const [obsType, obsId] = ref(obsLocation).split("/");
         const obs = ctx.ok(await ctx.server.read(obsType, obsId));
-        ctx.expect(obs.subject.reference).toBe(ref(r.body.entry[0].response.location));
+        ctx.match(obs, { subject: { reference: ref(patientLocation) } });
       },
     },
 
@@ -238,13 +254,13 @@ export default {
       features: ["interaction:Patient.history-type"],
       fixtures: ["empty-patients"],
       test: async ctx => {
-        ctx.ok(await ctx.server.create(ctx.gen.patient()));
-        ctx.ok(await ctx.server.create(ctx.gen.patient()));
+        for (let i = 0; i < 2; i++) {
+          const created = await ctx.server.create(ctx.gen.patient());
+          ctx.match(created, { status: (s: number) => s >= 200 && s < 300 });
+        }
         const r = await ctx.server.history("Patient");
-        ctx.expect(r.status).toBe(200);
-        ctx.expect(r.body.type).toBe("history");
-        ctx.expect(r.body.entry.length).toBe(2);
+        ctx.match(r, { status: 200, body: { type: "history", entry: { $length: 2 } } });
       },
     },
   },
-} satisfies TestSuite;
+});

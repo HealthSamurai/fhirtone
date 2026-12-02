@@ -1,6 +1,6 @@
-import type { TestSuite } from "fhirtone";
+import { defineSuite } from "fhirtone";
 
-export default {
+export default defineSuite({
   title: "Import linked R4 resources with stable ids",
   fixtures: { linked: { import: ["data.ndjson"] } },
   tests: {
@@ -19,4 +19,4 @@ export default {
       }),
     },
   },
-} satisfies TestSuite;
+});

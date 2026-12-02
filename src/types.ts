@@ -34,7 +34,7 @@ export interface Res {
   status: number;
   headers: Headers;
   body: string;
-  json<T = any>(): T;
+  json<T = unknown>(): T;
 }
 export interface CallOpts {
   headers?: Record<string, string>;
@@ -55,7 +55,10 @@ export interface Http {
   callDELETE(path: string, opts?: CallOpts): Promise<Res>;
 }
 
-export type Resource = { resourceType: string; id?: string; [k: string]: unknown };
+export type ResourceMeta = { versionId?: string; lastUpdated?: string; [k: string]: unknown };
+export type Resource = { resourceType: string; id?: string; meta?: ResourceMeta; [k: string]: unknown };
+/** A persisted resource with a known logical id. Servers need not return metadata. */
+export type Stored<R extends Resource = Resource> = R & Pick<Resource, "meta" | "resourceType"> & { id: string };
 
 /** Things the FHIR spec does not standardise. Every method optional. */
 export interface ServerAdmin {
@@ -117,7 +120,7 @@ export interface Capabilities {
   searchParams: Record<string, string[]>;   // "Patient" → ["family","gender",…]
   operations: string[];
   /** The CapabilityStatement itself — features (src/caps.ts) read it directly. */
-  cs?: any;
+  cs?: unknown;
 }
 
 /** What a test sees as `server` for a legacy defineServer() server. */

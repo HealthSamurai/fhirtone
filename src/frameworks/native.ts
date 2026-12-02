@@ -13,7 +13,7 @@ import { match, explain } from "../match";
 class MatchError extends Error { name = "MatchError"; }
 import { SetupError, Unsupported, type FixtureDef, type TestCtx, type TestDef, type TestSuite } from "../suite";
 import type { FHIRServer, FHIRResponse } from "../server";
-import type { Cell, Exchange, Framework, PlannedTest, Result, Resource, Suite } from "../types";
+import type { Cell, Exchange, Framework, PlannedTest, Result, Resource, Stored, Suite } from "../types";
 
 interface Flat { id: string; features: string[]; def: TestDef }
 
@@ -96,7 +96,7 @@ export const nativeFramework: Framework = {
     // A cell has one generator: fixtures and tests must not restart its counter.
     const gen = makeGen(crypto.randomUUID());
     /** ctx for one test or fixture; its server records calls into `ex`. */
-    const makeCtx = (ex: Exchange[], fixtures: Record<string, unknown>, signal: AbortSignal, notes: string[], data: Record<string, any>, audit?: (method: string, url: string) => void): TestCtx => {
+    const makeCtx = (ex: Exchange[], fixtures: Record<string, unknown>, signal: AbortSignal, notes: string[], data: Record<string, unknown>, audit?: (method: string, url: string) => void): TestCtx => {
       const s = Object.create(server) as FHIRServer;
       const raw = fhirDefaults(recordFetch((input, init) => {
         audit?.((init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase(), input instanceof Request ? input.url : String(input));
@@ -109,8 +109,11 @@ export const nativeFramework: Framework = {
       s.fetch = def.config?.json === false ? raw : withJsonBody(raw);
       return {
         server: s, expect, fixtures, signal, is, gen,
-        ok<T>(r: FHIRResponse): T {
-          if (r.status >= 200 && r.status < 300) return r.body as T;
+        ok<T>(r: FHIRResponse<T>): T {
+          if (r.status >= 200 && r.status < 300) {
+            if (r.body === null) throw new SetupError(`HTTP ${r.status}: expected a JSON response body`);
+            return r.body;
+          }
           throw new SetupError(`${r.response?.url ?? ""} → ${r.status}${r.text ? ": " + r.text.slice(0, 300) : ""}`);
         },
         match(actual: unknown, pattern: unknown) {
@@ -126,12 +129,7 @@ export const nativeFramework: Framework = {
           }
         },
         data,
-        async file(path: string) {
-          const text = readFileSync(join(cell.suite.dir, path), "utf8");
-          if (path.endsWith(".ndjson")) return text.split("\n").filter(l => l.trim()).map(l => JSON.parse(l));
-          if (path.endsWith(".json")) return JSON.parse(text);
-          return text;
-        },
+        file: suiteFileReader(cell.suite.dir),
         log(msg: string, value?: unknown) { notes.push(value === undefined ? msg : `${msg} ${JSON.stringify(value)}`); },
       };
     };
@@ -139,7 +137,7 @@ export const nativeFramework: Framework = {
     type Out = { status: Result["status"]; value?: unknown; reason?: string; message?: string; ex?: Exchange[] };
 
     /** Call fn(ctx) with a timeout; ctx records HTTP calls into ex. */
-    const call = async (fn: (ctx: TestCtx) => unknown, fx: Record<string, unknown>, ex: Exchange[], notes: string[], ms: number, data: Record<string, any> = def.data ?? {}, audit?: (method: string, url: string) => void) => {
+    const call = async (fn: (ctx: TestCtx) => unknown, fx: Record<string, unknown>, ex: Exchange[], notes: string[], ms: number, data: Record<string, unknown> = def.data ?? {}, audit?: (method: string, url: string) => void) => {
       const ac = new AbortController();
       let timer: Timer | undefined;
       const timeout = new Promise<never>((_, rej) => { timer = setTimeout(() => { ac.abort(); rej(new Error(`timeout after ${ms} ms`)); }, ms); });
@@ -245,6 +243,20 @@ export const nativeFramework: Framework = {
   },
 };
 
+/** Parse fixture files at the IO boundary; JSON values have no implicit schema. */
+function suiteFileReader(dir: string): TestCtx["file"] {
+  function read(path: `${string}.ndjson`): Promise<unknown[]>;
+  function read(path: `${string}.${"txt" | "csv" | "sql" | "xml" | "md"}`): Promise<string>;
+  function read(path: string): Promise<unknown>;
+  async function read(path: string): Promise<unknown> {
+    const text = readFileSync(join(dir, path), "utf8");
+    if (path.endsWith(".ndjson")) return text.split("\n").filter(l => l.trim()).map((line): unknown => JSON.parse(line));
+    if (path.endsWith(".json")) return JSON.parse(text);
+    return text;
+  }
+  return read;
+}
+
 /** Response with `body` = parsed JSON (when the answer is JSON); the stream stays readable through r.json()/r.text(). */
 function withJsonBody(f: (i: RequestInfo | URL, init?: RequestInit) => Promise<Response>) {
   return async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -277,12 +289,20 @@ function fhirDefaults(f: (i: RequestInfo | URL, init?: RequestInit) => Promise<R
 async function runFixture(fx: FixtureDef, ctx: TestCtx, suiteDir: string): Promise<unknown> {
   if (fx.truncate?.length) await ctx.server.truncate(fx.truncate);
   if (fx.import?.length) await ctx.server.import(fx.import.map(f => /^(?:https?:|git\+)/.test(f) ? f : resolve(suiteDir, f)));
-  const created: Record<string, Resource> = {};
+  const created: Record<string, Stored> = {};
   for (const [key, res] of Object.entries(fx.resources ?? {})) {
     const body = resolveRefs(structuredClone(res), created, key);
     const r = await ctx.server.create(body, { headers: { Prefer: "return=representation" } });
     if (r.status < 200 || r.status >= 300) throw new SetupError(`resources.${key}: create ${body.resourceType} → ${r.status}${r.text ? ": " + r.text.slice(0, 300) : ""}`);
-    created[key] = r.body?.id ? r.body : ctx.ok(await ctx.server.read(body.resourceType, (r.headers.get("location") ?? "").replace(/\/_history.*$/, "").split("/").pop()!));
+    let saved = r.body;
+    if (!saved?.id) {
+      const id = (r.headers.get("location") ?? r.headers.get("content-location") ?? "").replace(/\/_history.*$/, "").split("/").pop();
+      if (!id) throw new SetupError(`resources.${key}: create returned neither an id nor a Location`);
+      saved = ctx.ok(await ctx.server.read(body.resourceType, id));
+    }
+    if (!saved || typeof saved.id !== "string" || !saved.id || saved.resourceType !== body.resourceType)
+      throw new SetupError(`resources.${key}: expected a stored ${body.resourceType} with an id`);
+    created[key] = { ...saved, id: saved.id };
   }
   if (!fx.setup) return created;
   const value = await fx.setup(Object.assign(ctx, { resources: created }));
