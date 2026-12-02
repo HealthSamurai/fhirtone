@@ -71,7 +71,7 @@ export const is = {
   }),
   /** Array or string of this length (a number or a predicate): entry: is.length(2). */
   length: (n: number | ((n: number) => boolean)) => comb(`length(${label(n)})`, (a, path, out) => {
-    const len = (a as { length?: unknown } | null)?.length;
+    const len = typeof a === "string" || Array.isArray(a) ? a.length : undefined;
     if (typeof len !== "number" || (typeof n === "number" ? len !== n : !n(len))) out.push({ path: path || "(root)", expected: `is.length(${label(n)})`, actual: a });
   }),
 };

@@ -22,7 +22,11 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 export function match(actual: unknown, pattern: Pattern, path = "", out: Mismatch[] = []): Mismatch[] {
   const miss = (expected: string) => { out.push({ path: path || "(root)", expected, actual }); return out; };
 
-  if (pattern instanceof RegExp) return typeof actual === "string" && pattern.test(actual) ? out : miss(String(pattern));
+  if (pattern instanceof RegExp) {
+    // A pattern is reusable: global and sticky regexps must not carry a cursor between matches.
+    const re = pattern.global || pattern.sticky ? new RegExp(pattern.source, pattern.flags) : pattern;
+    return typeof actual === "string" && re.test(actual) ? out : miss(String(pattern));
+  }
   if (typeof pattern === "function" && "matchAt" in pattern) { (pattern as Combinator).matchAt(actual, path, out); return out; }
   if (typeof pattern === "function") return (pattern as (v: unknown) => boolean)(actual) ? out : miss(show(pattern));
   if (typeof pattern === "string") {
@@ -50,8 +54,8 @@ export function match(actual: unknown, pattern: Pattern, path = "", out: Mismatc
     return out;
   }
   if ("$length" in p) {
-    const n = (actual as { length?: number } | null)?.length;
-    if (n !== p.$length) miss(`length ${p.$length}`);
+    const n = typeof actual === "string" || Array.isArray(actual) ? actual.length : undefined;
+    if (n === undefined || n !== p.$length) miss(`length ${p.$length}`);
     const { $length: _, ...rest } = p;
     return Object.keys(rest).length ? match(actual, rest, path, out) : out;
   }
