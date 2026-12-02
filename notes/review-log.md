@@ -9,3 +9,5 @@ Checks for each code change: `bun test src`, `tsc -p .`, and local sof-js runs o
 3. **Search pagination** — The resource helper silently returned partial lists after 100 pages and interpreted non-Bundles as empty search results. Require a searchset and fail on pagination loops or a next link beyond the limit (e77e81f). Rejected changing the default page limit without workload evidence.
 
 4. **Readiness** — A hung metadata fetch blocked the entire run past the startup deadline. Bound the probe and retry interval to the deadline and signal cancellation to the adapter (8189871). Rejected adding backoff knobs: they would not bound a stuck request.
+
+5. **Generated test data** — Every test and fixture reset the same counter, producing duplicate ids and patient names. Allocate one independently tagged generator per suite/server cell (71dc454); verified uniqueness across fixture, test and cell boundaries. Rejected adding new resource factories without a suite needing them.
