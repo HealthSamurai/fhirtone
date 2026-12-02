@@ -180,6 +180,8 @@ export interface Exchange {
   resBody?: string;
   ms: number;
   error?: string;
+  /** Where the call came from when not the test itself, e.g. "fixture patient". */
+  note?: string;
 }
 export interface RunInfo {
   runId: string;

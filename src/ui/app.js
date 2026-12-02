@@ -223,7 +223,7 @@ function callBlock(x, i, n, failed) {
   const cls = !x.status ? "bad" : x.status < 300 ? "ok" : x.status < 400 ? "redir" : "bad";
   const u = x.url.replace(/^https?:\/\/[^/]+/, "");
   const open = failed && i === n - 1;
-  return '<details class="call"' + (open ? " open" : "") + '><summary><span class="m">' + esc(x.method) + '</span><span class="u" title="' + esc(x.url) + '">' + esc(u) + '</span>' +
+  return '<details class="call"' + (open ? " open" : "") + '><summary>' + (x.note ? '<span class="note">' + esc(x.note) + '</span>' : '') + '<span class="m">' + esc(x.method) + '</span><span class="u" title="' + esc(x.url) + '">' + esc(u) + '</span>' +
     '<span class="s ' + cls + '">' + esc(x.status ?? "no response") + '</span><span class="mute mono">' + x.ms + ' ms</span></summary>' +
     '<div class="io"><div><h4>Request</h4><pre class="hd">' + hdrs(x.reqHeaders) + '</pre><pre>' + (x.reqBody ? pretty(x.reqBody) : '<span class="mute">(no body)</span>') + '</pre></div>' +
     '<div><h4>Response</h4>' + (x.error ? '<pre style="color:var(--fail)">' + esc(x.error) + '</pre>' : '<pre class="hd">' + hdrs(x.resHeaders) + '</pre><pre>' + pretty(x.resBody) + '</pre>') + '</div></div></details>';

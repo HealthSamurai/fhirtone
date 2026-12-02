@@ -69,11 +69,11 @@ export const nativeFramework: Framework = {
     };
 
     /** ctx for one test or fixture; its server records calls into `ex`. */
-    const makeCtx = (ex: Exchange[], deps: Record<string, unknown>, signal: AbortSignal, notes: string[]): TestCtx => {
+    const makeCtx = (ex: Exchange[], fixtures: Record<string, unknown>, signal: AbortSignal, notes: string[]): TestCtx => {
       const s = Object.create(server) as FHIRServer;
       s.fetch = recordFetch(server.fetch.bind(server), x => { if (ex.length < 200) ex.push(x); });
       return {
-        server: s, expect, deps, signal, gen: makeGen(`${cell.runId}-${cell.server.id}`.replace(/[^A-Za-z0-9-]/g, "").slice(-24)),
+        server: s, expect, fixtures, signal, gen: makeGen(`${cell.runId}-${cell.server.id}`.replace(/[^A-Za-z0-9-]/g, "").slice(-24)),
         ok<T>(r: FHIRResponse): T {
           if (r.status >= 200 && r.status < 300) return r.body as T;
           throw new SetupError(`${r.response?.url ?? ""} → ${r.status}${r.text ? ": " + r.text.slice(0, 300) : ""}`);
@@ -97,51 +97,82 @@ export const nativeFramework: Framework = {
       };
     };
 
-    /** Run a test or fixture once per server (memoized in `done`): deps first, then features, then the function. */
-    const runOne = async (id: string, stack: string[] = []): Promise<{ status: Result["status"]; value?: unknown; reason?: string }> => {
+    type Out = { status: Result["status"]; value?: unknown; reason?: string; message?: string; ex?: Exchange[] };
+
+    /** Call fn(ctx) with a timeout; ctx records HTTP calls into ex. */
+    const call = async (fn: (ctx: TestCtx) => unknown, fx: Record<string, unknown>, ex: Exchange[], notes: string[], ms: number) => {
+      const ac = new AbortController();
+      let timer: Timer | undefined;
+      const timeout = new Promise<never>((_, rej) => { timer = setTimeout(() => { ac.abort(); rej(new Error(`timeout after ${ms} ms`)); }, ms); });
+      try { return await Promise.race([Promise.resolve(fn(makeCtx(ex, fx, ac.signal, notes))), timeout]); }
+      finally { clearTimeout(timer); }
+    };
+
+    /** Set up the listed fixtures (each once per server). Returns their values, or why a test cannot run. */
+    const fixturesFor = async (keys: string[], stack: string[], ex: Exchange[]): Promise<{ values: Record<string, unknown> } | { blocked: Out }> => {
+      const values: Record<string, unknown> = {};
+      for (const k of keys) {
+        const r = await setupFixture(k, stack);
+        // the fixture's calls go first in the test's report, marked as setup
+        for (const x of r.ex ?? []) if (ex.length < 200) ex.push({ ...x, note: x.note ?? `fixture ${k}` });
+        if (r.status !== "pass") return { blocked: { status: r.status === "unsupported" ? "unsupported" : "error", reason: `fixture ${k}: ${r.reason ?? r.status}`, message: r.message } };
+        values[k] = r.value;
+      }
+      return { values };
+    };
+
+    const fixtureDone = new Map<string, Promise<Out>>();
+    const setupFixture = (key: string, stack: string[]): Promise<Out> => {
+      if (stack.includes(key)) return Promise.resolve({ status: "error", reason: `fixture cycle: ${[...stack, key].join(" → ")}` });
+      const have = fixtureDone.get(key);
+      if (have) return have;
+      const p = (async (): Promise<Out> => {
+        const fx = fixtures[key];
+        if (!fx) return { status: "error", reason: `no fixture "${key}" in this suite` };
+        const ex: Exchange[] = [];
+        try {
+          const why = missing(fx.features ?? []);
+          if (why) return { status: "unsupported", reason: why };
+          const got = await fixturesFor(fx.fixtures ?? [], [...stack, key], ex);
+          if ("blocked" in got) return { ...got.blocked, ex };
+          return { status: "pass", value: await call(ctx => runFixture(fx, ctx), got.values, ex, [], 60_000), ex };
+        } catch (e) {
+          const err = e as Error;
+          return e instanceof Unsupported ? { status: "unsupported", reason: err.message, ex } : { status: "error", reason: err.message, message: err.stack, ex };
+        }
+      })();
+      fixtureDone.set(key, p);
+      return p;
+    };
+
+    /** Run a test once per server (memoized): `after` tests first, then features, fixtures, the test itself. */
+    const runOne = async (id: string, stack: string[] = []): Promise<Out> => {
       const have = done.get(id);
       if (have) return have;
-      if (stack.includes(id)) throw new SetupError(`dependency cycle: ${[...stack, id].join(" → ")}`);
+      if (stack.includes(id)) throw new SetupError(`"after" cycle: ${[...stack, id].join(" → ")}`);
       const t = byId.get(id);
-      const fx: FixtureDef | undefined = fixtures[id];
-      if (!t && !fx) throw new SetupError(`unknown dependency "${id}"`);
+      if (!t) throw new SetupError(`after: no test "${id}" in this suite`);
+      for (const a of t.def.after ?? []) await runOne(a, [...stack, id]);
       const t0 = performance.now();
       const ex: Exchange[] = [];
       const notes: string[] = [];
-      let out: { status: Result["status"]; value?: unknown; reason?: string; message?: string };
+      let out: Out;
       try {
-        for (const a of t?.def.after ?? []) await runOne(a, [...stack, id]);
-        const depIds = (t ? t.def.deps : fx!.deps) ?? [];
-        const deps: Record<string, unknown> = {};
-        let blocked: string | undefined;
-        for (const d of depIds) {
-          const r = await runOne(d, [...stack, id]);
-          if (r.status !== "pass") { blocked = `needs ${d}, which is ${r.status}${r.reason ? ` (${r.reason})` : ""}`; break; }
-          deps[d] = r.value;
-        }
-        const why = blocked ? null : missing(t ? t.features : fx!.features ?? []);
-        if (blocked) out = { status: "skip", reason: blocked };
-        else if (why) out = { status: "unsupported", reason: why };
+        const why = missing(t.features);
+        if (why) out = { status: "unsupported", reason: why };
         else {
-          const ac = new AbortController();
-          const ms = t?.def.timeoutMs ?? 30_000;
-          let timer: Timer | undefined;
-          const timeout = new Promise<never>((_, rej) => { timer = setTimeout(() => { ac.abort(); rej(new Error(`timeout after ${ms} ms`)); }, ms); });
-          const ctx = makeCtx(ex, deps, ac.signal, notes);
-          try {
-            const value = await Promise.race([Promise.resolve(t ? t.def.test(ctx) : runFixture(fx!, ctx)), timeout]);
-            out = { status: "pass", value };
-          } finally { clearTimeout(timer); }
+          const got = await fixturesFor(t.def.fixtures ?? [], [], ex);
+          out = "blocked" in got ? got.blocked
+            : { status: "pass", value: await call(ctx => t.def.test(ctx), got.values, ex, notes, t.def.timeoutMs ?? 30_000) };
         }
       } catch (e) {
         const err = e as Error;
         out = e instanceof Unsupported ? { status: "unsupported", reason: err.message }
           : e instanceof SetupError ? { status: "error", reason: err.message, message: err.stack }
-          : fx ? { status: "error", reason: `fixture ${id}: ${err.message}`, message: err.stack }
           : { status: "fail", message: cleanStack(err) };
       }
       done.set(id, out);
-      if (t) {
+      {
         const r: Result = {
           suite: cell.suite.id, server: cell.server.id, test: id, status: out.status, reason: out.reason,
           message: [out.message, ...notes].filter(Boolean).join("\n") || undefined,

@@ -130,3 +130,4 @@ a.cell:hover{border-color:#9db8ff}
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:22px}
 .opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:8px 0;cursor:pointer}
 .opt:hover{border-color:#b9c2d3}.opt input{margin-top:4px}.opt .t{font-weight:700}.opt .d{color:var(--mute);font-size:13px}
+.call .note{font-size:11px;color:#888;background:#f3f3f3;border-radius:3px;padding:0 5px;margin-right:6px}

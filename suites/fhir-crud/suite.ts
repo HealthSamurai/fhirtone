@@ -4,8 +4,8 @@
 //   ctx.match   — Aidbox Matcho-style partial match: ctx.match(r, { status: 200, body: { id: "present?" } })
 //   ctx.expect  — bun's expect, for anything else
 //   ctx.gen     — test data: ctx.gen.patient({ gender: "male" }) → a valid Patient, unique per run
-//   ctx.deps.X  — what test or fixture X returned (X listed in deps runs first; if it did not pass → skip)
-//   after: [X]  — run after X whatever its result (order only)
+//   fixtures: ["patient"] → ctx.fixtures.patient — data prepared once per server (fixtures below).
+//                           Tests never pass data to each other; a broken fixture makes its tests "error".
 //   ctx.ok(r)   — body of a 2xx response, otherwise "error" (setup broke, not the checked behaviour)
 import type { TestSuite } from "fhirtone";
 
@@ -18,6 +18,27 @@ export default {
   fixtures: {
     // An empty Patient table: for tests that count what is there.
     "empty-patients": { truncate: ["Patient"] },
+
+    // One patient, as created by the server: ctx.fixtures.patient.pt
+    patient: {
+      resources: { pt: { resourceType: "Patient", name: [{ family: "CrudRead", given: ["Test"] }], gender: "female", birthDate: "1990-02-03" } },
+    },
+
+    // A patient with two versions: ctx.fixtures.versioned.v1 / .v2
+    versioned: {
+      resources: { v1: { resourceType: "Patient", name: [{ family: "CrudVersioned" }], gender: "female" } },
+      setup: async ctx => {
+        const v1 = ctx.resources.v1;
+        const v2 = ctx.ok(await ctx.server.update({ ...v1, gender: "male" }, representation));
+        return { v1, v2 };
+      },
+    },
+
+    // A patient that was deleted: ctx.fixtures.deleted.pt
+    deleted: {
+      resources: { pt: { resourceType: "Patient", name: [{ family: "CrudDeleted" }] } },
+      setup: async ctx => { ctx.ok(await ctx.server.delete("Patient", ctx.resources.pt.id!)); },
+    },
 
     // Resources as data: created in this order; "@pt" becomes "Patient/<id the server gave>".
     chart: {
@@ -40,21 +61,20 @@ export default {
           headers: { location: `#Patient/${r.body?.id}` },
           body: { resourceType: "Patient", id: "not-blank?", meta: { versionId: "present?", lastUpdated: "present?" } },
         });
-        return r.body;                      // → ctx.deps.create in the tests below
       },
     },
 
     read: {
       title: "[http-read] read returns 200 and the same content",
       features: ["interaction:Patient.read"],
-      deps: ["create"],
+      fixtures: ["patient"],
       test: async ctx => {
-        const pt = ctx.deps.create;
+        const { pt } = ctx.fixtures.patient;
         const r = await ctx.server.read("Patient", pt.id);
         ctx.match(r, {
           status: 200,
           headers: { etag: `#${pt.meta.versionId}` },
-          body: { id: pt.id, name: [{ family: pt.name[0].family }], birthDate: pt.birthDate },
+          body: { id: pt.id, name: [{ family: "CrudRead" }], birthDate: "1990-02-03" },
         });
       },
     },
@@ -62,35 +82,30 @@ export default {
     update: {
       title: "[http-update] update returns 200 and increments versionId",
       features: ["interaction:Patient.update"],
-      deps: ["create"],
       test: async ctx => {
-        const pt = ctx.deps.create;
-        const r = await ctx.server.update(ctx.gen.patient({ id: pt.id, gender: "male" }), representation);
-        ctx.expect(r.status).toBe(200);
-        ctx.expect(r.body.gender).toBe("male");
-        ctx.expect(r.body.meta.versionId).not.toBe(pt.meta.versionId);
-        return r.body;
+        const pt = ctx.ok(await ctx.server.create(ctx.gen.patient(), representation));
+        const r = await ctx.server.update({ ...pt, gender: "male" }, representation);
+        ctx.match(r, { status: 200, body: { gender: "male", meta: { versionId: (v: string) => v !== pt.meta.versionId } } });
       },
     },
 
     vread: {
       title: "[http-vread] vread returns the first version",
       features: ["interaction:Patient.vread"],
-      deps: ["create", "update"],
+      fixtures: ["versioned"],
       test: async ctx => {
-        const pt = ctx.deps.create;
-        const r = await ctx.server.vread("Patient", pt.id, pt.meta.versionId);
-        ctx.expect(r.status).toBe(200);
-        ctx.expect(r.body.gender).toBe("female");
+        const { v1 } = ctx.fixtures.versioned;
+        const r = await ctx.server.vread("Patient", v1.id, v1.meta.versionId);
+        ctx.match(r, { status: 200, body: { gender: "female", meta: { versionId: v1.meta.versionId } } });
       },
     },
 
     "instance-history": {
       title: "[http-history] instance history lists both versions",
       features: ["interaction:Patient.history-instance"],
-      deps: ["create", "update"],
+      fixtures: ["versioned"],
       test: async ctx => {
-        const r = await ctx.server.history("Patient", ctx.deps.create.id);
+        const r = await ctx.server.history("Patient", ctx.fixtures.versioned.v1.id);
         ctx.match(r, { status: 200, body: { resourceType: "Bundle", type: "history", entry: { $length: 2 } } });
       },
     },
@@ -98,32 +113,31 @@ export default {
     "stale-if-match": {
       title: "[http-concurrency] update with a stale If-Match is 412",
       features: ["interaction:Patient.update"],
-      deps: ["create", "update"],
+      fixtures: ["versioned"],
       test: async ctx => {
-        const pt = ctx.deps.create;
-        const r = await ctx.server.update(ctx.gen.patient({ id: pt.id }), { headers: { "If-Match": `W/"${pt.meta.versionId}"` } });
-        ctx.expect(r.status).toBe(412);
+        const { v1 } = ctx.fixtures.versioned;
+        const r = await ctx.server.update({ ...v1, gender: "other" }, { headers: { "If-Match": `W/"${v1.meta.versionId}"` } });
+        ctx.match(r, { status: 412 });
       },
     },
 
     delete: {
       title: "[http-delete] delete returns 200 or 204",
       features: ["interaction:Patient.delete"],
-      deps: ["create"],
-      after: ["vread", "instance-history", "stale-if-match"],   // they read it; their result does not matter here
       test: async ctx => {
-        const r = await ctx.server.delete("Patient", ctx.deps.create.id);
-        ctx.expect([200, 204]).toContain(r.status);
+        const pt = ctx.ok(await ctx.server.create(ctx.gen.patient(), representation));
+        const r = await ctx.server.delete("Patient", pt.id);
+        ctx.match(r, { status: { $enum: [200, 204] } });
       },
     },
 
     "read-deleted": {
       title: "[http-delete] read after delete is 410 Gone",
-      features: ["interaction:Patient.read"],
-      deps: ["create", "delete"],
+      features: ["interaction:Patient.read", "interaction:Patient.delete"],
+      fixtures: ["deleted"],
       test: async ctx => {
-        const r = await ctx.server.read("Patient", ctx.deps.create.id);
-        ctx.expect(r.status).toBe(410);
+        const r = await ctx.server.read("Patient", ctx.fixtures.deleted.pt.id);
+        ctx.match(r, { status: 410 });
       },
     },
 
@@ -204,9 +218,9 @@ export default {
     "read-references": {
       title: "[http-read] references are stored as written",
       features: ["interaction:Observation.read"],
-      deps: ["chart"],
+      fixtures: ["chart"],
       test: async ctx => {
-        const { pt, enc, hr } = ctx.deps.chart;
+        const { pt, enc, hr } = ctx.fixtures.chart;
         const r = await ctx.server.read("Observation", hr.id);
         ctx.match(r, { status: 200, body: { subject: { reference: `Patient/${pt.id}` }, encounter: { reference: `Encounter/${enc.id}` } } });
       },
@@ -215,7 +229,7 @@ export default {
     "type-history": {
       title: "[http-history] _history on a type lists exactly what was written",
       features: ["interaction:Patient.history-type"],
-      deps: ["empty-patients"],
+      fixtures: ["empty-patients"],
       test: async ctx => {
         ctx.ok(await ctx.server.create(ctx.gen.patient()));
         ctx.ok(await ctx.server.create(ctx.gen.patient()));

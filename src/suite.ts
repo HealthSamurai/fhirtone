@@ -1,5 +1,5 @@
 // Native fhirtone suites: a suite is a plain object, a test is an object with metadata and a function.
-// Everything a test needs comes in one parameter — the server, expect, helpers and the results of its deps.
+// Everything a test needs comes in one parameter — the server, expect, helpers and the fixtures it asked for.
 // No globals, no preload, no Proxy: the runner calls test({ server, … }) for each server in one process.
 //
 //   export default {
@@ -7,8 +7,8 @@
 //     tests: {
 //       create: { title: "create returns 201", features: ["interaction:Patient.create"],
 //                 test: async (ctx) => { const r = await ctx.server.create(p); ctx.expect(r.status).toBe(201); return r.body; } },
-//       read:   { title: "read returns 200", deps: ["create"],
-//                 test: async (ctx) => { ctx.expect((await ctx.server.read("Patient", ctx.deps.create.id)).status).toBe(200); } },
+//       read:   { title: "read returns 200", fixtures: ["patient"],
+//                 test: async (ctx) => { ctx.expect((await ctx.server.read("Patient", ctx.fixtures.patient.pt.id)).status).toBe(200); } },
 //     },
 //   } satisfies TestSuite;
 import type { expect as bunExpect } from "bun:test";
@@ -38,8 +38,8 @@ export interface TestCtx {
   log(msg: string, value?: unknown): void;
   /** Aborted when the test times out. */
   signal: AbortSignal;
-  /** What the tests and fixtures listed in `deps` returned, by their id: ctx.deps.create */
-  deps: Record<string, any>;
+  /** The fixtures listed in `fixtures`, by key: ctx.fixtures.patient.pt */
+  fixtures: Record<string, any>;
 }
 
 export interface TestDef {
@@ -50,10 +50,10 @@ export interface TestDef {
   /** The requirement in the spec this test checks, e.g. "http.html#create". */
   spec?: string;
   tags?: string[];
-  /** Ids of tests or fixtures that must run first; what they returned is in ctx.deps.<id>.
-   *  A dep that did not pass → this test is "skip" with the reason. */
-  deps?: string[];
-  /** Ids of tests that must run first, whatever their result (order only, nothing passed in). */
+  /** Keys of fixtures this test needs; they are set up first (once per server) and come in ctx.fixtures.<key>.
+   *  A fixture that failed → this test is "error"; unsupported → "unsupported". Tests never pass data to each other. */
+  fixtures?: string[];
+  /** Ids of tests that must run first, whatever their result (order only, nothing is passed). */
   after?: string[];
   /** Default 30 s. */
   timeoutMs?: number;
@@ -64,12 +64,13 @@ export interface TestDef {
  *  Steps, in this order, each optional:
  *    truncate  — delete all resources of these types first
  *    resources — create these resources, in key order. A reference "@key" points to an earlier one and is
- *                replaced with "Type/<id the server gave>". Created resources come back by key: ctx.deps.<fixture>.<key>
+ *                replaced with "Type/<id the server gave>". Created resources come back by key: ctx.fixtures.<fixture>.<key>
  *    setup     — any code; it sees the created resources in ctx.resources. Its return value (if any) is the result. */
 export interface FixtureDef {
   title?: string;
   features?: string[];
-  deps?: string[];
+  /** Other fixtures this one builds on; in ctx.fixtures. */
+  fixtures?: string[];
   truncate?: string[];
   resources?: Record<string, Resource>;
   setup?(ctx: TestCtx & { resources: Record<string, Resource> }): unknown | Promise<unknown>;
