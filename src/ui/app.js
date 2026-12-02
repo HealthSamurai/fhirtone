@@ -34,6 +34,7 @@ async function route() {
   liveBadge();
   window.scrollTo(0, 0);
   if (p === "/" || p === "/results") return showResults();
+  if (p.startsWith("/server/")) return showServer(decodeURIComponent(p.slice(8)));
   if (p === "/test") return showTest();
   if (p === "/runs") return showRuns();
   if (p === "/new") return showNew();
@@ -58,7 +59,7 @@ async function showResults() {
   const pick = pickOf().join(",");
   const d = await api("/api/results?pick=" + encodeURIComponent(pick));
   S.res = d;
-  $("main").innerHTML = '<div class="eyebrow">Conformance report</div><h1>Specification coverage</h1><p class="sub">Pass rates by specification section. Select a section to inspect its tests.</p><div id="spec"></div><details class="card"><summary>Compare run versions</summary><div class="picker" id="cols"></div></details>';
+  $("main").innerHTML = '<div class="eyebrow">Conformance report</div><h1>Specification coverage</h1><p class="sub">Passes / applicable tests (passed, failed or errored). Multi-anchor tests appear in each cited section. Select a section to inspect its tests.</p><div id="spec"></div><details class="card"><summary>Compare run versions</summary><div class="picker" id="cols"></div></details>';
   drawSpec(d); drawCols();
 }
 
@@ -70,7 +71,7 @@ function drawCols() {
     const any = Object.values(c.cells)[0] || {};
     const sel = '<select onchange="setPick(S.res.cols.map((c,j)=>j===' + i + '?this.value:c.key))"><option value="' + esc(c.server) + '"' + (c.runId ? "" : " selected") + '>latest of every suite</option>' +
       (d.versions[c.server] || []).map(v => '<option value="' + esc(c.server + "@" + v.runId) + '"' + (c.runId === v.runId ? " selected" : "") + '>run ' + esc(vlabel(v)) + '</option>').join("") + '</select>';
-    return '<div class="colcard"><div class="top"><b>' + esc(c.server) + '</b><span class="mute">' + esc([any.software, any.softwareVersion].filter(Boolean).join(" ") || "") + '</span>' +
+    return '<div class="colcard"><div class="top"><b>' + link('/server/'+encodeURIComponent(c.server),esc(c.server)) + '</b><span class="mute">' + esc([any.software, any.softwareVersion].filter(Boolean).join(" ") || "") + '</span>' +
       '<button class="x" title="remove column" onclick="setPick(S.res.cols.map(c=>c.key).filter((_,j)=>j!==' + i + '))">×</button></div>' + sel +
       '<div class="counts">' + countsLine(colCounts(c)) + '</div></div>';
   };
@@ -255,3 +256,16 @@ async function showNew() {
 }
 
 route();
+
+async function showServer(id) {
+  const d = await api('/api/server/'+encodeURIComponent(id));
+  if (d.error) { $('main').innerHTML='<h1>Server not found</h1>'+link('/results','View recorded servers'); return; }
+  const total = c => Object.values(c).reduce((a,b)=>a+b,0);
+  $('main').innerHTML=`<div class="eyebrow">Server report</div><h1>${esc(id)}</h1><p>${link('/results?'+new URLSearchParams({server:id}),'Explore specification coverage →')}</p>
+  <section class="card"><h2>Latest results</h2><p>${total(d.totals)} outcomes · latest run of each of ${d.suites.length} suites</p>${countsLine(d.totals)}${bar(d.totals,total(d.totals))}</section>
+  <section class="card"><h2>Not supported</h2>${d.reasons.length?'<ul>'+d.reasons.map(([why,n])=>`<li><strong>${n}</strong> · ${esc(why)}</li>`).join('')+'</ul>':'No unsupported tests.'}</section>
+  <section class="card"><h2>Failures and errors</h2>${d.failures.length?'<ul>'+d.failures.map(r=>`<li>${esc(r.status)} · ${link('/test?'+new URLSearchParams({suite:r.suite,test:r.test,pick:id+'@'+r.runId}),esc(r.suite+' / '+r.test))}</li>`).join('')+'</ul>':'No failures or errors.'}</section>
+  <section class="card"><h2>Run history</h2><p>Newest first. Each rate covers only the suites in that run.</p><div class="scroll-x"><table class="spec-table"><thead><tr><th>Run</th><th>Version</th><th>Suites</th><th>Pass rate</th><th>Outcomes</th></tr></thead><tbody>${d.history.map(r=>`<tr><th>${link('/run/'+encodeURIComponent(r.runId),esc(fmtT(r.at)))}</th><td>${esc(r.version)}</td><td>${esc(r.suites.join(', '))}</td><td>${applicableRate(r.counts)}${bar(r.counts,total(r.counts))}</td><td>${countsLine(r.counts)}</td></tr>`).join('')}</tbody></table></div></section>`;
+}
+
+function applicableRate(c){const n=(c.pass||0)+(c.fail||0)+(c.error||0);return n?Math.round(100*(c.pass||0)/n)+'%':'—';}

@@ -6,6 +6,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { PAGE } from "./page";
+import { serverCard } from "./server-card";
 import { project } from "./project";
 import { openStore } from "../store";
 
@@ -133,8 +134,9 @@ Bun.serve({
   async fetch(req) {
     const url = new URL(req.url);
     const p = url.pathname;
-    if (p === "/" || p === "/results" || p === "/runs" || p === "/new" || p === "/test" || p.startsWith("/run/")) return new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8" } });
+    if (p === "/" || p === "/results" || p === "/runs" || p === "/new" || p === "/test" || p.startsWith("/server/") || p.startsWith("/run/")) return new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8" } });
     if (["/app.js", "/spec.js", "/app.css"].includes(p)) return new Response(Bun.file(join(import.meta.dir, p.slice(1))), { headers: { "content-type": p.endsWith(".js") ? "text/javascript" : "text/css", "cache-control": "no-cache" } });
+    if (p.startsWith("/api/server/")) { const d = await serverCard(store, decodeURIComponent(p.slice(12))); return d ? json(d) : json({error:"Server not found"},404); }
     if (p === "/api/catalog") return json(await catalog());
     if (p === "/api/runs" && req.method === "GET") return json(await listRuns());
     if (p === "/api/results") return json(await results((url.searchParams.get("pick") ?? "").split(",").filter(Boolean)));

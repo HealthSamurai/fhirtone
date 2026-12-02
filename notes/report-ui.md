@@ -11,4 +11,4 @@ Baseline: [Chrome captures](../docs/report-ui/screenshots/) (`before-results`, `
 | `/new` | `/api/catalog`, POST `/api/runs` | Keep registry-based launch and explain local source mode. |
 | `file://…/report.html` | Same projection restricted to one stored run; inline compact evidence | Reuse the section renderer and test evidence formatter, no fetch or remote assets. |
 
-Use recorded metadata rather than loading suite source at report time. A pass rate means passes / recorded outcomes (including unsupported); no records is not a zero. Validate outbound links, escape text, bound and redact embedded evidence, tolerate individual bad records. Benchmark collapsed DOM separately from the size of the store.
+Use recorded metadata rather than loading suite source at report time. Pass rate means passes / applicable outcomes (pass, fail, error); unsupported and skipped counts stay separate. Multi-anchor tests count in every cited section, never twice in suite/server totals. Validate outbound links, escape text, bound and redact embedded evidence, tolerate individual bad records. Benchmark collapsed DOM separately from the size of the store.
