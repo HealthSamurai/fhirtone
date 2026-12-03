@@ -7,6 +7,16 @@ import { registerSdk } from "./sdk-module";
 
 registerSdk(); // "fhirtone" in suites and servers = this SDK, even before node_modules/fhirtone exists
 
+// A user error (no suite, a name defined twice, a bad flag) prints its message, not a stack of the bundle.
+// FHIRTONE_DEBUG=1 shows the stack.
+const fatal = (e: unknown) => {
+  console.error(`fhirtone: ${e instanceof Error ? e.message : String(e)}`);
+  if (process.env.FHIRTONE_DEBUG && e instanceof Error) console.error(e.stack);
+  process.exit(1);
+};
+process.on("uncaughtException", fatal);
+process.on("unhandledRejection", fatal);
+
 const args = process.argv.slice(2);
 const cmd = args.shift();
 const flag = (n: string) => {
@@ -108,10 +118,12 @@ if (!sources.length) sources.push(".");
 
 if (cmd === "plan" || cmd === "caps") {
   const against = flag("against"), cov = flag("coverage");
-  const { discover, resolveSource } = await import("./sources");
+  const { discover, findSuite, noSuiteError, npmSuiteSources, resolveSource } = await import("./sources");
   const R = await import("./requirements");
   const srcs = [];
   for (const s of [...new Set(sources)]) srcs.push(await resolveSource(s, baseDir, join(outDir, "..", "cache")));
+  const npm = npmSuiteSources(baseDir);
+  srcs.push(...npm.sources);
   const found = await discover(srcs, sv => ({ dir: sv.dir, runId: "plan", log: m => console.error(m), http: () => { throw new Error("no http while planning"); } }));
   const targetStatement = async (id: string) => {
     const sv = found.servers.find(s => s.id === id);
@@ -135,8 +147,8 @@ if (cmd === "plan" || cmd === "caps") {
   let targetCaps: import("./types").Capabilities | undefined;
   for (const a of args) {
     const [id, only] = a.split("#");
-    const base = found.suites.find(s => s.id === id);
-    if (!base) { console.error(`no suite "${id}"`); process.exit(1); }
+    const base = findSuite(found.suites, id);
+    if (!base) { console.error(noSuiteError(id, found.suites, npm.missing).message); process.exit(1); }
     const suite = { ...base, only: only?.split(",") };
     if (cmd === "plan") {
       const tests = await R.planOf(suite);
@@ -168,7 +180,9 @@ if (cmd === "plan" || cmd === "caps") {
 const { run } = await import("./run");
 if (cmd === "ls") { console.log("ls needs a registry (--registry or config.registry)"); process.exit(1); }
 const store = await openStore(storeFlag ?? config.store, baseDir, outDir);
-const r = await run({ sources, baseDir, outDir, suites: args, servers, runId, store });
+let r: Awaited<ReturnType<typeof run>>;
+try { r = await run({ sources, baseDir, outDir, suites: args, servers, runId, store }); }
+catch (e) { await store.close?.(); fatal(e); throw e; }
 await store.close?.();
 const c = (s: string) => r.results.filter(x => x.status === s).length;
 console.log(`\n${r.results.length} results: ${c("pass")} pass, ${c("fail")} fail, ${c("unsupported")} unsupported, ${c("error")} error`);

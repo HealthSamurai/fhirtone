@@ -3,7 +3,7 @@
 //   <source>/fhirtone/servers/<id>/server.ts
 //   or <source>/suites/<id>, <source>/servers/<id> (this monorepo)
 import { isServerClass } from "./server";
-import { existsSync, lstatSync, mkdirSync, readdirSync, symlinkSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, symlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { $ } from "bun";
 import type { Server, ServerDef, ServerEnv, SourceInfo, Suite, SuiteDef } from "./types";
@@ -44,6 +44,42 @@ export async function resolveSource(spec: string, baseDir: string, cacheDir: str
   return { spec, dir, sha, dirty };
 }
 
+/** Suite packages installed as direct dependencies of the project at baseDir: each `dependencies` /
+ *  `devDependencies` entry of <baseDir>/package.json whose node_modules/<name>/package.json has a
+ *  "fhirtone" key. Only reads node_modules — nothing is downloaded; `npm install` / `bun add` does that.
+ *  Returns the sources and the declared names that are not installed (for error messages). */
+export function npmSuiteSources(baseDir: string): { sources: SourceInfo[]; missing: string[] } {
+  const f = join(baseDir, "package.json");
+  if (!existsSync(f)) return { sources: [], missing: [] };
+  const pkg = JSON.parse(readFileSync(f, "utf8"));
+  const names = [...new Set([...Object.keys(pkg.dependencies ?? {}), ...Object.keys(pkg.devDependencies ?? {})])].sort();
+  const sources: SourceInfo[] = [], missing: string[] = [];
+  for (const name of names) {
+    if (name === "fhirtone") continue;
+    const dir = join(baseDir, "node_modules", name);
+    const pf = join(dir, "package.json");
+    if (!existsSync(pf)) { missing.push(name); continue; }
+    const dep = JSON.parse(readFileSync(pf, "utf8"));
+    if (!dep.fhirtone || typeof dep.fhirtone !== "object") continue;
+    sources.push({ spec: `npm:${name}@${dep.version ?? "?"}`, dir: realpathSync(dir), package: name });
+  }
+  return { sources, missing };
+}
+
+/** Suite id of an npm package: its name without the scope, "@fhirtone/smoke" → "smoke". */
+export const packageSuiteId = (name: string) => name.replace(/^@[^/]+\//, "");
+
+/** Find a suite by what the user typed: its id ("smoke") or its npm package name ("@fhirtone/smoke"). */
+export const findSuite = <S extends { id: string; source: SourceInfo }>(suites: S[], name: string) =>
+  suites.find(s => s.id === name || (!!s.source.package && s.source.package === name));
+
+/** "no suite X" with what is available, so a typo or a missing `npm install` is obvious. */
+export function noSuiteError(name: string, suites: { id: string; source: SourceInfo }[], missing: string[] = []) {
+  const have = suites.map(s => s.source.package ? `${s.id} (${s.source.package})` : s.id).join(", ") || "none";
+  const notInstalled = missing.length ? `; declared in package.json but not installed: ${missing.join(", ")} — run npm install` : "";
+  return new Error(`no suite "${name}" in the sources or installed packages (available: ${have}${notInstalled})`);
+}
+
 const subdirs = (d: string) => existsSync(d) ? readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort() : [];
 
 const layout = (dir: string, kind: string): [string, string][] =>
@@ -53,16 +89,25 @@ export async function discover(sources: SourceInfo[], env: (server: Server) => S
   const suites: Suite[] = [];
   const servers: Server[] = [];
   const seen = new Map<string, string>();
-  const claim = (kind: string, id: string, src: SourceInfo) => {
+  const where = (src: SourceInfo, dir: string) => src.package ? `npm package ${src.package} (${dir})` : `source ${src.spec} (${dir})`;
+  const claim = (kind: string, id: string, src: SourceInfo, dir: string) => {
     const k = `${kind}:${id}`;
-    if (seen.has(k)) throw new Error(`${kind} "${id}" is defined twice: in ${seen.get(k)} and in ${src.spec}`);
-    seen.set(k, src.spec);
+    if (seen.has(k)) throw new Error(`${kind} "${id}" is defined twice: in ${seen.get(k)} and in ${where(src, dir)}. `
+      + `${kind === "suite" ? "Suite" : "Server"} ids must be unique across sources and installed packages: `
+      + `remove one from fhirtone.config.ts sources${kind === "suite" ? " or from package.json dependencies" : ""}.`);
+    seen.set(k, where(src, dir));
   };
   for (const src of sources) {
+    if (src.package) {  // an installed npm suite package: the package itself is the suite
+      const id = packageSuiteId(src.package);
+      claim("suite", id, src, src.dir);
+      suites.push({ ...loadSuitePackage(src.dir, id), source: src });
+      continue;
+    }
     // fhirtone/suites/<id> in any repo; suites/<id> at the root of the fhirtone monorepo
     for (const [root, id] of layout(src.dir, "suites")) {
       const dir = join(root, id);
-      claim("suite", id, src);
+      claim("suite", id, src, dir);
       if (existsSync(join(dir, "package.json"))) { suites.push({ ...loadSuitePackage(dir, id), source: src }); continue; }
       // Legacy single-file suite: suite.ts with a test map (native) or bun:test files around it.
       const f = join(dir, "suite.ts");
@@ -73,7 +118,7 @@ export async function discover(sources: SourceInfo[], env: (server: Server) => S
       const dir = join(root, id);
       const f = join(dir, "server.ts");
       if (!existsSync(f)) continue;
-      claim("server", id, src);
+      claim("server", id, src, dir);
       const server: Server = { id, dir, source: src, def: undefined as unknown as ServerDef };
       const exp = (await import(f)).default;
       if (isServerClass(exp)) {

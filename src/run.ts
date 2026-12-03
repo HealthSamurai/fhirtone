@@ -7,7 +7,7 @@ import { makeHttp } from "./http";
 import { parseCaps, readCaps } from "./caps";
 import { withClassServer } from "./class-server";
 import { carryFields } from "./server";
-import { discover, resolveSource } from "./sources";
+import { discover, findSuite, noSuiteError, npmSuiteSources, resolveSource } from "./sources";
 import { renderMatrix } from "./report";
 import { bunFramework } from "./frameworks/bun";
 import { load as loadUnits, nativeFramework } from "./frameworks/native";
@@ -66,6 +66,8 @@ export async function run(o: RunOpts) {
   const sources: SourceInfo[] = [];
   for (const s of [...new Set(o.sources)]) sources.push(  // several registry entries may live in one repo
     await resolveSource(s, o.baseDir, join(o.outDir, "..", "cache")));
+  const npm = npmSuiteSources(o.baseDir);
+  sources.push(...npm.sources);
   const { suites: allSuites, servers: allServers } = await discover(sources, server => ({
     dir: server.dir, runId, log: m => log(`[${server.id}] ${m}`),
     http: () => { if (!urls.has(server.id)) throw new Error(`${server.id}: http() before start`); return makeHttp(urls.get(server.id)!, server.def.headers); },
@@ -73,9 +75,12 @@ export async function run(o: RunOpts) {
   // "fhir-r4#crud/read,crud/vread" → suite fhir-r4, only those tests; "fhir-r4#search" → one case (docs/design.md §18)
   const only = new Map<string, string[]>();
   for (const s of o.suites ?? []) { const [id, tests] = s.split("#"); if (tests) only.set(id, [...(only.get(id) ?? []), ...tests.split(",")]); }
-  const wanted = (o.suites ?? []).map(s => s.split("#")[0]);
+  for (const name of (o.suites ?? []).map(s => s.split("#")[0])) if (!findSuite(allSuites, name)) throw noSuiteError(name, allSuites, npm.missing);
+  const ids = new Map<string, string>();  // what the user typed → suite id ("@fhirtone/smoke" → "smoke")
+  for (const s of o.suites ?? []) { const name = s.split("#")[0]; ids.set(name, findSuite(allSuites, name)!.id); }
+  for (const [name, id] of ids) if (name !== id && only.has(name)) { only.set(id, [...(only.get(id) ?? []), ...only.get(name)!]); only.delete(name); }
+  const wanted = [...new Set(ids.values())];
   const suites = allSuites.filter(s => !wanted.length || wanted.includes(s.id)).map(s => only.has(s.id) ? { ...s, only: only.get(s.id) } : s);
-  for (const id of wanted) if (!allSuites.some(s => s.id === id)) throw new Error(`no suite "${id}" in the sources`);
   for (const s of suites) if (s.only && s.framework !== "native") throw new Error(`suite ${s.id}: "#test" works only for native suites`);
   const servers = allServers.filter(s => !o.servers?.length || o.servers.includes(s.id));
   for (const id of o.servers ?? []) if (!servers.some(s => s.id === id)) throw new Error(`no server "${id}" in the sources`);

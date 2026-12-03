@@ -8,6 +8,8 @@ export interface SourceInfo {
   dir: string;           // local directory after resolution
   sha?: string;          // git commit
   dirty?: boolean;       // uncommitted changes in a path source
+  /** An installed npm suite package: "@fhirtone/smoke@1.0.0". Its dir is the package itself. */
+  package?: string;
 }
 
 // ---------- Suite ----------
