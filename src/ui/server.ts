@@ -7,13 +7,14 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { reportJson } from "./privacy";
 import { PAGE } from "./page";
+import { cliCommand } from "../self";
+import { ASSETS } from "./assets";
 import { serverCard } from "./server-card";
 import { project } from "./project";
 import { openStore } from "../store";
 
 const argv = process.argv.slice(2);
 const flag = (n: string) => { const i = argv.indexOf(`--${n}`); return i < 0 ? undefined : argv[i + 1]; };
-const ROOT = resolve(import.meta.dir, "../..");
 const configPath = resolve(flag("config") ?? process.env.FHIRTONE_CONFIG ?? "fhirtone.config.ts");
 const baseDir = dirname(configPath);
 const config = existsSync(configPath) ? (await import(configPath)).default : {};
@@ -21,7 +22,6 @@ const outDir = resolve(baseDir, config.out ?? ".fhirtone/reports");
 const port = Number(flag("port") ?? process.env.PORT ?? 4790);
 const host = flag("host") ?? "127.0.0.1";
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("Invalid --port");
-const CLI = join(ROOT, "src/cli.ts");
 
 const readJson = (p: string, d: any = null) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return d; } };
 const safeId = (id: string) => /^[\w.-]+$/.test(id) ? id : null;
@@ -63,7 +63,7 @@ function startRun(body: { suites?: string[]; servers?: string[] }) {
   const runId = new Date().toISOString().replace(/[:.]/g, "-");
   const args = ["run", ...(body.suites ?? []), "--config", configPath, "--run-id", runId];
   if (body.servers?.length) args.push("--server", body.servers.join(","));
-  const p = Bun.spawn([process.execPath, CLI, ...args], { cwd: baseDir, stdout: "ignore", stderr: "ignore", env: process.env });
+  const p = Bun.spawn([...cliCommand(), ...args], { cwd: baseDir, stdout: "ignore", stderr: "ignore", env: process.env });
   live.set(runId, p);
   p.exited.then(() => live.delete(runId));
   return runId;
@@ -150,7 +150,7 @@ const ui = Bun.serve({
       if(!found)return notFound();
     }
     if (p === "/" || p === "/results" || p === "/runs" || p === "/new" || p === "/test" || resource) return new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8" } });
-    if (["/app.js", "/shared.js", "/spec.js", "/app.css"].includes(p)) return new Response(Bun.file(join(import.meta.dir, p.slice(1))), { headers: { "content-type": p.endsWith(".js") ? "text/javascript" : "text/css", "cache-control": "no-cache" } });
+    if (["/app.js", "/shared.js", "/spec.js", "/app.css"].includes(p)) return new Response(ASSETS[p.slice(1) as keyof typeof ASSETS], { headers: { "content-type": p.endsWith(".js") ? "text/javascript" : "text/css", "cache-control": "no-cache" } });
     if (p.startsWith("/api/server/")) { const d = await serverCard(store, decodeURIComponent(p.slice(12))); return d ? json(d) : json({error:"Server not found"},404); }
     if (p === "/api/catalog") return json(await catalog());
     if (p === "/api/runs" && req.method === "GET") return json(await listRuns());

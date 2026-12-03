@@ -30,6 +30,16 @@ HAPI_URL=http://localhost:18090/fhir AIDBOX_URL=http://localhost:18080/fhir \
 
 Only run write suites against disposable data: tests create, update and delete resources.
 
+### Single binary
+
+`bun run build` compiles fhirtone into one executable, `dist/fhirtone` (about 90 MB, Bun included); `bun run build:all` also builds `dist/fhirtone-<os>-<arch>` for Linux, macOS and Windows. The binary needs neither Bun nor `node_modules`: suites and servers still `import … from "fhirtone"`, and the binary resolves that import itself. bun:test suites also run, because the binary runs as Bun for `bun test`.
+
+```sh
+bun run build
+./dist/fhirtone new suite my-suite && ./dist/fhirtone new case my-suite basics
+HAPI_URL=http://localhost:18090/fhir ./dist/fhirtone run my-suite --server hapi
+```
+
 ## What is inside
 
 | Suite | Cases | What it checks |

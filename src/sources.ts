@@ -8,11 +8,13 @@ import { join, resolve } from "node:path";
 import { $ } from "bun";
 import type { Server, ServerDef, ServerEnv, SourceInfo, Suite, SuiteDef } from "./types";
 import { loadSuitePackage } from "./suite-package";
+import { COMPILED } from "./self";
 
 const FHIRTONE_ROOT = resolve(import.meta.dir, "..");
 
 /** Suite and server code does `import … from "fhirtone"`: make that resolve to this fhirtone checkout. */
 function linkSdk(dir: string) {
+  if (COMPILED) return; // the binary resolves "fhirtone" itself (src/self.ts)
   const nm = join(dir, "node_modules");
   const link = join(nm, "fhirtone");
   try { lstatSync(link); return; } catch {}

@@ -3,6 +3,10 @@
 //
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { COMPILED } from "./self";
+import { registerSdk } from "./sdk-module";
+
+if (COMPILED) registerSdk();
 
 const args = process.argv.slice(2);
 const cmd = args.shift();

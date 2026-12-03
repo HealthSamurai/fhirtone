@@ -2,10 +2,10 @@
 // fhirtone runs `bun test` with its preload (injects `server`) and reads the JUnit report.
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { bunEnv, preloadPath } from "../self";
 import { anchorsOf, parseJUnit, type JCase } from "../junit";
 import type { Cell, Exchange, Framework, PlannedTest, Result, Suite } from "../types";
 
-const PRELOAD = resolve(import.meta.dir, "../preload.ts");
 const NO_MATCH = "__fhirtone_plan_only_matches_nothing__";
 
 // bun test prints "(pass) a > b > title [12.00ms]" per test as it finishes
@@ -29,9 +29,9 @@ async function bunTest(suite: Suite, workDir: string, cellJson: object, extra: s
   const cellFile = join(workDir, "cell.json");
   const junit = join(workDir, "junit.xml");
   writeFileSync(cellFile, JSON.stringify(cellJson));
-  const p = Bun.spawn([process.execPath, "test", "--preload", PRELOAD, "--reporter=junit", `--reporter-outfile=${junit}`, ...extra, ...(suite.tests ?? ["."])], {
+  const p = Bun.spawn([process.execPath, "test", "--preload", await preloadPath(), "--reporter=junit", `--reporter-outfile=${junit}`, ...extra, ...(suite.tests ?? ["."])], {
     cwd: suite.dir,
-    env: { ...process.env, FHIRTONE_CELL: cellFile },
+    env: { ...process.env, ...bunEnv(), FHIRTONE_CELL: cellFile },
     stdout: "pipe", stderr: "pipe",
   });
   // "::fhirtone-ex <n>" (from preload's afterEach) comes right before the "(pass|fail) name" line of that test
