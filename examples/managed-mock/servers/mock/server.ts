@@ -25,7 +25,7 @@ export default class Mock extends FHIRServer {
           resourceType: "CapabilityStatement", status: "active", kind: "instance", fhirVersion: "4.0.1",
           software: { name: "mock", version: mode }, format: ["json"],
           rest: [{ mode: "server", resource: [{ type: "Patient",
-            interaction: (mode === "noread" ? ["create", "delete"] : ["create", "read", "delete"]).map(code => ({ code })) }] }],
+            interaction: (mode === "noread" ? ["create", "delete"] : ["create", "read", "search-type", "delete"]).map(code => ({ code })), searchParam: [{ name: "_id", type: "token" }] }] }],
         });
         if (type !== "Patient") return json(404, { resourceType: "OperationOutcome" });
         if (req.method === "POST") {
@@ -34,6 +34,8 @@ export default class Mock extends FHIRServer {
           return json(201, pt, { etag: 'W/"1"', location: `Patient/${pt.id}/_history/1` });
         }
         if (req.method === "DELETE") { if (this.store.delete(id)) this.deleted++; return new Response(null, { status: 204 }); }
+        if (req.method === "GET" && !id) return json(200, { resourceType: "Bundle", type: "searchset", total: this.store.size,
+          entry: [...this.store.values()].map(resource => ({ resource, search: { mode: "match" } })) });
         if (req.method === "GET" && id) {
           if (mode === "fail500") return json(500, { resourceType: "OperationOutcome", issue: [{ severity: "error", code: "exception" }] });
           const pt = this.store.get(id);

@@ -24,7 +24,7 @@ export async function withClassServer<T>(inst: FHIRServer, dir: string, runId: s
 }
 
 /** A block of 10 free host ports; returns the first. */
-async function freePortBlock(): Promise<number> {
+export async function freePortBlock(): Promise<number> {
   for (let i = 0; i < 50; i++) {
     const base = 20000 + Math.floor(Math.random() * 4000) * 10;
     const held: { stop(): void }[] = [];

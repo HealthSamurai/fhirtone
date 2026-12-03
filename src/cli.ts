@@ -52,11 +52,56 @@ if (cmd === "new") {
   } catch (e) { console.error((e as Error).message); process.exit(1); }
 }
 if (cmd === "ui") { await import("./ui/server"); await new Promise(()=>{}); }
-if (!["run", "ls", "copy", "plan", "caps", "report"].includes(cmd ?? "")) {
+const bool = (n: string) => { const i = args.indexOf(`--${n}`); if (i < 0) return false; args.splice(i, 1); return true; };
+const INSPECT_HELP = `read stored runs (no server is started, nothing is written):
+  fhirtone runs [--limit 20]                       saved runs, newest first: id, status, suites × servers, counts
+  fhirtone results [run-id|latest] [--server a,b] [--status fail,error] [--suite s]
+                                                   one line per test: status, server, suite#test, reason or message
+  fhirtone show <suite#test> --server <id> [--run <run-id|latest>] [--body]
+                                                   one test on one server: status, message/reason, rule, suite and
+                                                   server version, every HTTP call (method path → status);
+                                                   --body adds request/response headers and bodies
+  latest = the newest finished run; every answer names the real run id — pass it on to read the same run.
+  --json prints the same data as JSON. Exit 0 = answered (an empty selection too), 2 = unknown run, suite,
+  server, status or test.`;
+if (cmd === "runs" || cmd === "results" || cmd === "show") {
+  if (bool("help") || bool("h")) { console.log(INSPECT_HELP); process.exit(0); }
+  const json = bool("json"), body = bool("body");
+  const list = (n: string) => flag(n)?.split(",").map(x => x.trim()).filter(Boolean);
+  const limit = Number(flag("limit") ?? 20), server = list("server"), status = list("status"), suite = list("suite"), runFlag = flag("run");
+  const cfgPath = resolve(flag("config") ?? "fhirtone.config.ts"), sFlag = flag("store");
+  const cfg = existsSync(cfgPath) ? (await import(cfgPath)).default : {};
+  const { openStore } = await import("./store");
+  const I = await import("./inspect");
+  const store = await openStore(sFlag ?? cfg.store, dirname(cfgPath), resolve(dirname(cfgPath), flag("out") ?? cfg.out ?? ".fhirtone/reports"));
+  const print = (data: unknown, text: string) => console.log(json ? JSON.stringify(data, null, 2) : text);
+  try {
+    if (cmd === "runs") { const rows = await I.listRuns(store, limit); print(rows, I.runsText(rows)); }
+    else if (cmd === "results") {
+      if (args.length > 1) throw new I.NotFound(`usage: fhirtone results [run-id|latest] [--server a,b] [--status fail,error] [--suite s]`);
+      const v = I.selectResults(await I.pickRun(store, args[0] ?? runFlag), { server, status, suite }); print(v, I.resultsText(v));
+    } else {
+      const [ref] = args, at = ref?.indexOf("#") ?? -1;
+      if (args.length !== 1 || at < 1 || !server || server.length !== 1) throw new I.NotFound(`usage: fhirtone show <suite#test> --server <id> [--run <run-id|latest>] [--body]`);
+      const v = I.testDetail(await I.pickRun(store, runFlag), { suite: ref.slice(0, at), test: ref.slice(at + 1), server: server[0], bodies: body });
+      print(v, I.testText(v));
+    }
+  } catch (e) {
+    if (!(e instanceof I.NotFound)) throw e;
+    console.error(json ? JSON.stringify({ error: e.message }) : `fhirtone: ${e.message}`); process.exitCode = 2;
+  } finally { await store.close?.(); }
+  process.exit(process.exitCode || 0);
+}
+if (!["run", "ls", "copy", "plan", "caps", "report", "repl"].includes(cmd ?? "")) {
   console.log(`usage:
   fhirtone new suite <id> [--title T] [--spec URL --spec-version V]   scaffold a suite package (docs/suite-package.md)
   fhirtone new case <suite> <id> [--title T]      add cases/<id>.ts to a suite
   fhirtone ui [--host 127.0.0.1] [--port 4790]     browse reports in the configured store
+  fhirtone runs                                   saved runs: id, status, counts
+  fhirtone results [run-id|latest] [--server a,b] [--status fail,error]   tests of a run, one per line
+  fhirtone show <suite#test> --server <id> [--run id] [--body]   why one test got its status, with its HTTP calls
+                                                  (fhirtone runs --help for details; --json on all three)
+  fhirtone repl --server <id> [command …]        live read-only requests: metadata, read, search, get (repl --help)
   fhirtone report <run-id|latest> --out <file.html>    portable HTML report
   fhirtone ls                                     suites and servers in the registry / sources
   fhirtone run [suite[#test,…]…] [--server a,b]  run suites × servers, write results to the store
@@ -116,6 +161,19 @@ if (registry) {
 }
 if (!sources.length) sources.push(".");
 
+if (cmd === "repl") {
+  const { REPL_HELP, repl } = await import("./repl");
+  const json = args.includes("--json"); if (json) args.splice(args.indexOf("--json"), 1);
+  if (args.includes("--help") || args.includes("-h") || !servers || servers.length !== 1) { console.log(REPL_HELP); process.exit(servers?.length === 1 || args.includes("--help") || args.includes("-h") ? 0 : 1); }
+  const { discover, resolveSource } = await import("./sources");
+  const srcs = [];
+  for (const s of [...new Set(sources)]) srcs.push(await resolveSource(s, baseDir, join(outDir, "..", "cache")));
+  const found = await discover(srcs, sv => ({ dir: sv.dir, runId: "repl", log: m => console.error(m), http: () => { throw new Error("no http in repl"); } }));
+  const sv = found.servers.find(s => s.id === servers[0]);
+  if (!sv) { console.error(`fhirtone: no server "${servers[0]}" (servers: ${found.servers.map(s => s.id).join(", ") || "none"})`); process.exit(2); }
+  if (!sv.inst) { console.error(`fhirtone: repl needs a class adapter (servers/${sv.id}/server.ts)`); process.exit(2); }
+  process.exit(await repl(sv.inst, sv.dir, args, { json, log: m => console.error(m) }));
+}
 if (cmd === "plan" || cmd === "caps") {
   const against = flag("against"), cov = flag("coverage");
   const { discover, findSuite, noSuiteError, npmSuiteSources, resolveSource } = await import("./sources");

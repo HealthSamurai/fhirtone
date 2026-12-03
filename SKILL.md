@@ -40,7 +40,40 @@ Each test carries two links to its requirement, both kept in every result:
 - `[3.1.0.2]` in the title — the anchor the matrix groups by. Only a dotted section number (`3.1.0.2`) or a
   hyphenated requirement id (`exp-6`, `search-result`) counts; `[read]` stays part of the title.
 
-Evidence after a run: `fhirtone ui`, or `.fhirtone/reports/<run-id>/results.ndjson` — one JSON line per test with
+## Read results
+
+Plain text from the store; no server is started, no jq or file paths needed (`--json` on each for the same data):
+
+```sh
+fhirtone runs                                    # saved runs: id, status, suites × servers, counts
+fhirtone results --status fail,error             # latest finished run (its id is printed), one line per test
+fhirtone results <run-id> --server hapi          # a given run, one server; an empty selection exits 0
+fhirtone show fhir-r4#crud/read --server hapi --run <run-id>          # status, message/reason, rule, versions, HTTP
+fhirtone show fhir-r4#crud/read --server hapi --run <run-id> --body   # + request/response headers and bodies
+```
+
+Pass the run id printed by `results` to `show --run` to stay on one run. Exit 2 = unknown run, server, status or
+test. These read **saved** results; `fhirtone repl` (below) asks a server **now**.
+
+## Ask a server now: `fhirtone repl`
+
+Live, read-only requests through the server's adapter (its auth, its start/stop); nothing is saved. Each command
+runs once; without commands you get a `<server>>` prompt (`exit` to leave):
+
+```sh
+fhirtone repl --server hapi metadata                     # software, FHIR version, resource list
+fhirtone repl --server hapi 'metadata Patient'           # its interactions, search params, operations
+fhirtone repl --server hapi 'read Patient/123' 'search Patient name=smith _count=5'
+fhirtone repl --server hapi 'get Patient/123/_history'   # any GET below the base; nothing else is allowed
+fhirtone repl --server hapi                              # interactive
+```
+
+A managed adapter starts the server and `stop()`s it on exit, on Ctrl-C and on error; with `HAPI_URL` set the
+adapter attaches and leaves that server running. Exit 1 if any command got HTTP ≥ 400. Offline check:
+`cd mock-check && MOCK_MODE=ok fhirtone repl --server mock 'metadata Patient' 'search Patient'`
+(the [mock adapter](docs/server.md#check-a-managed-adapter-offline) prints `created=… deleted=…` when stopped).
+
+Under the hood: `.fhirtone/reports/<run-id>/results.ndjson` — one JSON line per test with
 `status`, `anchors`, `spec`, `message` and `exchanges` (method, url, status, headers, bodies up to a limit).
 Two lines from a synthetic control ([mock adapter](docs/server.md#check-a-managed-adapter-offline), bodies cut):
 
