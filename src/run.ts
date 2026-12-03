@@ -88,7 +88,7 @@ export async function run(o: RunOpts) {
     const fw = frameworks[s.framework];
     if (!fw) throw new Error(`suite ${s.id}: unknown framework "${s.framework}"`);
     plans[s.id] = await fw.plan(s, join(dir, "work", "plan", s.id));
-    for (const o of s.only ?? []) if (!plans[s.id].some(t => t.id === o || t.id.startsWith(o + "."))) throw new Error(`suite ${s.id}: no test "${o}"`);
+    for (const o of s.only ?? []) if (!plans[s.id].some(t => t.id === o || t.id.startsWith(o + ".") || t.id.startsWith(o + "/"))) throw new Error(`suite ${s.id}: no test "${o}"`);
     const titles = s.framework === "native" && s.cases ? new Map((await loadUnits(s)).map(u => [u.case, u.def.title])) : undefined;
     const caseList = s.cases?.map(c => ({ id: c, title: titles?.get(c) ?? c, tests: plans[s.id].filter(t => t.case === c).length }));
     info.suites.push({ id: s.id, title: s.title, version: s.version, description: s.description, framework: s.framework, source: s.source, spec: s.spec, tests: plans[s.id].length, ...(caseList ? { cases: caseList } : {}) });
