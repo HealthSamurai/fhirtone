@@ -81,13 +81,14 @@ Needs Docker for servers that fhirtone starts itself (or set a server's URL, see
    `smoke` is the smallest suite (3 tests): the server answers `/metadata` and keeps imported resources
    readable by their ids. Use it to check that a server and the setup work; then run real suites like `fhir-r4`.
 
-2. **Run a suite on a disposable server.** fhirtone starts HAPI in Docker, runs `smoke` on it, and removes it:
+2. **Run a suite on a disposable server** — `fhirtone run <suite> --server <server>`. Here fhirtone starts HAPI in
+   Docker, runs the `smoke` suite on it, and removes it:
 
    ```sh
    fhirtone run smoke --server hapi
    ```
 
-3. **Add a second server** — the same tests, a second column:
+3. **More suites, more servers.** `suite#case` takes one case of a suite; each server is a column in the result:
 
    ```sh
    fhirtone run smoke fhir-r4#transaction --server hapi,candle
