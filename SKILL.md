@@ -32,9 +32,7 @@ alias fhirtone="bun $HOME/fhirtone/src/cli.ts"   # path to your checkout; `fhirt
 ```
 
 ```sh
-mkdir my-ig-tests && cd my-ig-tests
-# "." = your suites; the fhirtone repo = ready-made server adapters (hapi, candle, aidbox, …) and suites
-echo 'export default { sources: [".", "git+https://github.com/HealthSamurai/fhirtone#main"] };' > fhirtone.config.ts
+fhirtone init my-ig-tests && cd my-ig-tests   # config: "." (your suites) + the fhirtone repo (server adapters, suites)
 fhirtone new suite my-ig --spec http://hl7.org/fhir/R4 --spec-version 4.0.1   # suites/my-ig/package.json
 fhirtone new case my-ig read                                                  # suites/my-ig/cases/read.ts
 fhirtone plan my-ig                        # each test with its rule link, features and fixtures; no server

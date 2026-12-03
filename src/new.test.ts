@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, existsSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { newCase, newServer, newSuite, serversRoot, suitesRoot, urlEnv } from "./new";
+import { DEFAULT_SOURCE, initProject, newCase, newServer, newSuite, serversRoot, suitesRoot, urlEnv } from "./new";
 
 test("new suite writes a package.json with the fhirtone key; new case adds a file and lists it", () => {
   const repo = mkdtempSync(join(tmpdir(), "ft-new-"));
@@ -66,4 +66,15 @@ test("new server writes an attachable adapter read from <ID>_URL and refuses an 
   expect(src).toContain("base = process.env.MY_FHIR_URL");
   expect(() => newServer({ root, id: "my-fhir" })).toThrow("already exists");
   expect(() => newServer({ root, id: "My_Fhir" })).toThrow("must match");
+});
+test("init writes a config with . plus the fhirtone repo, keeps existing files and refuses a second config", () => {
+  const dir = join(mkdtempSync(join(tmpdir(), "ft-init-")), "proj");
+  const files = initProject({ dir });
+  expect(files.map(f => f.slice(dir.length + 1))).toEqual(["fhirtone.config.ts", ".gitignore", "README.md"]);
+  expect(readFileSync(join(dir, "fhirtone.config.ts"), "utf8")).toContain(JSON.stringify([".", DEFAULT_SOURCE]));
+  expect(() => initProject({ dir })).toThrow("already exists");
+  const other = mkdtempSync(join(tmpdir(), "ft-init-"));
+  writeFileSync(join(other, "README.md"), "mine");
+  expect(initProject({ dir: other, sources: ["../ig-tests"] }).map(f => f.slice(other.length + 1))).toEqual(["fhirtone.config.ts", ".gitignore"]);
+  expect(readFileSync(join(other, "fhirtone.config.ts"), "utf8")).toContain('[".","../ig-tests"]');
 });

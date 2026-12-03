@@ -32,6 +32,17 @@ if (cmd === "--version" || cmd === "-v" || cmd === "version") {
   console.log((await import("./version")).VERSION);
   process.exit(0);
 }
+if (cmd === "init") {
+  const { initProject } = await import("./new");
+  const from: string[] = [];
+  for (let i; (i = args.indexOf("--from")) >= 0;) { const v = args[i + 1]; if (!v || v.startsWith("--")) { console.error("--from requires a value"); process.exit(1); } from.push(v); args.splice(i, 2); }
+  const dir = resolve(args[0] ?? ".");
+  try {
+    for (const f of initProject({ dir, sources: from.length ? from : undefined })) console.log(f);
+    console.log(`\nnext:${args[0] ? ` cd ${args[0]} &&` : ""} fhirtone suites && fhirtone run smoke --server hapi`);
+    process.exit(0);
+  } catch (e) { console.error((e as Error).message); process.exit(1); }
+}
 if (cmd === "new") {
   const { newSuite, newCase, newServer, suitesRoot, serversRoot } = await import("./new");
   const title = flag("title"), description = flag("description"), scope = flag("scope");
@@ -101,6 +112,7 @@ if (cmd === "runs" || cmd === "results" || cmd === "show") {
 }
 if (!["run", "ls", "copy", "plan", "caps", "report", "repl", "suites"].includes(cmd ?? "")) {
   console.log(`usage:
+  fhirtone init [dir] [--from <source>…]          new test project: fhirtone.config.ts (sources: . + fhirtone repo), .gitignore
   fhirtone new suite <id> [--title T] [--spec URL --spec-version V]   scaffold a suite package (docs/suite-package.md)
   fhirtone new case <suite> <id> [--title T]      add cases/<id>.ts to a suite
   fhirtone new server <id> [--title T]            add servers/<id>/server.ts, attachable via <ID>_URL (docs/server.md)

@@ -160,3 +160,35 @@ export function newServer(o: NewServerOpts): string[] {
   for (const [f, text] of Object.entries(files)) writeFileSync(join(dir, f), text);
   return Object.keys(files).map(f => join(dir, f));
 }
+export interface InitOpts {
+  /** Project folder; created when missing. */
+  dir: string;
+  /** Extra sources besides "." (local suites/ and servers/). Default: the fhirtone repo with its suites and servers. */
+  sources?: string[];
+}
+
+export const DEFAULT_SOURCE = "git+https://github.com/HealthSamurai/fhirtone#main";
+
+/** Create a test project: fhirtone.config.ts (sources: "." plus the given ones), .gitignore and README.md.
+ *  Refuses to overwrite an existing fhirtone.config.ts. Returns the written paths. */
+export function initProject(o: InitOpts): string[] {
+  const config = join(o.dir, "fhirtone.config.ts");
+  if (existsSync(config)) throw new Error(`${config} already exists`);
+  mkdirSync(o.dir, { recursive: true });
+  const sources = [".", ...(o.sources ?? [DEFAULT_SOURCE])];
+  const files: Record<string, string> = {
+    "fhirtone.config.ts":
+      `// Where suites and servers come from: "." = suites/ and servers/ of this folder; git URLs and paths work too.\n` +
+      `export default {\n  sources: ${JSON.stringify(sources)},\n  store: ["sqlite:.fhirtone/results.db", "files"],\n};\n`,
+  };
+  if (!existsSync(join(o.dir, ".gitignore"))) files[".gitignore"] = ".fhirtone/\nnode_modules/\n";
+  if (!existsSync(join(o.dir, "README.md"))) files["README.md"] =
+    `# FHIR tests\n\n` +
+    "```sh\nfhirtone suites                      # suites from the sources\n" +
+    "fhirtone run smoke --server hapi     # needs Docker; or set HAPI_URL for a running server\n" +
+    "fhirtone ui                          # results\n" +
+    "fhirtone new suite my-ig            # your own suite in suites/my-ig\n" +
+    "fhirtone new server my-fhir         # your own server adapter in servers/my-fhir\n```\n";
+  for (const [f, text] of Object.entries(files)) writeFileSync(join(o.dir, f), text);
+  return Object.keys(files).map(f => join(o.dir, f));
+}

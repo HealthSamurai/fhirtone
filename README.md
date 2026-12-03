@@ -69,15 +69,19 @@ fhirtone report latest --out report.html      # one offline HTML file to share
 
 Needs Docker for servers that fhirtone starts itself (or set a server's URL, see the note below).
 
-1. **Take the suites and servers of this repo** (any git repo or folder works as a source):
+1. **Create a test project.** `init` writes `fhirtone.config.ts` that takes the suites and servers of this repo
+   (any git repo or folder works as a source; add more with `--from`):
 
    ```sh
-   mkdir try-fhirtone && cd try-fhirtone
-   echo 'export default { sources: ["git+https://github.com/HealthSamurai/fhirtone#main"] };' > fhirtone.config.ts
-   fhirtone plan smoke                    # the tests, without any server
+   fhirtone init try-fhirtone && cd try-fhirtone
+   fhirtone suites                        # the available suites: smoke, fhir-r4, sql-on-fhir, …
+   fhirtone plan smoke                    # the tests of one suite, without any server
    ```
 
-2. **Run a suite on a disposable server.** fhirtone starts HAPI in Docker, runs, and removes it:
+   `smoke` is the smallest suite (3 tests): the server answers `/metadata` and keeps imported resources
+   readable by their ids. Use it to check that a server and the setup work; then run real suites like `fhir-r4`.
+
+2. **Run a suite on a disposable server.** fhirtone starts HAPI in Docker, runs `smoke` on it, and removes it:
 
    ```sh
    fhirtone run smoke --server hapi
