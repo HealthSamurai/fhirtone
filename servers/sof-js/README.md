@@ -9,4 +9,4 @@
 
 No authentication or `/fhir` prefix is needed. The adapter waits until `$sql-run` returns a seeded Patient row. `sof.request(method, url, options)` exposes status, headers, parsed body and raw text and does not follow redirects, so an export's 303 and opaque output URLs are testable. Fixture import writes to the run's SQLite copy; for an external instance set `SOFJS_DB` to its writable database before running write suites. This does not add FHIR REST interactions that sof-js lacks.
 
-Run `bun src/cli.ts run hello fhir-crud fixture-import sql-on-fhir --server sof-js` to exercise the server.
+Run `bun src/cli.ts run smoke fhir-r4#crud sql-on-fhir --server sof-js` to exercise the server.

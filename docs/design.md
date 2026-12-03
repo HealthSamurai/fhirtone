@@ -1,18 +1,20 @@
 # fhirtone — suite spec, by example
 
 Each section is one example: what the suite author writes, and what happens when it runs.
-See the [suite reference](testsuite.md), [matcher](match.md) and [server adapter contract](server.md) for the current API.
-Working example: `suites/fhir-crud/suite.ts`. Marked **(planned)** = not implemented yet.
+See the [package format](suite-package.md), [native test reference](testsuite.md), [matcher](match.md) and [server adapter contract](server.md) for the current API.
+Working example: `suites/fhir-r4/cases/crud.ts`. Marked **(planned)** = not implemented yet.
 
 ---
 
-## 1. The smallest suite
+## 1. A one-test case
+
+The [smoke package](../suites/smoke/package.json) lists `hello` and `import` under `fhirtone.cases`. Here is a shortened version of its first case:
 
 ```ts
-// suites/hello/suite.ts
-import { defineSuite } from "fhirtone";
+// suites/smoke/cases/hello.ts
+import { defineCase } from "fhirtone";
 
-export default defineSuite({
+export default defineCase({
   title: "Hello",
   tests: {
     metadata: {
@@ -31,9 +33,9 @@ export default defineSuite({
 ```
 
 ```
-$ fhirtone run hello --server aidbox,hapi
-[aidbox] hello: 1 pass
-[hapi]   hello: 1 pass
+$ fhirtone run smoke#hello --server aidbox,hapi
+[aidbox] smoke: 1 pass
+[hapi]   smoke: 1 pass
 ```
 
 `--server` takes an exact comma-separated list. A missing value, an unknown id (even next to a valid
@@ -42,8 +44,8 @@ Each run claims a new report directory. Generated ids combine a timestamp and ra
 `--run-id` must be a single directory name that does not already exist. Reusing an id never appends to
 or overwrites previous evidence.
 
-- Export `defineSuite({ ... })` from `suites/<id>/suite.ts`. The helper returns the same object and gives callbacks types from the suite definition. Nothing is registered. Run `bun run typecheck` to check the native suites, servers and runner together; no live server is needed.
-- `tests` is one flat level. The key (`metadata`) is the test id: in the report, the UI URL, the CLI.
+- Export `defineCase({ ... })` from `suites/<suite>/cases/<case>.ts`. The helper returns the same object and gives callbacks types from the case definition. Nothing is registered. Run `bun run typecheck` to check the native suites, servers and runner together; no live server is needed.
+- `tests` is one flat level. The file name and test key form the result id (`hello/metadata`); select it with `smoke#hello/metadata`.
 - Titles may cite named requirements (`[exp-6]`, `[http-read]`) or numbered spec sections (`[3.1.0.8]`).
   The runner records all such anchors in the plan and results; they are not test ids or feature gates.
 - The test function gets one parameter, `ctx`. Everything comes from it.
@@ -52,7 +54,7 @@ or overwrites previous evidence.
   `accept: application/fhir+json` is set by default (and `content-type: application/fhir+json` when there
   is a body) — headers you pass win — and the call is recorded for the report.
 - `fetch` reads a JSON answer and puts it on the Response as `body`, so one `ctx.match` checks status,
-  headers and body together. `r.json()` / `r.text()` still work. `config: { json: false }` on the suite
+  headers and body together. `r.json()` / `r.text()` still work. `config: { json: false }` on the case
   turns this off: a plain Response, the body is matched after `await r.json()`. Everything else (`ctx.server.read`, `create`, `search`, …) is
   built on top of it — see §2.
 
@@ -75,7 +77,7 @@ Report cell for aidbox:
 match: 2 mismatches
   status: expected 201, got 200
   text: expected "", got "{\"resourceType\":\"Patient\",…"
-  at suite.ts:171
+  at cases/crud.ts:171
 HTTP: POST Patient → 200 (12 ms)   [request and response bodies]
 ```
 
@@ -188,9 +190,9 @@ HTTP calls in the report of `read`:
 
 - Resources are plain JSON objects with `resourceType`. No Patient interface or generated FHIR model is required. TypeScript infers the fields you wrote; it does not validate them against a FHIR profile. A successfully stored fixture resource also has `id: string`; `meta` and its `versionId` are optional.
 - `fixtures: ["patient"]` selects which keys are available on the test’s `ctx.fixtures`. A typo in the list, a fixture dependency that names no fixture, or access to a fixture the test did not select is a type error.
-- A fixture runs once per server, the first time a test asks for it; all its tests get the same value.
+- A fixture runs once per case on each server, the first time a test asks for it; all its tests get the same value.
 - Tests never pass data to each other. Shared data is a fixture.
-- One level: fixtures live in the suite, next to the tests.
+- One level: fixtures live in the case, next to the tests.
 
 ### Import sources
 
@@ -216,9 +218,9 @@ or unmatched path is an import error, not an empty fixture. Prefer a commit hash
 ## 5a. Data vs fixtures
 
 ```ts
-import { defineSuite } from "fhirtone";
+import { defineCase } from "fhirtone";
 
-export default defineSuite({
+export default defineCase({
   title: "Patient inputs",
   data: {                                   // plain data: NOT sent to the server
     families: ["Smith", "Doe"],
@@ -230,7 +232,7 @@ export default defineSuite({
   tests: {
     "reject-bad-dates": {
       title: "create with a bad birthDate is rejected",
-      data: { status: [400, 422] },         // the test's own data, merged over the suite's
+      data: { status: [400, 422] },         // the test's own data, merged over the case's
       test: async ctx => {
         for (const d of ctx.data.badDates) {
           const r = await ctx.server.create(ctx.gen.patient({ birthDate: d }));
@@ -243,14 +245,14 @@ export default defineSuite({
 ```
 
 `ctx.data` in `reject-bad-dates` has both `badDates: string[]` and `status: number[]`.
-The merge is shallow: a test field replaces a suite field of the same name. Other tests and fixture setup do not see this test’s `status`.
+The merge is shallow: a test field replaces a case field of the same name. Other tests and fixture setup do not see this test’s `status`.
 
 | | `data` | `fixtures` |
 |---|---|---|
 | what | inputs, expected values, tables | resources the server must have |
 | touches the server | never | yes: truncate / import / create / setup |
 | in the test | `ctx.data.x` | `ctx.fixtures.key` (setup result, or created resources) |
-| when | always there | set up once per server, on first use |
+| when | always there | once per case per server, on first use |
 
 Files of the suite folder: `await ctx.file("data/cases.json")` (`.ndjson` → array, `.json` → value,
 otherwise text).
@@ -269,7 +271,7 @@ read: {
 The runner audits each requested method and URL at dispatch, even after the 200-exchange report cap.
 GET, HEAD, OPTIONS and POST to a path ending in `/_search` count as reads. A query containing `/_search`
 does not. For a known non-mutating POST operation, opt in explicitly, e.g.
-`config: { safe: [/\/\$sql-run(\?|$)/] }` on the suite. Patterns match the requested URL (relative for
+`config: { safe: [/\/\$sql-run(\?|$)/] }` on the case. Patterns match the requested URL (relative for
 adapters without a base). This is an audit, not a sandbox: an unapproved write still goes out, but turns a pass into
 
 ```
@@ -386,10 +388,10 @@ Generators only build resources. They will move into a separate library (per FHI
 
 ## 11. Cleanup
 
-Nothing to write. After a suite finishes on a server:
+Nothing to write. After a case finishes on a server:
 
 ```
-[hapi] fhir-crud: cleanup: deleted 15 of 15 created/imported resources
+[hapi] fhir-r4: cleanup: deleted 15 of 15 created/imported resources
 ```
 
 The runner records created ids (`201` + `Location`, including transaction entries) and the `Type/id`
@@ -397,7 +399,7 @@ of each committed import write. It tries each distinct id once, in reverse write
 fixture fails partway through. By default this sends FHIR DELETEs; 404 and 410 already mean gone.
 Cleanup is not a rollback: it deletes a resource whose id the import overwrote; it does not restore its
 previous contents or purge its history. Use isolated servers or fixture-owned ids. `cleanup: false`
-retains the suite’s data. `FHIRTONE_KEEP=1` retains both data and runner-started servers for inspection.
+retains the case’s data. `FHIRTONE_KEEP=1` retains both data and runner-started servers for inspection.
 
 ## 12. Order without data
 
@@ -409,7 +411,7 @@ retains the suite’s data. `FHIRTONE_KEEP=1` retains both data and runner-start
 },
 ```
 
-`after` takes test ids from the same suite, not fixture names; `defineSuite` checks them. `read` and `read-etag` run first, whatever their result. Nothing is passed. Rarely needed: tests that
+`after` takes test ids from the same case, not fixture names; `defineCase` checks them. `read` and `read-etag` run first, whatever their result. Nothing is passed. Rarely needed: tests that
 share a fixture usually should not change it.
 
 ## 13. Something the test finds out itself
@@ -488,36 +490,35 @@ features: ["interaction:Patient.creat"]   → ! error  unknown interaction "crea
 ## 16. A suite as a CapabilityStatement
 
 ```
-$ fhirtone caps fhir-crud
+$ fhirtone caps fhir-r4
 { "resourceType": "CapabilityStatement", "kind": "requirements",
-  "url": "https://fhirtone.dev/suites/fhir-crud",
+  "url": "https://fhirtone.dev/suites/fhir-r4",
   "rest": [{ "mode": "server",
              "interaction": [{ "code": "transaction" }],
              "resource": [{ "type": "Patient",
                             "interaction": [{ "code": "create" }, { "code": "read" }, …] }] }] }
 
-$ fhirtone caps fhir-crud --against hapi
+$ fhirtone caps fhir-r4 --against hapi
 interaction:Patient.create     yes
 interaction:Patient.patch      no
 caps:Patient.updateCreate      not declared
 
-$ fhirtone caps --coverage http://hl7.org/fhir/us/core/CapabilityStatement/us-core-server
-SHALL search:Patient.identifier   covered by us-core#patient-search-identifier
-SHALL search:Patient.name         not covered
+$ fhirtone caps fhir-r4 --coverage statement.json
+SHALL interaction:Patient.vread   covered by fhir-r4#crud/vread
 ```
 
 Built from the per-test `features`, so it always matches what the suite really checks. Features of the test's fixtures count too.
 `--coverage` takes a file or URL; the level comes from the `capabilitystatement-expectation` extension.
 Code: `src/requirements.ts`, `src/caps.ts` (tests: `src/caps.test.ts`).
 
-## 17. Many cases from a table
+## 17. Many tests from a table
 
 ```ts
-import { cases, defineSuite } from "fhirtone";
+import { cases, defineCase } from "fhirtone";
 
 const rows = [{ id: "patient", type: "Patient" }, { id: "observation", type: "Observation" }];
 
-export default defineSuite({
+export default defineCase({
   title: "Read unknown resources",
   tests: {
     ...cases("read-unknown", rows, {
@@ -535,20 +536,21 @@ export default defineSuite({
 
 `cases` returns ordinary flat tests with ids `read-unknown.patient`, `read-unknown.observation`, … — taken from the row, not
 its index, so ids stay stable when rows are added. Every field may be a value or a function of the row (`features: r => [...]`);
-the row is also in `ctx.data.row`. Working example: `read-unknown` in `suites/fhir-crud/suite.ts`.
-`fhirtone run fhir-crud#read-unknown` runs all rows of the table.
+the row is also in `ctx.data.row`. Working example: `read-unknown` in `suites/fhir-r4/cases/crud.ts`.
+`fhirtone run fhir-r4#crud/read-unknown` runs all rows of the table.
 
 ## 18. One test at a time
 
 ```
-$ fhirtone run fhir-crud#read --server hapi
+$ fhirtone run fhir-r4#crud/read --server hapi
 [fixture patient] POST Patient → 201
-read  ✔ pass  (8 ms)
+crud/read  ✔ pass  (8 ms)
 cleanup: deleted 1 of 1
 
-$ fhirtone plan fhir-crud#vread
-vread  features: interaction:Patient.vread
-       fixtures: versioned (resources v1, setup)
+$ fhirtone plan fhir-r4#crud/vread
+crud/vread  [3.1.0.3] vread returns the first version  (read-only)
+            features: interaction:Patient.vread
+            fixture versioned (resources, setup)
 ```
 
 ## 19. What `ctx` has
@@ -564,7 +566,7 @@ test: async ctx => {
   ctx.unsupported() // §13
   ctx.eventually()  // §14
   ctx.gen           // §10
-  ctx.data.x        // plain data of the suite and the test (§5a)
+  ctx.data.x        // plain data of the case and the test (§5a)
   ctx.file("data/patients.ndjson")   // a file of the suite folder
   ctx.log("note", value)             // a line in the report
   ctx.signal        // aborted on timeout

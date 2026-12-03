@@ -18,12 +18,13 @@ Ids:
 | What  | Id comes from                                  | Example             |
 |-------|------------------------------------------------|---------------------|
 | suite | `name` in package.json, without the npm scope  | `@fhirtone/fhir-r4` → `fhir-r4` |
-| case  | file name in `cases/`, no `.ts`                | `crud`              |
+| case  | file name in `cases/`, minus `.ts` or `.test.ts`                | `crud`              |
 | test  | key in the case's `tests` map                  | `read`              |
-| full  | `suite/case/test`                              | `fhir-r4/crud/read` |
+| result test id | `<case>/<test>`                       | `crud/read`         |
+| CLI selector | `<suite>#<case>/<test>`                  | `fhir-r4#crud/read` |
 
 The folder name must equal the suite id, so a suite is found the same way on disk and by name.
-Ids are `[a-z0-9][a-z0-9-]*`.
+Suite and case ids match `[a-z0-9][a-z0-9-]*`. Select a whole native case with `fhirtone plan fhir-r4#search` or `fhirtone run fhir-r4#search --server hapi`.
 
 ## package.json
 
@@ -78,8 +79,7 @@ Anything else under `"fhirtone"` is an error, so a typo does not pass silently.
 
 ## A case file
 
-`cases/<id>.ts` exports `defineCase(...)`: the same fields a native suite has today, minus `version`, which moves to
-`package.json`.
+A native `cases/<id>.ts` file exports `defineCase(...)`. Its `spec` is a string; the suite version and spec canonical belong in `package.json`. A bun:test package uses `cases/<id>.test.ts` files instead. Do not mix the two formats in one package.
 
 ```ts
 import { defineCase } from "fhirtone";
@@ -112,18 +112,18 @@ export default defineCase({
 
 ## Results and the UI
 
-- A result is `{ suite, case, server, test, status, … }`.
+- A result identifies the suite, server and test, e.g. `{ suite: "fhir-r4", server: "hapi", test: "crud/read", status: "pass", … }`.
 - A matrix cell is suite × server: the sum over all its cases.
 - Expanding a suite shows one row per case; expanding a case shows its tests.
 
 ## Generating a suite: `fhirtone new`
 
 ```sh
-fhirtone new suite fhir-r4 --title "FHIR Core R4" --spec http://hl7.org/fhir/R4 --spec-version 4.0.1
-fhirtone new case fhir-r4 crud --title "Create / read / update / delete / history"
+fhirtone new suite my-r4 --title "FHIR Core R4" --spec http://hl7.org/fhir/R4 --spec-version 4.0.1
+fhirtone new case my-r4 crud --title "Create / read / update / delete / history"
 ```
 
 - `new suite <id>` creates `suites/<id>/` (or `fhirtone/suites/<id>/` when the repo has a `fhirtone/` folder) with
   `package.json`, `cases/`, and `README.md`. Refuses if the folder exists.
 - `new case <suite> <id>` creates `cases/<id>.ts` with one sample test and appends `<id>` to `fhirtone.cases`.
-- Both print the files they wrote. `fhirtone plan <suite>` right after shows the new tests.
+- After adding the case, `fhirtone plan my-r4#crud/metadata` shows its sample test.

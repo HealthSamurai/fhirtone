@@ -10,10 +10,10 @@ export default async function (ctx: Context, d: types.wireframer.Scope): Promise
         g.box({ title, tone, body, font: 13, pad: 3, titleAbove: true, blackText: true, borderless: true, id });
 
     // ── suite: plain data, written by the suite author
-    const tests = card("tests", "id → { title, features, test(ctx) }", "green", 34, "tests");
+    const tests = card("cases/<id>.ts", "id → { title, features, test(ctx) }", "green", 34, "tests");
     const fixtures = card("fixtures", "data loaded into the server", "green", 34, "fixtures");
     const data = card("data", "plain values, never sent", "green", 34, "data");
-    const suite = frame("Suite · suite.ts", "green", g.col({ items: [tests, fixtures, data], gap: 2 }), "suite");
+    const suite = frame("Suite · package.json", "green", g.col({ items: [tests, fixtures, data], gap: 2 }), "suite");
 
     // ── runner: the only place they meet
     const ctxCard = card("ctx", "server · match · fixtures · data", "purple", 34, "ctx");
@@ -26,7 +26,7 @@ export default async function (ctx: Context, d: types.wireframer.Scope): Promise
     const server = frame("Server · server.ts", "blue", g.col({ items: [cls, fhir], gap: g.gap({ label: "HTTP" }) }), "server");
 
     // ── result
-    const matrix = card("Matrix: tests × servers", "pass · fail · unsupported · error + every HTTP call", "yellow", 60, "matrix");
+    const matrix = card("Matrix: suites × servers", "pass · fail · unsupported · error + every HTTP call", "yellow", 60, "matrix");
 
     const top = g.row({ items: [suite, runner, server], gap: g.gap({ label: "ctx.server" }), align: "start" });
     const L = g.layout({ root: g.col({ items: [top, matrix], gap: g.gap({ label: "results" }) }), hints: [g.under({ piece: matrix, anchor: runner })] });

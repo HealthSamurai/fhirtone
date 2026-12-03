@@ -87,8 +87,8 @@ The [Candle adapter](../servers/candle/server.ts) is a working small example. To
    ```sh
    bun src/cli.ts ls
    bun src/cli.ts caps --against candle-local
-   bun src/cli.ts run hello --server candle-local
-   CANDLE_LOCAL_URL=http://localhost:18100/fhir/r4 bun src/cli.ts run hello --server candle-local
+   bun src/cli.ts run smoke#hello --server candle-local
+   CANDLE_LOCAL_URL=http://localhost:18100/fhir/r4 bun src/cli.ts run smoke#hello --server candle-local
    bun test src && bun run typecheck
    ```
 

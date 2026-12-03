@@ -17,14 +17,14 @@ export default async function (ctx: Context, d: types.wireframer.Scope): Promise
 
     // ── sources
     const cfg = card("fhirtone.config.ts", "sources: [\".\", git URL…]", "green", W, "cfg");
-    const suites = card("suites/<id>/suite.ts", "tests · fixtures · data", "green", W, "suites");
+    const suites = card("suites/<id>/package.json", "cases/<id>.ts · data/", "green", W, "suites");
     const servers = card("servers/<id>/server.ts", "class extends FHIRServer", "green", W, "servers");
     const src = frame("Sources · sources.ts", "green", g.col({ items: [cfg, suites, servers], gap: 2 }), "src");
 
     // ── runner
     const disc = card("discover", "suites × servers → cells", "purple", W, "disc");
     const caps = card("caps", "CapabilityStatement → features", "purple", W, "caps");
-    const fw = card("framework", "native · bun (legacy)", "purple", W, "fw");
+    const fw = card("framework", "native · bun:test", "purple", W, "fw");
     const runner = frame("Runner · run.ts", "purple", g.col({ items: [disc, caps, fw], gap: 2 }), "runner");
 
     // ── servers under test

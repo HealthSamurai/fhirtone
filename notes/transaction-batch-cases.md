@@ -1,8 +1,8 @@
 # R4 transaction and batch case catalogue
 
-Target: FHIR 4.0.1, system-level `POST [base]` (not `POST [base]/Bundle`, which stores a Bundle). Case IDs match `suites/fhir-transaction/suite.ts`. The oracle is R4; the Clojure tests supply scenarios, not portable response literals. `old` / `new` below are `box/test/box/transaction_test.clj` / `transaction_new_test.clj` in Aidbox's internal transaction tests.
+Target: FHIR 4.0.1, system-level `POST [base]` (not `POST [base]/Bundle`, which stores a Bundle). Test names below are keys in the [R4 transaction case](../suites/fhir-r4/cases/transaction.ts); their result ids are `transaction/<test>`. The oracle is R4; the Clojure tests supply scenarios, not portable response literals. `old` / `new` below are `box/test/box/transaction_test.clj` / `transaction_new_test.clj` in Aidbox's internal transaction tests.
 
-| Case | R4 section | Scenario source | Expected behavior |
+| Test | R4 section | Scenario source | Expected behavior |
 |---|---|---|---|
 | `empty` | [Transaction rules][tx], [response][resp] | `operations/bundle_test.clj:16–40` (valid-bundles) | A transaction with no entries is valid. Return 200 and a transaction-response with no entries. Omit empty arrays on the wire. |
 | `created-metadata` | [Response][resp], [create][create] | new `location-in-response:1254` | POST creates a Patient: 201 entry, Location identifies the stored Patient, and for a versioned resource the ETag identifies its version. Don't require a returned representation. |
