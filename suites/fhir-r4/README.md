@@ -10,9 +10,9 @@ A suite package (see [docs/suite-package.md](../../docs/suite-package.md)); thre
 | [transaction](cases/transaction.ts) | 18 | transaction and batch. The [case catalogue](../../notes/transaction-batch-cases.md) links each test to its R4 rule; [measured differences](../../docs/server-runs.md#r4-transactions-and-batches) are kept apart from the tests. |
 
 ```sh
-bun src/cli.ts plan fhir-r4                       # all 64 tests
-bun src/cli.ts plan fhir-r4#search                # one case
-bun src/cli.ts run fhir-r4#crud/read --server hapi
+fhirtone plan fhir-r4                       # all 64 tests
+fhirtone plan fhir-r4#search                # one case
+fhirtone run fhir-r4#crud/read --server hapi
 ```
 
 Run against **test servers**: the cases create, update and delete Patients and Observations. The runner deletes

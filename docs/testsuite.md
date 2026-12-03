@@ -129,10 +129,10 @@ For example, poll an asynchronous job as in SQL on FHIR: `await ctx.eventually(a
 Select a native case with `suite#case` or a test with `suite#case/test`. Generated tests keep their dot-separated row ids, e.g. `sql-on-fhir#engine/fn_boundary.date-lowboundary`. Results from selected cases share one suite × server cell.
 
 ```sh
-bun src/cli.ts plan 'fhir-r4#crud/read-unknown'                   # all rows of one table; no server
-bun src/cli.ts run 'fhir-r4#crud/read,crud/vread' --server hapi   # two exact ids
-bun src/cli.ts caps fhir-r4#transaction                          # requirements for one case
-bun src/cli.ts caps fhir-r4#search --against hapi                # compare with live declarations
-bun src/cli.ts caps --against hapi                               # server's own CapabilityStatement
-bun src/cli.ts caps fhir-r4#search --coverage statement.json     # statement file or URL
+fhirtone plan 'fhir-r4#crud/read-unknown'                   # all rows of one table; no server
+fhirtone run 'fhir-r4#crud/read,crud/vread' --server hapi   # two exact ids
+fhirtone caps fhir-r4#transaction                          # requirements for one case
+fhirtone caps fhir-r4#search --against hapi                # compare with live declarations
+fhirtone caps --against hapi                               # server's own CapabilityStatement
+fhirtone caps fhir-r4#search --coverage statement.json     # statement file or URL
 ```

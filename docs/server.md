@@ -85,10 +85,10 @@ The [Candle adapter](../servers/candle/server.ts) is a working small example. To
 4. Verify discovery, metadata and one real interaction in both modes. The separate `caps` command may start/stop its own managed instance.
 
    ```sh
-   bun src/cli.ts ls
-   bun src/cli.ts caps --against candle-local
-   bun src/cli.ts run smoke#hello --server candle-local
-   CANDLE_LOCAL_URL=http://localhost:18100/fhir/r4 bun src/cli.ts run smoke#hello --server candle-local
+   fhirtone ls
+   fhirtone caps --against candle-local
+   fhirtone run smoke#hello --server candle-local
+   CANDLE_LOCAL_URL=http://localhost:18100/fhir/r4 fhirtone run smoke#hello --server candle-local
    bun test src && bun run typecheck
    ```
 

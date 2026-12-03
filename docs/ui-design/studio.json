@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "title": "fhirtone — home page",
+  "boards": ["matrix", "servers", "findings"],
+  "boardWidth": 1280,
+  "columns": 1,
+  "kits": { "procs.ui": "~/hyper-procs/src/procs/ui" },
+  "styles": [{ "build": ["bun", "/Users/niquola/fhirtone/docs/ui-design/css.ts"], "cwd": "~/hyper-procs", "watch": ["src/procs/ui", "src/procs/styles"] }]
+}

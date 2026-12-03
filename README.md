@@ -9,25 +9,33 @@ as a matrix grouped by spec section — so you can see which server deviates fro
 
 ## Install
 
-**Binary** (no Bun or Node needed). Download from [Releases](https://github.com/HealthSamurai/fhirtone/releases):
+**Binary** — one file, no Bun or Node needed. From [Releases](https://github.com/HealthSamurai/fhirtone/releases)
+(`darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `windows-x64.exe`):
 
 ```sh
-# macOS Apple Silicon; also darwin-x64, linux-x64, linux-arm64, windows-x64.exe
-curl -L https://github.com/HealthSamurai/fhirtone/releases/latest/download/fhirtone-darwin-arm64.tar.gz | tar xz
-./fhirtone --help
+V=v0.0.1-alpha.0
+curl -L https://github.com/HealthSamurai/fhirtone/releases/download/$V/fhirtone-darwin-arm64.tar.gz | tar xz
+sudo mv fhirtone /usr/local/bin/        # or anywhere on PATH
+fhirtone --help
 ```
 
-**npm** (needs [Bun](https://bun.sh) ≥ 1.3; Bun runs the TypeScript sources directly):
+**npm** — needs [Bun](https://bun.sh) ≥ 1.3, which runs the TypeScript sources directly:
 
 ```sh
-bun add -d fhirtone        # pre-releases: fhirtone@next
-bunx fhirtone --help
+bun add -g fhirtone@next     # global `fhirtone` command (~/.bun/bin must be on PATH)
+bun add -d fhirtone@next     # or per project: bunx fhirtone …, and suites can import "fhirtone"
 ```
 
-**From source**: `git clone https://github.com/HealthSamurai/fhirtone && cd fhirtone && bun install`, then use
-`bun src/cli.ts` instead of `fhirtone`. `bun run build` makes `dist/fhirtone` for this machine.
+**From source**:
 
-Servers that fhirtone starts itself need Docker. To test a server that is already running, set its URL.
+```sh
+git clone https://github.com/HealthSamurai/fhirtone && cd fhirtone
+bun install && bun link      # puts `fhirtone` on PATH, pointing at this checkout
+bun run build                # optional: dist/fhirtone, a binary for this machine
+```
+
+Servers that fhirtone starts itself need Docker. To test a server that is already running, set its URL
+(`HAPI_URL`, `AIDBOX_URL`, …) instead.
 
 ## Quick start
 
@@ -44,7 +52,8 @@ fhirtone ui                                              # browse results at htt
 fhirtone report latest --out report.html                 # one self-contained HTML file to share
 ```
 
-Inside a clone no config is needed: the checkout itself is the source.
+Without a config the current directory is the only source, so inside a clone everything is there.
+To mix your own suites with these, list both: `sources: [".", "git+https://github.com/HealthSamurai/fhirtone#main"]`.
 Only run write suites against disposable data: tests create, update and delete resources.
 
 ## How it works: suites, servers, runs
@@ -139,12 +148,12 @@ cells from different runs as one run.
 
 ## Writing a suite
 
-Use `fhirtone new suite` to create the package and `fhirtone new case` to add its first case. From this checkout:
+Use `fhirtone new suite` to create the package and `fhirtone new case` to add its first case:
 
 ```sh
-bun src/cli.ts new suite my-suite --title "My suite"
-bun src/cli.ts new case my-suite basics
-bun src/cli.ts plan my-suite#basics/metadata
+fhirtone new suite my-suite --title "My suite"
+fhirtone new case my-suite basics
+fhirtone plan my-suite#basics/metadata
 ```
 
 `suites/my-suite/package.json` holds the npm name, version, description and keywords. Its `fhirtone` key holds the title, spec and case order. Each native `cases/<id>.ts` file exports a `defineCase` object with a title and tests. A case's optional `spec` string resolves against `fhirtone.spec.canonical`. For example:
@@ -166,7 +175,7 @@ export default defineCase({
 });
 ```
 
-Use `bun src/cli.ts plan fhir-r4#search` for a whole case or `bun src/cli.ts run fhir-r4#crud/read --server hapi` for one test. Results roll up to one cell per suite × server. See the [package format](docs/suite-package.md), [native test and fixture reference](docs/testsuite.md) and [matcher reference](docs/match.md).
+Use `fhirtone plan fhir-r4#search` for a whole case or `fhirtone run fhir-r4#crud/read --server hapi` for one test. Results roll up to one cell per suite × server. See the [package format](docs/suite-package.md), [native test and fixture reference](docs/testsuite.md) and [matcher reference](docs/match.md).
 
 ## Adding a server
 
@@ -195,10 +204,10 @@ walkthrough. See each adapter's README under [servers/](servers) for its configu
 Every run records test outcomes and available failure messages. Native tests retain up to 200 HTTP
 exchanges each, including fixture calls (known credential headers masked). Each result is tied to the suite's git sha and the server's name and version.
 
-- **UI** — `bun src/cli.ts ui`. Spec coverage across servers, a card per server (failures, unsupported
+- **UI** — `fhirtone ui`. Spec coverage across servers, a card per server (failures, unsupported
   features, history), and a page per test with its code and HTTP evidence. It can also start runs;
   keep it on loopback.
-- **Static report** — `bun src/cli.ts report <run-id|latest> --out report.html`: one HTML file, works
+- **Static report** — `fhirtone report <run-id|latest> --out report.html`: one HTML file, works
   offline. Failure bodies are cut to 4 KB and known credentials masked, but clinical data is not
   removed — review before sharing.
 - **Store** — `store` in `fhirtone.config.ts` or `--store`: `files` (default, `.fhirtone/reports/`),
@@ -255,5 +264,5 @@ recorded exchanges: fix a wrong test; report a server deviation without weakenin
 Finish with `bun test src` and `bun run typecheck`.
 
 **Without an agent:** start from [the R4 CRUD case](suites/fhir-r4/cases/crud.ts) and the [suite reference](docs/testsuite.md).
-Run `bun src/cli.ts plan <id>`, then `bun src/cli.ts run <id> --server hapi,aidbox`. Inspect failures in
-`bun src/cli.ts ui` and run the same two development checks.
+Run `fhirtone plan <id>`, then `fhirtone run <id> --server hapi,aidbox`. Inspect failures in
+`fhirtone ui` and run the same two development checks.

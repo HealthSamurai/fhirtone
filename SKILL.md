@@ -14,12 +14,12 @@ A suite package groups related cases for one spec. See [R4 CRUD](suites/fhir-r4/
 5. **Compare at least two servers.** Inspect the plan, then requests, responses and failure paths. Recheck the spec and fixture assumptions. Fix test bugs; document actual deviations without loosening requirements to make a server pass.
 
 ```sh
-bun src/cli.ts ls
-bun src/cli.ts plan 'fhir-r4#crud/read'              # inspect without starting a server
-bun src/cli.ts caps fhir-r4#crud --against hapi
-bun src/cli.ts run fhir-r4#crud --server hapi,aidbox # use disposable servers with prerequisites configured
-bun src/cli.ts ui                                # inspect HTTP evidence and versioned cells
-bun src/cli.ts report latest --out report.html   # review for sensitive data before sharing
+fhirtone ls
+fhirtone plan 'fhir-r4#crud/read'              # inspect without starting a server
+fhirtone caps fhir-r4#crud --against hapi
+fhirtone run fhir-r4#crud --server hapi,aidbox # use disposable servers with prerequisites configured
+fhirtone ui                                # inspect HTTP evidence and versioned cells
+fhirtone report latest --out report.html   # review for sensitive data before sharing
 bun test src && bun run typecheck
 ```
 

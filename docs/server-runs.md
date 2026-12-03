@@ -1,6 +1,6 @@
 # Class server conformance runs
 
-The table records the original comparison, before the fixture fixes described below. To select the same tests today, use `bun src/cli.ts run smoke fhir-r4#crud sql-on-fhir --server <id>`. Cells show **pass / fail / unsupported / error**; no tests were skipped. These are measurements of the tested versions, not promises that other builds behave the same way.
+The table records the original comparison, before the fixture fixes described below. To select the same tests today, use `fhirtone run smoke fhir-r4#crud sql-on-fhir --server <id>`. Cells show **pass / fail / unsupported / error**; no tests were skipped. These are measurements of the tested versions, not promises that other builds behave the same way.
 
 Older runs used the suite ids shown in the historical measurements; current commands use suite packages and case selectors.
 
@@ -32,7 +32,7 @@ Using a fresh Compose project, direct requests to `/fhir/R4` with the adapter's 
 
 The fixture importer sent a transaction with **PUT**, not create, for `Organization/fhirtone-import-owner` and `Patient/fhirtone-import-smoke`. Medplum returned HTTP 200 for the transaction but `400 Invalid id` for **each** entry. The same-base, same-token controls distinguish rejection of the fixture IDs from reassignment or an auth/project mismatch. Metadata's media type was also present on the wire, not rewritten by the adapter.
 
-Previously the importer trusted the outer HTTP status. It now checks the transaction-response and every entry before counting a chunk as imported. Rerun `bun src/cli.ts run smoke --server medplum`: expect one `hello/metadata` failure (media type) and two fixture setup errors (`Invalid id`), not two failed read assertions. The fixture resource IDs and conformance assertions are unchanged.
+Previously the importer trusted the outer HTTP status. It now checks the transaction-response and every entry before counting a chunk as imported. Rerun `fhirtone run smoke --server medplum`: expect one `hello/metadata` failure (media type) and two fixture setup errors (`Invalid id`), not two failed read assertions. The fixture resource IDs and conformance assertions are unchanged.
 
 ## R4 transactions and batches
 
