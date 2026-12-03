@@ -17,3 +17,17 @@ test('ls without a registry lists the suites and servers of the configured sourc
   expect(exit).toBe(0);
   expect(out).toMatch(/suites:\n[\s\S]*fhir-r4[\s\S]*servers:\n[\s\S]*hapi/);
 });
+
+test('docs lists the topics, prints one and rejects an unknown one', async () => {
+  const cli = (...a: string[]) => {
+    const c = Bun.spawn([process.execPath, join(import.meta.dir, 'cli.ts'), 'docs', ...a], { stdout: 'pipe', stderr: 'pipe' });
+    return Promise.all([c.exited, new Response(c.stdout).text()]);
+  };
+  const [e1, index] = await cli();
+  expect(e1).toBe(0);
+  expect(index).toContain('testsuite');
+  const [e2, match] = await cli('match');
+  expect(e2).toBe(0);
+  expect(match).toStartWith('# Matching responses');
+  expect((await cli('nope'))[0]).toBe(2);
+});

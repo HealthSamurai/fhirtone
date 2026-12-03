@@ -32,6 +32,14 @@ if (cmd === "--version" || cmd === "-v" || cmd === "version") {
   console.log((await import("./version")).VERSION);
   process.exit(0);
 }
+if (cmd === "docs") {
+  const { DOCS, docsIndex } = await import("./docs");
+  const topic = args[0];
+  if (!topic) { console.log(docsIndex()); process.exit(0); }
+  if (!DOCS[topic]) { console.error(`fhirtone: no docs topic "${topic}"\n${docsIndex()}`); process.exit(2); }
+  console.log(DOCS[topic].text);
+  process.exit(0);
+}
 if (cmd === "init") {
   const { initProject } = await import("./new");
   const from: string[] = [];
@@ -112,6 +120,7 @@ if (cmd === "runs" || cmd === "results" || cmd === "show") {
 }
 if (!["run", "ls", "copy", "plan", "caps", "report", "repl", "suites"].includes(cmd ?? "")) {
   console.log(`usage:
+  fhirtone docs [topic]                           reference docs of this version: suite-package, testsuite, match, server
   fhirtone init [dir] [--from <source>…]          new test project: fhirtone.config.ts (sources: . + fhirtone repo), .gitignore
   fhirtone new suite <id> [--title T] [--spec URL --spec-version V]   scaffold a suite package (docs/suite-package.md)
   fhirtone new case <suite> <id> [--title T]      add cases/<id>.ts to a suite
