@@ -13,7 +13,8 @@ The catalogue of available tests (configured sources + installed npm suite packa
   fhirtone suites                     every suite: id, version, title, source, cases, tests
   fhirtone suites fhir-r4             one suite (id or npm package name): its cases
   fhirtone suites fhir-r4#crud        one case: test ids with title, rule link and required features
-  fhirtone suites "if-match"          search suite/case/test ids and titles, descriptions, rule links, anchors
+  fhirtone suites conditional create  search suite/case/test ids and titles, descriptions, rule links, anchors
+                                      (all words, any order; "-" and "_" count as spaces)
 Each match shows a selector: paste it into fhirtone plan <selector> (fixtures, features) or
 fhirtone run <selector> --server <id>. Exit 0 with matches or a full list, 1 when a search finds nothing,
 2 for an unknown suite or case. Saved results are a different thing: fhirtone runs / results / show.`;
@@ -57,8 +58,10 @@ export async function catalog(all: Suite[], arg?: string): Promise<CatalogView> 
     if (!c) throw new CatalogNotFound(`suite ${hit.id} has no case "${caseId}" (cases: ${hit.cases.map(c => c.id).join(", ") || "none"}); for one test use fhirtone plan ${hit.id}#${caseId}`);
     return { kind: "case", suite: hit, case: c };
   }
-  const q = arg.toLowerCase();
-  const has = (...xs: (string | undefined)[]) => xs.some(x => x?.toLowerCase().includes(q));
+  // words in any order, "-", "_", "/" and "#" count as spaces: "conditional create" finds "conditional-create"
+  const norm = (x: string) => x.toLowerCase().replace(/[-_/#]+/g, " ");
+  const words = norm(arg).split(/\s+/).filter(Boolean);
+  const has = (...xs: (string | undefined)[]) => { const t = norm(xs.filter(Boolean).join(" ")); return words.every(w => t.includes(w)) || xs.some(x => x?.toLowerCase().includes(arg.toLowerCase())); };
   const matches = described.map(s => ({
     suite: s,
     suiteMatch: has(s.id, s.package, s.title, s.description),
@@ -96,5 +99,5 @@ export function catalogText(v: CatalogView): string {
     "", suiteLine(m.suite),
     ...m.cases.map(c => `  ${c.selector}  ${c.title}  (case, ${n(c.tests.length, "test")})`),
     ...m.tests.flatMap(t => testLines(t)),
-  ])].join("\n");
+  ]), "", `run one: fhirtone run ${v.matches.flatMap(m => m.tests)[0]?.selector ?? v.matches[0].suite.id} --server <id>   (plan <selector> shows its fixtures)`].join("\n");
 }

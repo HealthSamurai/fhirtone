@@ -96,6 +96,8 @@ if (!["run", "ls", "copy", "plan", "caps", "report", "repl", "suites"].includes(
   console.log(`usage:
   fhirtone new suite <id> [--title T] [--spec URL --spec-version V]   scaffold a suite package (docs/suite-package.md)
   fhirtone new case <suite> <id> [--title T]      add cases/<id>.ts to a suite
+                                                  generate test data inside a test with ctx.gen.patient({…}) etc.
+                                                  (docs/testsuite.md#generators); new only scaffolds files
   fhirtone ui [--host 127.0.0.1] [--port 4790]     browse reports in the configured store
   fhirtone runs                                   saved runs: id, status, counts
   fhirtone results [run-id|latest] [--server a,b] [--status fail,error]   tests of a run, one per line
@@ -202,10 +204,9 @@ if (cmd === "plan" || cmd === "caps" || cmd === "suites") {
   };
   if (cmd === "suites") {
     const C = await import("./catalog");
-    if (args.length > 1) { console.error(`fhirtone: usage: fhirtone suites [query | <suite> | <suite>#<case>] — quote a query with spaces`); process.exit(2); }
     if (npm.missing.length) console.error(`note: declared in package.json but not installed: ${npm.missing.join(", ")} — run npm install`);
     try {
-      const v = await C.catalog(found.suites, args[0]);
+      const v = await C.catalog(found.suites, args.join(" "));
       console.log(catJson ? JSON.stringify(v, null, 2) : C.catalogText(v));
       process.exit(v.kind === "search" && !v.matches.length ? 1 : 0);
     } catch (e) {

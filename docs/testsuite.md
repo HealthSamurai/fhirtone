@@ -109,12 +109,38 @@ The runner audits requests through the test's `ctx.server.fetch`, including help
 | `ok(response)` | Require 2xx **and** non-null parsed body for preparation; otherwise throw `SetupError`. Don't use for a valid empty DELETE response. |
 | `unsupported(reason)` | End the test as unsupported; use when a prerequisite cannot be determined from metadata. |
 | `eventually(fn, { timeoutMs?, everyMs? }?)` | Retry a throwing async check, by default for 10 s at 500 ms intervals; return its value on success or rethrow the last error. Returning `false` is not a retry. The overall test deadline still applies. |
-| `gen` | `uid(prefix?)`, `patient`, `organization`, `practitioner`, `observation`, `encounter` (optional field overrides), `resource(type, fields?)`, `transaction(resources)` (POST entries with UUID fullUrls). One generator per case per server; it only builds JSON. |
+| `gen` | Test data builders, see [Generators](#generators). |
 | `fixtures`, `resources`, `data` | Requested fixture results by name; newly created map **in fixture setup only**; plain case/test inputs, respectively. |
 | `file(path)` | Read relative to the suite: `.ndjson` → array of nonblank parsed lines, `.json` → parsed value, else text. No import or HTTP write. |
 | `log(message, value?)`, `signal` | Add a test report note (optional value is JSON-stringified); deadline abort signal, combined with explicit signals for test requests. JS itself is not killed: pass `signal` to other cancellable work. |
 
 For example, poll an asynchronous job as in SQL on FHIR: `await ctx.eventually(async () => ctx.match(await ctx.server.fetch(pollUrl), { status: 200 }))`. An assertion must throw while the result is not ready.
+
+## Generators
+
+`ctx.gen` builds resource JSON for a test; it sends nothing (pass the result to `ctx.server.create` or
+`ctx.server.resources.create`). Each call returns a new object; generated names come from `uid`, unique per run,
+case and server. Overrides are a **shallow merge**: a field you pass replaces the default field as a whole
+(`name: [{ family: "X" }]` drops the default `given`), other defaults stay. Generators make plain, minimal JSON —
+not validated against a profile or IG; add what your IG requires yourself.
+
+| Call | Filled in by default | Commonly overridden |
+|---|---|---|
+| `gen.patient(over?)` | `name` (unique family, given `Test`), `gender: "female"`, `birthDate: "1990-02-03"` | `birthDate`, `gender`, `identifier`, `name` |
+| `gen.observation(over?)` | `status: "final"`, LOINC 8867-4 heart rate `code`, `valueQuantity` 72 /min | `subject` (`"Patient/1"` or `{ reference }`), `code`, `value*`, `effectiveDateTime` |
+| `gen.encounter(over?)` | `status: "finished"`, `class` AMB | `subject`, `period`, `status` |
+| `gen.organization(over?)` | unique `name`, `active: true` | `identifier`, `name` |
+| `gen.practitioner(over?)` | `name` (unique family, given `Test`) | `identifier`, `name` |
+| `gen.resource(type, over?)` | only `resourceType` | everything — any other type |
+| `gen.transaction(resources)` | a transaction Bundle: one POST entry per resource, `urn:uuid:` fullUrls | — |
+| `gen.uid(prefix?)` | a unique string such as `Fam<tag>-3` | — |
+
+```ts
+// two patients that differ only where the test cares
+const a = await ctx.server.resources.create(ctx.gen.patient({ birthDate: "1950-01-01" }));
+const b = await ctx.server.resources.create(ctx.gen.patient({ birthDate: "2010-06-15" }));
+const obs = ctx.gen.observation({ subject: `Patient/${a.id}`, valueQuantity: { value: 120, unit: "/min" } });
+```
 
 ## Reading results and selecting tests
 

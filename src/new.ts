@@ -76,6 +76,15 @@ export default defineCase({
         ctx.match(await ctx.server.fetch("metadata"), { status: 200, body: { resourceType: "CapabilityStatement" } });
       },
     },
+    // A test that writes: generated data (docs/testsuite.md#generators), cleaned up after the run.
+    // "read-back": {
+    //   title: "a created Patient reads back",
+    //   features: ["interaction:Patient.create", "interaction:Patient.read"],
+    //   async test(ctx) {
+    //     const pt = await ctx.server.resources.create(ctx.gen.patient({ birthDate: "2000-01-01" }));
+    //     ctx.match(await ctx.server.read("Patient", pt.id!), { status: 200, body: { birthDate: "2000-01-01" } });
+    //   },
+    // },
   },
 });
 `;

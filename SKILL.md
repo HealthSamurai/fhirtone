@@ -13,6 +13,15 @@ A suite package groups related cases for one spec. See [R4 CRUD](suites/fhir-r4/
 4. **Assert the spec, not the implementation.** Use the [matcher reference](docs/match.md) for `ctx.match` and `ctx.is`. Check HTTP status explicitly. `ctx.ok(r)` is for preparation requiring a non-null JSON body, not a check on a possibly empty response. Use `ctx.unsupported(reason)` for a discovered prerequisite, not a failed spec assertion.
 5. **Compare at least two servers.** Inspect the plan, then requests, responses and failure paths. Recheck the spec and fixture assumptions. Fix test bugs; document actual deviations without loosening requirements to make a server pass.
 
+**Test data:** `ctx.gen` builds JSON, the server call sends it. Overrides replace whole fields (shallow merge);
+nothing is validated against an IG. All generators and their defaults: [Generators](docs/testsuite.md#generators).
+
+```ts
+const a = await ctx.server.resources.create(ctx.gen.patient({ birthDate: "1950-01-01" }));
+const b = await ctx.server.resources.create(ctx.gen.patient({ birthDate: "2010-06-15" }));
+ctx.match(await ctx.server.read("Patient", a.id!), { status: 200, body: { birthDate: "1950-01-01" } });
+```
+
 ## A suite in your own project
 
 No `fhirtone` in PATH? Run a local checkout with Bun — no network, no global install; on first use fhirtone
