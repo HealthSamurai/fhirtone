@@ -15,9 +15,30 @@ const flag = (n: string) => {
   return value;
 };
 
+if (cmd === "new") {
+  const { newSuite, newCase, suitesRoot } = await import("./new");
+  const title = flag("title"), description = flag("description"), scope = flag("scope");
+  const spec = flag("spec"), specVersion = flag("spec-version");
+  const [kind, a, b] = args;
+  try {
+    let files: string[];
+    if (kind === "suite" && a && !b) {
+      if (!!spec !== !!specVersion) throw new Error("--spec and --spec-version go together");
+      files = newSuite({ root: suitesRoot(process.cwd()), id: a, title, description, scope, spec: spec ? { canonical: spec, version: specVersion! } : undefined });
+    } else if (kind === "case" && a && b) {
+      files = newCase({ suiteDir: join(suitesRoot(process.cwd()), a), id: b, title });
+    } else throw new Error(`usage:
+  fhirtone new suite <id> [--title T] [--description D] [--scope npm-scope] [--spec URL --spec-version V]
+  fhirtone new case <suite> <id> [--title T]`);
+    for (const f of files) console.log(f);
+    process.exit(0);
+  } catch (e) { console.error((e as Error).message); process.exit(1); }
+}
 if (cmd === "ui") { await import("./ui/server"); await new Promise(()=>{}); }
 if (!["run", "ls", "copy", "plan", "caps", "report"].includes(cmd ?? "")) {
   console.log(`usage:
+  fhirtone new suite <id> [--title T] [--spec URL --spec-version V]   scaffold a suite package (docs/suite-package.md)
+  fhirtone new case <suite> <id> [--title T]      add cases/<id>.ts to a suite
   fhirtone ui [--host 127.0.0.1] [--port 4790]     browse reports in the configured store
   fhirtone report <run-id|latest> --out <file.html>    portable HTML report
   fhirtone ls                                     suites and servers in the registry / sources

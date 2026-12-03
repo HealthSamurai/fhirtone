@@ -18,7 +18,7 @@ export { FHIRServer, FHIRError, resolve } from "./server";
 export { ComposeServer } from "./compose-server";
 export type { Bundle, FHIRResponse, StartOpts, ImportResult, SearchParams, RequestOpts } from "./server";
 export type * from "./types";
-export { Unsupported, SetupError, cases, defineSuite } from "./suite";
+export { Unsupported, SetupError, cases, defineSuite, defineCase } from "./suite";
 export type { TestSuite, TestDef, FixtureDef, TestCtx } from "./suite";
 export type { Gen } from "./gen";
 export { match } from "./match";

@@ -16,6 +16,8 @@ bun install
 bun src/cli.ts ls                                        # suites and servers
 bun src/cli.ts run hello --server hapi                   # smallest suite, using Docker
 bun src/cli.ts run fhir-crud fhir-transaction --server hapi,aidbox
+bun src/cli.ts new suite my-suite --title "My suite"     # scaffold a suite package (docs/suite-package.md)
+bun src/cli.ts new case my-suite crud                   # add cases/crud.ts
 bun src/cli.ts ui                                        # browse results at http://127.0.0.1:4790
 bun web/main.ts                                          # new UI (hyper-procs, htmx + Tailwind) at http://127.0.0.1:4791
 bun src/cli.ts report latest --out report.html           # one self-contained HTML file to share

@@ -168,6 +168,9 @@ export function defineSuite<R, S, FD, TD, Deps, Shape, D extends Fields = {}>(de
 /** Define metadata for a suite implemented with bun:test (test file paths instead of a test map). */
 export function defineSuite<T extends SuiteDef>(def: T): T;
 export function defineSuite(def: unknown) { return def; }
+/** Define one case of a suite package: cases/<id>.ts (docs/suite-package.md). Same fields as a native suite;
+ *  version, description and spec of the whole suite live in its package.json. */
+export { defineSuite as defineCase };
 
 type CaseData<R, D> = Omit<D, "row"> & { row: R };
 type CaseDef<F extends string, R, A extends string, D> = TestDef<Record<F, unknown>, CaseData<R, D>, A> & { data: CaseData<R, D> };
