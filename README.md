@@ -1,11 +1,133 @@
 # fhirtone
 
-Conformance testing for FHIR servers, specs and IGs: **suites × servers → matrix**.
+**A framework for writing FHIR conformance test suites — ideally one next to each Implementation Guide — and
+running many independent suites against many FHIR servers.**
 
-A suite is a package of related test cases for a spec (CRUD, search, transactions, SQL on FHIR, …).
-A server is a small class that knows how to reach, start and clean one FHIR implementation.
-`fhirtone run` executes the selected suites on the selected servers, records HTTP exchanges, and shows the result
-as a matrix grouped by spec section — so you can see which server deviates from which rule, and why.
+- A **suite** is a small package that turns the rules of a spec or IG into tests. Each test points to the rule it
+  checks (a link into the spec) and declares the server features it needs. Suites are independent: they live in
+  this repo, next to an IG, or anywhere in git, and have their own versions.
+- A **server** is a small class that knows how to start (Docker) or reach (`<ID>_URL`) one FHIR implementation.
+- A **run** executes suites × servers and keeps every HTTP exchange, so the result is a matrix you can read rule by
+  rule: which server breaks which rule, and the request and response that show it.
+
+For example, the R4 transaction case (`fhir-r4#transaction`, 18 tests) on six servers, from
+[docs/server-runs.md](docs/server-runs.md#r4-transactions-and-batches):
+
+| Server | Pass | Fail | Unsupported |
+|---|---:|---:|---:|
+| HAPI FHIR 8.8.0 | 16 | 2 | 0 |
+| Aidbox | 13 | 5 | 0 |
+| FHIR Server for Azure 5.3.6 | 13 | 4 | 1 |
+| fhir-candle 0.2026.1124.1345 | 9 | 7 | 2 |
+| Medplum 5.2.17 | 9 | 8 | 1 |
+| sof-js (SQL on FHIR, no REST API) | 0 | 0 | 18 |
+
+## First run
+
+Needs Docker and the `fhirtone` command — a single binary from
+[Releases](https://github.com/HealthSamurai/fhirtone/releases) (other ways in [Install](#install)):
+
+```sh
+curl -L https://github.com/HealthSamurai/fhirtone/releases/download/v0.0.1-alpha.0/fhirtone-darwin-arm64.tar.gz | tar xz
+sudo mv fhirtone /usr/local/bin/      # linux-x64, linux-arm64, darwin-x64 and windows-x64.exe are there too
+```
+
+1. **Take the suites and servers of this repo** (any git repo or folder works as a source):
+
+   ```sh
+   mkdir try-fhirtone && cd try-fhirtone
+   echo 'export default { sources: ["git+https://github.com/HealthSamurai/fhirtone#main"] };' > fhirtone.config.ts
+   fhirtone plan smoke                    # the tests, without any server
+   ```
+
+2. **Run a suite on a disposable server.** fhirtone starts HAPI in Docker, runs, and removes it:
+
+   ```sh
+   fhirtone run smoke --server hapi
+   ```
+
+3. **Add a second server** — the same tests, a second column:
+
+   ```sh
+   fhirtone run smoke fhir-r4#transaction --server hapi,candle
+   ```
+
+4. **Read the result:**
+
+   ```sh
+   fhirtone ui                            # matrix → server → test with its HTTP evidence, http://127.0.0.1:4790
+   fhirtone report latest --out report.html   # one offline HTML file to share
+   ```
+
+> **Tests write data.** They create, update and delete resources (for example the `fhir-r4` fixtures truncate
+> Patient, Encounter and Observation). Servers that fhirtone starts are thrown away after the run. To test a server
+> that is already running, set its URL, but only for a server whose data you can lose:
+>
+> ```sh
+> HAPI_URL=http://localhost:8080/fhir fhirtone run fhir-r4#crud --server hapi
+> ```
+
+## Write a suite: a rule, a link, a test
+
+A suite is `package.json` (which spec or IG it tests) plus `cases/`, one file per case.
+`fhirtone new suite my-ig --spec http://hl7.org/fhir/R4 --spec-version 4.0.1` and `fhirtone new case my-ig basics`
+create both. Each test names the rule it checks and the server features it needs:
+
+```ts
+// suites/my-ig/cases/basics.ts
+import { defineCase } from "fhirtone";
+
+export default defineCase({
+  title: "Read",
+  tests: {
+    "read-missing": {
+      title: "[3.1.0.2] read of an unknown id returns 404",
+      spec: "http.html#read",                // resolved against fhirtone.spec.canonical in package.json
+      features: ["interaction:Patient.read"], // not in the CapabilityStatement → unsupported, not fail
+      readOnly: true,
+      async test(ctx) {
+        ctx.match(await ctx.server.read("Patient", crypto.randomUUID()), { status: 404 });
+      },
+    },
+  },
+});
+```
+
+```sh
+fhirtone plan my-ig                     # tests, features and fixtures — no server
+fhirtone run my-ig --server hapi,candle
+```
+
+Suites outside this repo are listed in `sources` (`[".", "git+https://…"]`) or a [registry](registry/README.md).
+Details: [Writing a suite](#writing-a-suite), [package format](docs/suite-package.md),
+[tests and fixtures](docs/testsuite.md), [matchers](docs/match.md).
+
+## Add a server
+
+A server is `servers/<id>/server.ts`, a class with `start`, `stop` and `fetch` (plus optional fast `import` and
+`truncate`). See [Adding a server](#adding-a-server) and the [server reference](docs/server.md).
+
+## What is inside
+
+| Suite | Cases | What it checks |
+|---|---|---|
+| `smoke` | `hello`, `import` | CapabilityStatement response and importing linked resources with stable ids |
+| `fhir-r4` | `crud`, `search`, `transaction` | R4 resource interactions and history, Patient and Observation search, transaction and batch rules |
+| `sql-on-fhir` | `api`, `engine` | SQL on FHIR v2 operations and ViewDefinition evaluation |
+| `fhir262` | `crud`, `search-basic`, `search-intervals`, `validation-*` | R4 CRUD, search and `$validate` tests ported from fhir262 (bun:test) |
+
+| Server | How it runs |
+|---|---|
+| `aidbox` | Docker (needs `AIDBOX_LICENSE`) or `AIDBOX_URL` |
+| `hapi` | HAPI FHIR JPA 8.8 on Postgres, Docker or `HAPI_URL` |
+| `medplum` | Docker or `MEDPLUM_URL` |
+| `msfhir` | Microsoft FHIR Server on SQL Server, Docker or `MSFHIR_URL` |
+| `candle` | fhir-candle, Docker or `CANDLE_URL` |
+| `sof-js` | SQL on FHIR reference implementation, local Bun subprocess (`SOFJS_DIR`) or `SOFJS_URL` |
+
+Measured results for all six servers, with each failure investigated, are in
+[docs/server-runs.md](docs/server-runs.md). Example: in the R4 transaction case HAPI passes 16 of 18,
+Aidbox 13, MS FHIR 13, Candle 9, Medplum 9; several servers do not roll back a failed transaction.
 
 ## Install
 
@@ -37,80 +159,6 @@ bun run build                # optional: dist/fhirtone, a binary for this machin
 Servers that fhirtone starts itself need Docker. To test a server that is already running, set its URL
 (`HAPI_URL`, `AIDBOX_URL`, …) instead.
 
-## Quick start
-
-fhirtone takes suites and servers from *sources*: local folders or git repos. Point a config at this repo
-to use its suites and servers:
-
-```sh
-echo 'export default { sources: ["git+https://github.com/HealthSamurai/fhirtone#main"] };' > fhirtone.config.ts
-fhirtone plan smoke                                      # list tests, no server needed
-fhirtone run smoke --server hapi                         # starts HAPI in Docker, runs, stops it
-HAPI_URL=http://localhost:8080/fhir fhirtone run fhir-r4#crud --server hapi   # attach to a running HAPI
-fhirtone run fhir-r4#crud,transaction --server hapi,aidbox
-fhirtone ui                                              # browse results at http://127.0.0.1:4790
-fhirtone report latest --out report.html                 # one self-contained HTML file to share
-```
-
-Without a config the current directory is the only source, so inside a clone everything is there.
-To mix your own suites with these, list both: `sources: [".", "git+https://github.com/HealthSamurai/fhirtone#main"]`.
-Only run write suites against disposable data: tests create, update and delete resources.
-
-## How it works: suites, servers, runs
-
-```mermaid
-flowchart LR
-  subgraph suites["Suites — what to check"]
-    direction TB
-    s1["suite package<br/>package.json + cases/"] --> c1["case<br/>cases/crud.ts"] --> t1["test<br/>crud/read"]
-  end
-  subgraph servers["Servers — what to check it on"]
-    direction TB
-    v1["server adapter<br/>servers/hapi/server.ts"] --> v2["start · stop · fetch<br/>import · truncate"]
-  end
-  suites --> run
-  servers --> run
-  run["Run<br/>fhirtone run"] --> cells["Cells<br/>suite × server"]
-  cells --> results["Results per test<br/>pass · fail · unsupported · error<br/>+ HTTP exchanges"]
-  results --> store[("Store<br/>files · SQLite · Postgres")]
-  store --> ui["UI and HTML report<br/>matrix by spec section"]
-```
-
-- **Suite** — an npm-style package for one spec or IG: `package.json` (name, version, spec it tests) and
-  `cases/`, one file per case, each with tests. Tests declare the server features they need, so a server that
-  does not declare a feature gets *unsupported*, not *fail*.
-- **Server** — a small class per FHIR implementation: how to start it (Docker) or attach to it (`<ID>_URL`),
-  how to call it (auth), and optionally how to load and wipe data fast.
-- **Run** — `fhirtone run <suites> --server <servers>` plans all tests first, then takes one server at a time:
-  start it, read its CapabilityStatement, run every suite on it (a *cell*), stop it. Each result keeps the
-  HTTP exchanges, the suite and adapter git SHA, and the server name and version.
-- **Matrix** — results across runs are shown per suite × server, grouped by case and spec section, so you
-  see which server breaks which rule and why.
-
-Suites and servers can live in this repo or in any git repo (for example next to an IG); a run takes them
-from `sources` in `fhirtone.config.ts` or from a [registry](registry/README.md).
-
-## What is inside
-
-| Suite | Cases | What it checks |
-|---|---|---|
-| `smoke` | `hello`, `import` | CapabilityStatement response and importing linked resources with stable ids |
-| `fhir-r4` | `crud`, `search`, `transaction` | R4 resource interactions and history, Patient and Observation search, transaction and batch rules |
-| `sql-on-fhir` | `api`, `engine` | SQL on FHIR v2 operations and ViewDefinition evaluation |
-| `fhir262` | `crud`, `search-basic`, `search-intervals`, `validation-*` | R4 CRUD, search and `$validate` tests ported from fhir262 (bun:test) |
-
-| Server | How it runs |
-|---|---|
-| `aidbox` | Docker (needs `AIDBOX_LICENSE`) or `AIDBOX_URL` |
-| `hapi` | HAPI FHIR JPA 8.8 on Postgres, Docker or `HAPI_URL` |
-| `medplum` | Docker or `MEDPLUM_URL` |
-| `msfhir` | Microsoft FHIR Server on SQL Server, Docker or `MSFHIR_URL` |
-| `candle` | fhir-candle, Docker or `CANDLE_URL` |
-| `sof-js` | SQL on FHIR reference implementation, local Bun subprocess (`SOFJS_DIR`) or `SOFJS_URL` |
-
-Measured results for all six servers, with each failure investigated, are in
-[docs/server-runs.md](docs/server-runs.md). Example: in the R4 transaction case HAPI passes 16 of 18,
-Aidbox 13, MS FHIR 13, Candle 9, Medplum 9; several servers do not roll back a failed transaction.
 
 ## Architecture
 

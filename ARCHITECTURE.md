@@ -2,7 +2,7 @@
 
 > **Historical proposal (2026-12-01), not the current design.** The implementation went a different way:
 > suites are packages (`package.json` + `cases/`), servers are `FHIRServer` classes, and there are no
-> modules or adapter interfaces. For what fhirtone is today read the [README](README.md#how-it-works-suites-servers-runs),
+> modules or adapter interfaces. For what fhirtone is today read the [README](README.md),
 > [docs/architecture.md](docs/architecture.md), [docs/suite-package.md](docs/suite-package.md) and
 > [docs/server.md](docs/server.md). This file is kept for the reasoning behind early decisions.
 
