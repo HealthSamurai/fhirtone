@@ -135,3 +135,12 @@ test('a fixture does not expose a created resource without a logical id', async 
   expect(results[0].status).toBe('error');
   expect(results[0].reason).toContain('neither an id nor a Location');
 });
+
+test('native match failure reports every path, with the mismatch count', async () => {
+  const [result] = await runNative(`export default { tests: { check: { title: 'check', test: ctx =>
+    ctx.match({status: 201, body: {id: 7}}, {status: 200, body: {id: ctx.is.Id}}) } } }`);
+  expect(result.status).toBe('fail');
+  expect(result.message?.split('\n').slice(0, 3)).toEqual([
+    'match: 2 mismatches', '  status: expected 200, got 201', '  body.id: expected is.Id, got 7',
+  ]);
+});

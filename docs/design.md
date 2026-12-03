@@ -1,7 +1,7 @@
 # fhirtone — suite spec, by example
 
 Each section is one example: what the suite author writes, and what happens when it runs.
-The server side (`FHIRServer`, lifecycle, `truncate`, `import`) is in [server.md](server.md).
+See the [suite reference](testsuite.md), [matcher](match.md) and [server adapter contract](server.md) for the current API.
 Working example: `suites/fhir-crud/suite.ts`. Marked **(planned)** = not implemented yet.
 
 ---
@@ -578,7 +578,7 @@ test: async ctx => {
 ✘ fail         the server answered, the check did not hold
 – unsupported  the server does not declare what the test needs (or the test said so)
 ! error        could not prepare: fixture failed, ctx.ok on a non-2xx or null body, fixture timeout, bad suite
-○ skip         filtered out
+○ skip         explicit bun:test skip without an unmet requirement; native selectors omit results
 ```
 
 A native test defaults to 30 seconds; set `timeoutMs` on that test for a different deadline. Expiry
@@ -591,5 +591,4 @@ Fixture setup has its own 60-second deadline; setup failures are reported as err
 
 - Parallel runs: servers in parallel first; tests in parallel only without `truncate` fixtures.
 
-- Move the remaining bun:test suites to this format, the other servers to `FHIRServer` classes, then delete
-  the `bun test` framework.
+- Move the remaining bun:test suites to the native format. All shipped servers already use `FHIRServer` classes.

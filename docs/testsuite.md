@@ -1,0 +1,136 @@
+# Native test suites
+
+A suite answers a spec question on each selected server. Put its default export in `suites/<id>/suite.ts`; the folder name is the CLI id. Tests are flat, named functions, not a chain of steps passing state to one another. Here is a shortened [CRUD read test](../suites/fhir-crud/suite.ts):
+
+```ts
+import { defineSuite } from "fhirtone";
+
+export default defineSuite({
+  title: "FHIR R4 read",
+  spec: { canonical: "http://hl7.org/fhir/R4/http.html", version: "4.0.1" },
+  fixtures: { patient: { resources: { pt: { resourceType: "Patient", active: true } } } },
+  tests: {
+    read: {
+      title: "[3.1.0.2] read returns the same Patient", spec: "http.html#read",
+      features: ["interaction:Patient.read"], fixtures: ["patient"], readOnly: true,
+      async test(ctx) {
+        const { pt } = ctx.fixtures.patient;
+        ctx.match(await ctx.server.read("Patient", pt.id), { status: 200, body: { id: pt.id } });
+      },
+    },
+  },
+});
+```
+
+## Suite and test fields
+
+| Suite field | Meaning |
+|---|---|
+| `title`, `tests` | Required display name and map of stable test ids to definitions. Default order is key order. |
+| `spec` | `{ canonical, version }` identifies the specification, not the server software. |
+| `fixtures`, `cleanup` | Named, lazy server-side setup; normally clean up tracked writes at cell end (see below). |
+| `data` | Plain inputs and expected values. Not sent to the server. |
+| `config.json` | Default `true`: `ctx.server.fetch` exposes parsed JSON (or `null`) as `r.body`; `text()` and `json()` remain available. Set `false` for a normal response stream. |
+| `config.safe` | Extra read-only POST URL patterns (`RegExp[]`). |
+
+| Test field | Meaning |
+|---|---|
+| `title`, `test(ctx)` | Required description and sync/async check. Return normally to pass; a returned value is not passed to another test. |
+| `spec`, `tags` | Optional requirement reference (e.g. `http.html#trules`) and string labels. Report anchors come from **title**, not these fields: `[3.1.0.11.2]` or `[search-result]` (dotted number or hyphenated key). Multiple anchors are allowed. |
+| `features`, `fixtures` | Required capabilities and names of fixtures to prepare. Both optional. |
+| `data` | Shallow overlay on suite `data`: a same-named test field replaces the whole suite field. Fixture setup sees only suite data. |
+| `after` | Array of test ids to execute first, even if not selected for reporting. Order only: a predecessor's failure does not block the test. |
+| `readOnly`, `timeoutMs` | Optional write audit and test deadline (default 30,000 ms, excluding fixture setup). |
+
+For example, the [transaction suite](../suites/fhir-transaction/suite.ts) uses `spec: http + "trules"` to point to a rule and `[3.1.0.11.2]` in the title to group results. `defineSuite` also accepts legacy bun:test metadata (`framework`, `tests` as an array of file paths); the context and fields below describe the **native** test map.
+
+## Capability gates
+
+Each string in `features` is a requirement, not an assertion. REST checks use `rest` blocks with `mode: "server"` or an omitted mode. The grammar is `kind:[Type.]ref[=value]`. Only `caps` and `feature` parse `=value`. For example, [search](../suites/fhir-search/suite.ts) requires `interaction:Patient.search-type` and `search:Patient.family` to test family-name search.
+
+| Kind and example | Lookup in the CapabilityStatement |
+|---|---|
+| `interaction:Patient.read`, `interaction:transaction` | Type's `rest.resource.interaction.code`, or system `rest.interaction.code`. Type and system codes are validated separately. |
+| `search:Patient.family` | Type or rest-level `searchParam.name` (or `.definition` for a canonical URL). `_include` / `_revinclude` can also be advertised by `searchInclude` / `searchRevInclude`. |
+| `op:Patient.$validate` | Match operation name (with/without `$`) or definition URL. A rest-level operation counts for any type; an unqualified operation can also match any resource. |
+| `profile:Patient.<canonical>` | Type's `profile` or `supportedProfile`. Canonical comparisons ignore the version suffix (e.g. `url\|4.0.1`). |
+| `caps:Patient.conditionalCreate`, `caps:Patient.versioning=versioned-update` | Resource flag or policy: `versioning`, `readHistory`, `updateCreate`, `conditionalCreate`, `conditionalUpdate`, `conditionalRead`, `conditionalDelete`, `referencePolicy`. With a value, compare it (membership for arrays); without one, require support, not `false`, `no-version`, `not-supported`, or an empty list. |
+| `instantiates:<canonical>` | Top-level `instantiates` or `implementationGuide`. |
+| `feature:<canonical>=true` | HL7 `…/StructureDefinition/feature` extension anywhere in the statement: match its `definition` canonical/URI and `value` sub-extension. Default wanted value is `true`. |
+
+A definite **no** gives `unsupported`. An omitted optional flag, common result parameter (e.g. `_count`), or application feature is **undeclared**: the test runs; a test-level gate adds a note. Invalid kinds, interaction codes or flag values are setup errors. A bare name like `restart` or `sof.sql` checks that the adapter member exists, not `/metadata`.
+
+## Fixtures and cleanup
+
+A fixture runs once on first use **per suite × server**. Both success and failure are cached. Its optional `title` describes it; `features` gates it; `fixtures` lists other fixtures whose values it needs. Then, in order:
+
+1. `truncate: ["Observation", "Patient"]` removes **all** resources of those types. Put dependents first. Use only a disposable server.
+2. `import: ["data.ndjson"]` loads resources with stable `resourceType` and `id`. The [import smoke test](../suites/fixture-import/suite.ts) then reads a Patient pointing to `Organization/fhirtone-import-owner`. Local paths/globs are suite-relative. HTTP(S) URLs name individual files. `git+https://host/repo.git#ref:path/*.ndjson` or `git+file:///absolute/repo#ref:path.ndjson` reads a cached git snapshot; pin a commit for reproducibility. Globs expand in sorted order; an unmatched input is an error.
+3. `resources: { pt: {...}, obs: {...} }` creates resources in key order. In the same fixture, `{ reference: "@pt" }` becomes the actual `Patient/<id>`. Missing/forward references are errors. These resources have server-assigned ids, unlike import.
+4. `setup(ctx)` runs arbitrary preparation. **Only here** `ctx.resources` is the map created in step 3. Return a value for dependent tests; returning `undefined` (or omitting `setup`) exposes the map instead. Each fixture invocation has its own 60 s deadline.
+
+```ts
+// Adapted from fhir-crud: compare reads of old and new Patient versions.
+versioned: {
+  resources: { v1: { resourceType: "Patient", gender: "female" } },
+  setup: async ctx => {
+    const v1 = ctx.resources.v1;
+    const v2 = ctx.ok(await ctx.server.update({ ...v1, gender: "male" },
+      { headers: { Prefer: "return=representation" } }));
+    return { v1, v2 }; // tests requesting "versioned" see ctx.fixtures.versioned.v1/v2
+  },
+},
+```
+
+Cleanup is best effort, **not rollback**. The runner tracks `201` + `Location`, created entries with locations in recorded POST bundle responses, and committed import writes. At cell end it calls `cleanupResource` once per distinct id in reverse write order. An import that updated an existing id can therefore **delete** that resource; it cannot restore its original contents. `cleanup: false` disables this pass; `FHIRTONE_KEEP=1` also keeps managed servers. Neither prevents an explicit truncate.
+
+## Read-only tests and cases
+
+The runner audits requests through the test's `ctx.server.fetch`, including helpers built on it. GET, HEAD, OPTIONS and POST to a pathname ending in `/_search` are safe. Other POSTs need a matching `config.safe` expression on the URL (e.g. [SQL on FHIR](../suites/sql-on-fhir/suite.ts): `safe: [/\/\$sql-run(\?|$)/]`). A write is **not prevented**: the first attempted write turns an otherwise passing `readOnly: true` test into a failure. Fixture requests are outside this audit. It is not a sandbox or a switch for parallel execution.
+
+`cases(prefix, rows, template)` generates `<prefix>.<row.id>` tests. Each row needs a unique nonempty id. Fields can be constants or row functions; `test` is a factory. The generated test also sees the row as `ctx.data.row`.
+
+```ts
+// Inside tests, adapted from fhir-crud. Select the table with #read-unknown.
+...cases("read-unknown", [{ id: "patient", type: "Patient" }, { id: "observation", type: "Observation" }], {
+  title: r => `[3.1.0.2] unknown ${r.type} id is 404`, readOnly: true,
+  features: r => [`interaction:${r.type}.read`],
+  test: r => async ctx => ctx.match(await ctx.server.read(r.type, ctx.gen.uid("does-not-exist-")),
+    { status: 404, body: { resourceType: "OperationOutcome" } }),
+}),
+```
+
+## The context
+
+| Member | Use |
+|---|---|
+| `server` | Recorded [server client](server.md). `fetch`, `request`, `capabilities`, CRUD, `vread`, search, history, transaction/batch and operations. Interaction methods **return** non-2xx responses; use these to test error behavior. `server.resources.*` helpers return resources or throw; they are not the fixture's `ctx.resources`. |
+| `match(actual, pattern)`, `is`, `expect` | [Partial matching and predicates](match.md); Bun's `expect` for other assertions. |
+| `ok(response)` | Require 2xx **and** non-null parsed body for preparation; otherwise throw `SetupError`. Don't use for a valid empty DELETE response. |
+| `unsupported(reason)` | End the test as unsupported; use when a prerequisite cannot be determined from metadata. |
+| `eventually(fn, { timeoutMs?, everyMs? }?)` | Retry a throwing async check, by default for 10 s at 500 ms intervals; return its value on success or rethrow the last error. Returning `false` is not a retry. The overall test deadline still applies. |
+| `gen` | `uid(prefix?)`, `patient`, `organization`, `practitioner`, `observation`, `encounter` (optional field overrides), `resource(type, fields?)`, `transaction(resources)` (POST entries with UUID fullUrls). One generator per cell; it only builds JSON. |
+| `fixtures`, `resources`, `data` | Requested fixture results by name; newly created map **in fixture setup only**; plain suite/test inputs, respectively. |
+| `file(path)` | Read relative to the suite: `.ndjson` → array of nonblank parsed lines, `.json` → parsed value, else text. No import or HTTP write. |
+| `log(message, value?)`, `signal` | Add a test report note (optional value is JSON-stringified); deadline abort signal, combined with explicit signals for test requests. JS itself is not killed: pass `signal` to other cancellable work. |
+
+For example, poll an asynchronous job as in SQL on FHIR: `await ctx.eventually(async () => ctx.match(await ctx.server.fetch(pollUrl), { status: 200 }))`. An assertion must throw while the result is not ready.
+
+## Reading results and selecting tests
+
+| Outcome | What happened |
+|---|---|
+| `pass` | Test completed normally; read-only audit found no violation. |
+| `fail` | Mismatch, Bun assertion, test timeout, write in an otherwise passing read-only test, or other ordinary exception from the test. Investigate the trace before blaming the server. |
+| `error` | Setup failed: `ctx.ok`/`SetupError`, invalid feature declaration, broken/missing/timed-out fixture, server startup/metadata or runner failure. |
+| `unsupported` | Unmet requirement, unsupported fixture, or explicit `ctx.unsupported(reason)`. |
+| Skipped (`skip` in storage) | E.g. a legacy bun:test skip without an unmet `requires` reason. Native tests have no `skip` field. Tests excluded by a selector have **no result**, not a skipped result. |
+
+```sh
+bun src/cli.ts plan 'fhir-crud#read-unknown'              # table and its fixtures; no server
+bun src/cli.ts run 'fhir-crud#read,vread' --server hapi   # exact id or dot-prefix, comma-separated
+bun src/cli.ts caps fhir-transaction                     # suite as a requirements CapabilityStatement
+bun src/cli.ts caps fhir-search --against hapi            # compare requirements to live declarations
+bun src/cli.ts caps --against hapi                        # server's own CapabilityStatement
+bun src/cli.ts caps fhir-search --coverage statement.json # coverage of a statement (also accepts URL)
+```
