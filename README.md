@@ -20,18 +20,6 @@ skill ([SKILL.md](SKILL.md)), every command prints stable selectors you can past
 output and meaningful exit codes, and the evidence (each HTTP exchange, the rule link) is there to check a
 failure without guessing. An agent can write a suite next to an IG, run it and explain the result.
 
-For example, the R4 transaction case (`fhir-r4#transaction`, 18 tests) on six servers, from
-[docs/server-runs.md](docs/server-runs.md#r4-transactions-and-batches):
-
-| Server | Pass | Fail | Unsupported |
-|---|---:|---:|---:|
-| HAPI FHIR 8.8.0 | 16 | 2 | 0 |
-| Aidbox | 13 | 5 | 0 |
-| FHIR Server for Azure 5.3.6 | 13 | 4 | 1 |
-| fhir-candle 0.2026.1124.1345 | 9 | 7 | 2 |
-| Medplum 5.2.17 | 9 | 8 | 1 |
-| sof-js (SQL on FHIR, no REST API) | 0 | 0 | 18 |
-
 **Contents:** [1. Run tests](#1-run-tests) · [2. Write tests](#2-write-tests) · [3. Add a server](#3-add-a-server) ·
 [What is inside](#what-is-inside) · [Install](#install) · [Architecture](#architecture) ·
 [Use with coding agents](#use-with-coding-agents)
