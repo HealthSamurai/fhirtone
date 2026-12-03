@@ -98,14 +98,17 @@ Run the ready-made `fhir-r4#crud/read` against your adapter and confirm the whol
 allocated port → `metadata` → fixture `POST Patient` → `GET Patient/<id>` → `DELETE` of the fixture → `stop`, **also
 when the test fails**. [`examples/managed-mock`](../examples/managed-mock/servers/mock/server.ts) is a synthetic
 managed adapter (an in-process `Bun.serve`, no Docker, no network) that counts its writes; `MOCK_MODE` picks the
-outcome. From a clean folder, with a local checkout at `~/fhirtone`:
+outcome. From any empty folder — set `FT` to your checkout; nothing is copied, the config points at it:
 
 ```sh
-mkdir mock-check && cd mock-check && mkdir servers
-cp -r ~/fhirtone/examples/managed-mock/servers/mock servers/
-echo 'export default { sources: [".", "'$HOME'/fhirtone"] };' > fhirtone.config.ts
-for m in ok fail500 noread; do MOCK_MODE=$m bun ~/fhirtone/src/cli.ts run 'fhir-r4#crud/read' --server mock; done
+FT=$HOME/fhirtone                     # your fhirtone checkout
+mkdir mock-check && cd mock-check
+echo "export default { sources: [\"$FT\", \"$FT/examples/managed-mock\"] };" > fhirtone.config.ts
+for m in ok fail500 noread; do MOCK_MODE=$m bun "$FT/src/cli.ts" run 'fhir-r4#crud/read' --server mock; done
+bun "$FT/src/cli.ts" results                  # the last run (noread): 1 unsupported
 ```
+
+To test your own adapter instead, put it in `servers/<id>/server.ts` of this folder and add `"."` to `sources`.
 
 | `MOCK_MODE` | Status | Cleanup line | Adapter on `stop` |
 |---|---|---|---|

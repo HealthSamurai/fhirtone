@@ -92,9 +92,18 @@ fhirtone repl --server hapi                              # interactive
 ```
 
 A managed adapter starts the server and `stop()`s it on exit, on Ctrl-C and on error; with `HAPI_URL` set the
-adapter attaches and leaves that server running. Exit 1 if any command got HTTP ≥ 400. Offline check:
-`cd mock-check && MOCK_MODE=ok fhirtone repl --server mock 'metadata Patient' 'search Patient'`
-(the [mock adapter](docs/server.md#check-a-managed-adapter-offline) prints `created=… deleted=…` when stopped).
+adapter attaches and leaves that server running. Exit 1 if any command got HTTP ≥ 400.
+
+**First run with no server, Docker or network** — a synthetic in-process server shipped in the checkout
+([details](docs/server.md#check-a-managed-adapter-offline)); run in any empty folder:
+
+```sh
+FT=$HOME/fhirtone                     # your fhirtone checkout
+echo "export default { sources: [\"$FT\", \"$FT/examples/managed-mock\"] };" > fhirtone.config.ts
+MOCK_MODE=ok bun "$FT/src/cli.ts" run 'fhir-r4#crud/read' --server mock     # 1 pass; MOCK_MODE=fail500 → 1 fail
+bun "$FT/src/cli.ts" results
+MOCK_MODE=ok bun "$FT/src/cli.ts" repl --server mock 'metadata Patient' 'search Patient'
+```
 
 Under the hood: `.fhirtone/reports/<run-id>/results.ndjson` — one JSON line per test with
 `status`, `anchors`, `spec`, `message` and `exchanges` (method, url, status, headers, bodies up to a limit).
