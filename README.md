@@ -267,16 +267,40 @@ Suites and servers can live in any git repo under `fhirtone/suites/<id>/` and `f
 (for example, next to an IG) and be added through `sources` in the config or a registry —
 a git repo of small JSON entries, see [registry/README.md](registry/README.md).
 
-A suite package can also be installed from npm. Every direct dependency of your `package.json` that has a
-`fhirtone` key is a suite; its id is the package name without the scope, and both names work:
+### Suites as npm packages
 
-```sh
-npm install @fhirtone/smoke               # or bun add; fhirtone itself never downloads during a run
-fhirtone run smoke --server hapi          # same as: fhirtone run @fhirtone/smoke --server hapi
+A suite package can be installed with npm (or `bun add`) like any dependency. Every **direct** dependency in your
+`package.json` whose own `package.json` has a `fhirtone` key is a suite. Its id is the package name without the
+scope, and `run` / `plan` accept either name. fhirtone never downloads anything during a run: it reads what is
+already in `node_modules`.
+
+No config and no `sources` are needed — a server can be a folder in the same project. For example, a minimal
+adapter for a FHIR server you already run:
+
+```ts
+// servers/local/server.ts
+import { FHIRServer, resolve } from "fhirtone";
+
+export default class Local extends FHIRServer {
+  title = "My local server";
+  base = process.env.LOCAL_URL ?? "";
+  fetch(input: RequestInfo | URL, init?: RequestInit) {
+    return fetch(resolve(this.base, input), init);
+  }
+}
 ```
 
-Servers still come from `sources` (or `servers/` in your project). Suite ids must be unique across sources and
-installed packages: a local `suites/smoke` next to an installed `@fhirtone/smoke` is an error that names both.
+```sh
+npm install fhirtone <suite-package>       # e.g. a scoped package: @acme/my-ig-tests
+export LOCAL_URL=http://localhost:8080/fhir  # a disposable server: the tests write and delete data
+npx fhirtone plan my-ig-tests                # short name
+npx fhirtone run @acme/my-ig-tests --server local   # or the full package name; "#case" works with both
+```
+
+The suite packages in this repo (`suites/*`, e.g. `@fhirtone/smoke`) have the same format; they are not
+published to npm yet — `npm pack` one and install the `.tgz` to try this path. Suite ids must be unique across
+`sources`, local `suites/` and installed packages: two suites with one id stop the run with both locations in the
+message. A dependency declared in `package.json` but not installed is named in the "no suite" error.
 
 ## Repo layout
 
