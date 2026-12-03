@@ -20,19 +20,54 @@ skill ([SKILL.md](SKILL.md)), every command prints stable selectors you can past
 output and meaningful exit codes, and the evidence (each HTTP exchange, the rule link) is there to check a
 failure without guessing. An agent can write a suite next to an IG, run it and explain the result.
 
-**Contents:** [1. Run tests](#1-run-tests) · [2. Write tests](#2-write-tests) · [3. Add a server](#3-add-a-server) ·
-[What is inside](#what-is-inside) · [Install](#install) · [Architecture](#architecture) ·
-[Use with coding agents](#use-with-coding-agents)
+**Contents:** [1. Install](#1-install) · [2. Run test suites](#2-run-test-suites) ·
+[3. Write tests and servers](#3-write-tests-and-servers) · [What is inside](#what-is-inside) ·
+[Architecture](#architecture) · [Use with coding agents](#use-with-coding-agents)
 
-## 1. Run tests
+## 1. Install
 
-Needs Docker and the `fhirtone` command — a single binary from
-[Releases](https://github.com/HealthSamurai/fhirtone/releases) (other ways in [Install](#install)):
+**Binary** — one file, no Bun or Node needed. From [Releases](https://github.com/HealthSamurai/fhirtone/releases)
+(`darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `windows-x64.exe`):
 
 ```sh
-curl -L https://github.com/HealthSamurai/fhirtone/releases/download/v0.0.1-alpha.0/fhirtone-darwin-arm64.tar.gz | tar xz
-sudo mv fhirtone /usr/local/bin/      # linux-x64, linux-arm64, darwin-x64 and windows-x64.exe are there too
+V=v0.0.1-alpha.0
+curl -L https://github.com/HealthSamurai/fhirtone/releases/download/$V/fhirtone-darwin-arm64.tar.gz | tar xz
+sudo mv fhirtone /usr/local/bin/        # or anywhere on PATH
+fhirtone --help
 ```
+
+**npm** — needs [Bun](https://bun.sh) ≥ 1.3, which runs the TypeScript sources directly:
+
+```sh
+bun add -g fhirtone@next     # global `fhirtone` command (~/.bun/bin must be on PATH)
+bun add -d fhirtone@next     # or per project: bunx fhirtone …, and suites can import "fhirtone"
+```
+
+**From source**:
+
+```sh
+git clone https://github.com/HealthSamurai/fhirtone && cd fhirtone
+bun install && bun link      # puts `fhirtone` on PATH, pointing at this checkout
+bun run build                # optional: dist/fhirtone, a binary for this machine
+```
+
+**The CLI in one screen** (`fhirtone --help` for everything, `--json` on the read commands):
+
+```sh
+fhirtone ls                                   # suites and servers from the configured sources
+fhirtone suites transaction                   # find tests by text, suite or suite#case
+fhirtone plan fhir-r4#crud                    # tests, features and fixtures — no server needed
+fhirtone run smoke --server hapi,candle       # run suites × servers, results go to the store
+fhirtone results latest --status fail         # outcomes of the last run, one per line
+fhirtone show fhir-r4#crud/read --server hapi # one test with its HTTP exchanges (--previous: diff with the run before)
+fhirtone runs                                 # recent runs
+fhirtone ui                                   # browse results at http://127.0.0.1:4790
+fhirtone report latest --out report.html      # one offline HTML file to share
+```
+
+## 2. Run test suites
+
+Needs Docker for servers that fhirtone starts itself (or set a server's URL, see the note below).
 
 1. **Take the suites and servers of this repo** (any git repo or folder works as a source):
 
@@ -54,16 +89,11 @@ sudo mv fhirtone /usr/local/bin/      # linux-x64, linux-arm64, darwin-x64 and w
    fhirtone run smoke fhir-r4#transaction --server hapi,candle
    ```
 
-4. **Read the result:**
-
-   ```sh
-   fhirtone ui                            # matrix → server → test with its HTTP evidence, http://127.0.0.1:4790
-   fhirtone report latest --out report.html   # one offline HTML file to share
-   ```
+4. **Read the result** in `fhirtone ui` (see [Read results](#read-results)).
 
 > **Tests write data.** They create, update and delete resources (for example the `fhir-r4` fixtures truncate
 > Patient, Encounter and Observation). Servers that fhirtone starts are thrown away after the run. To test a server
-> that is already running, set its URL, but only for a server whose data you can lose:
+> that is already running, set its URL (`HAPI_URL`, `AIDBOX_URL`, …), but only for a server whose data you can lose:
 >
 > ```sh
 > HAPI_URL=http://localhost:8080/fhir fhirtone run fhir-r4#crud --server hapi
@@ -88,11 +118,9 @@ exchanges each, including fixture calls (known credential headers masked). Each 
 - **Store** — `store` in `fhirtone.config.ts` or `--store`: `files` (default, `.fhirtone/reports/`),
   `sqlite:<file>`, `postgres://…`, or a list. `fhirtone copy --from … --to …` moves history.
 
-From the command line: `fhirtone runs` (recent runs), `fhirtone results` (outcomes of the last run),
-`fhirtone show <suite#test> --server <id>` (one test with its HTTP evidence; `--previous` compares with the run
-before). To find tests first: `fhirtone suites [text | suite | suite#case]`.
+## 3. Write tests and servers
 
-## 2. Write tests
+### Write a suite
 
 A suite is `package.json` (which spec or IG it tests) plus `cases/`, one file per case. Generate both, then edit:
 
@@ -103,10 +131,8 @@ fhirtone plan my-ig                                                           # 
 fhirtone run my-ig --server hapi,candle
 ```
 
-`suites/my-ig/package.json` holds the npm name, version, description and keywords. Its `fhirtone` key holds the title, spec and case order. Each native `cases/<id>.ts` file exports a `defineCase` object with a title and tests. A case's optional `spec` string resolves against `fhirtone.spec.canonical`. For example:
-
-The new case has one read-only test and a commented example that writes data. Each test names the rule it checks
-and the server features it needs:
+`suites/my-ig/package.json` holds the npm name, version, description and keywords. Its `fhirtone` key holds the title, spec and case order. Each `cases/<id>.ts` exports a `defineCase` object. The generated case has one read-only test and a commented
+example that writes data; each test names the rule it checks and the server features it needs:
 
 ```ts
 // suites/my-ig/cases/basics.ts
@@ -135,10 +161,7 @@ defaults: [docs/testsuite.md#generators](docs/testsuite.md#generators).
 
 Use `fhirtone plan fhir-r4#search` for a whole case or `fhirtone run fhir-r4#crud/read --server hapi` for one test. Results roll up to one cell per suite × server. See the [package format](docs/suite-package.md), [native test and fixture reference](docs/testsuite.md) and [matcher reference](docs/match.md).
 
-Suites outside this repo are listed in `sources` (`[".", "git+https://…"]`), installed as npm packages or found
-through a [registry](registry/README.md) — see [Suites and servers in other repos](#suites-and-servers-in-other-repos).
-
-## 3. Add a server
+### Add a server
 
 A server is `servers/<id>/server.ts`, a class with `start`, `stop` and `fetch` (plus optional fast `import` and
 `truncate`). Generate an adapter that attaches to a running server, then check it:
@@ -172,6 +195,32 @@ export default class MyServer extends FHIRServer {
 The [server reference](docs/server.md) covers the contract, attach vs managed lifecycle, auth, a complete
 walkthrough and an offline check with a mock server. See each adapter's README under [servers/](servers).
 
+### Share suites and servers
+
+Suites and servers can live in any git repo under `fhirtone/suites/<id>/` and `fhirtone/servers/<id>/`
+(for example, next to an IG) and be added through `sources` in the config or a registry —
+a git repo of small JSON entries, see [registry/README.md](registry/README.md).
+
+**As npm packages.** A suite package can be installed with npm (or `bun add`) like any dependency. Every **direct** dependency in your
+`package.json` whose own `package.json` has a `fhirtone` key is a suite. Its id is the package name without the
+scope, and `run` / `plan` accept either name. fhirtone never downloads anything during a run: it reads what is
+already in `node_modules`.
+
+No config and no `sources` are needed; the server can be a folder in the same project
+(`servers/local/server.ts`, the class from [Add a server](#add-a-server) with `base = process.env.LOCAL_URL`):
+
+```sh
+npm install fhirtone <suite-package>       # e.g. a scoped package: @acme/my-ig-tests
+export LOCAL_URL=http://localhost:8080/fhir  # a disposable server: the tests write and delete data
+npx fhirtone plan my-ig-tests                # short name
+npx fhirtone run @acme/my-ig-tests --server local   # or the full package name; "#case" works with both
+```
+
+The suite packages in this repo (`suites/*`, e.g. `@fhirtone/smoke`) have the same format; they are not
+published to npm yet — `npm pack` one and install the `.tgz` to try this path. Suite ids must be unique across
+`sources`, local `suites/` and installed packages: two suites with one id stop the run with both locations in the
+message. A dependency declared in `package.json` but not installed is named in the "no suite" error.
+
 ## What is inside
 
 | Suite | Cases | What it checks |
@@ -191,38 +240,7 @@ walkthrough and an offline check with a mock server. See each adapter's README u
 | `sof-js` | SQL on FHIR reference implementation, local Bun subprocess (`SOFJS_DIR`) or `SOFJS_URL` |
 
 Measured results for all six servers, with each failure investigated, are in
-[docs/server-runs.md](docs/server-runs.md). Example: in the R4 transaction case HAPI passes 16 of 18,
-Aidbox 13, MS FHIR 13, Candle 9, Medplum 9; several servers do not roll back a failed transaction.
-
-## Install
-
-**Binary** — one file, no Bun or Node needed. From [Releases](https://github.com/HealthSamurai/fhirtone/releases)
-(`darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `windows-x64.exe`):
-
-```sh
-V=v0.0.1-alpha.0
-curl -L https://github.com/HealthSamurai/fhirtone/releases/download/$V/fhirtone-darwin-arm64.tar.gz | tar xz
-sudo mv fhirtone /usr/local/bin/        # or anywhere on PATH
-fhirtone --help
-```
-
-**npm** — needs [Bun](https://bun.sh) ≥ 1.3, which runs the TypeScript sources directly:
-
-```sh
-bun add -g fhirtone@next     # global `fhirtone` command (~/.bun/bin must be on PATH)
-bun add -d fhirtone@next     # or per project: bunx fhirtone …, and suites can import "fhirtone"
-```
-
-**From source**:
-
-```sh
-git clone https://github.com/HealthSamurai/fhirtone && cd fhirtone
-bun install && bun link      # puts `fhirtone` on PATH, pointing at this checkout
-bun run build                # optional: dist/fhirtone, a binary for this machine
-```
-
-Servers that fhirtone starts itself need Docker. To test a server that is already running, set its URL
-(`HAPI_URL`, `AIDBOX_URL`, …) instead.
+[docs/server-runs.md](docs/server-runs.md).
 
 ## Architecture
 
@@ -257,47 +275,6 @@ cells from different runs as one run.
 | `frameworks/native.ts`, `caps.ts` | Check features, prepare fixtures, run native tests, classify results and clean up. |
 | `server.ts`, `http.ts` | FHIR interaction methods and fetch recording with bounded bodies and masked credential headers. |
 | `store/`, `ui/` | Store runs and cells; project them into UI pages and standalone HTML reports. |
-
-## Suites and servers in other repos
-
-Suites and servers can live in any git repo under `fhirtone/suites/<id>/` and `fhirtone/servers/<id>/`
-(for example, next to an IG) and be added through `sources` in the config or a registry —
-a git repo of small JSON entries, see [registry/README.md](registry/README.md).
-
-### Suites as npm packages
-
-A suite package can be installed with npm (or `bun add`) like any dependency. Every **direct** dependency in your
-`package.json` whose own `package.json` has a `fhirtone` key is a suite. Its id is the package name without the
-scope, and `run` / `plan` accept either name. fhirtone never downloads anything during a run: it reads what is
-already in `node_modules`.
-
-No config and no `sources` are needed — a server can be a folder in the same project. For example, a minimal
-adapter for a FHIR server you already run:
-
-```ts
-// servers/local/server.ts
-import { FHIRServer, resolve } from "fhirtone";
-
-export default class Local extends FHIRServer {
-  title = "My local server";
-  base = process.env.LOCAL_URL ?? "";
-  fetch(input: RequestInfo | URL, init?: RequestInit) {
-    return fetch(resolve(this.base, input), init);
-  }
-}
-```
-
-```sh
-npm install fhirtone <suite-package>       # e.g. a scoped package: @acme/my-ig-tests
-export LOCAL_URL=http://localhost:8080/fhir  # a disposable server: the tests write and delete data
-npx fhirtone plan my-ig-tests                # short name
-npx fhirtone run @acme/my-ig-tests --server local   # or the full package name; "#case" works with both
-```
-
-The suite packages in this repo (`suites/*`, e.g. `@fhirtone/smoke`) have the same format; they are not
-published to npm yet — `npm pack` one and install the `.tgz` to try this path. Suite ids must be unique across
-`sources`, local `suites/` and installed packages: two suites with one id stop the run with both locations in the
-message. A dependency declared in `package.json` but not installed is named in the "no suite" error.
 
 ## Repo layout
 
