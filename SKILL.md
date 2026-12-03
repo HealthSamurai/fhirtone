@@ -16,6 +16,7 @@ and `docs/server.md` (servers). Read the section you need before writing somethi
 ```sh
 bun src/cli.ts ls                                         # suites and servers
 bun src/cli.ts plan fhir-crud#read                         # tests, features, fixtures — no server
+bun src/cli.ts plan fhir-transaction                       # R4 transaction and batch conformance
 bun src/cli.ts run hello fhir-crud --server aidbox,hapi    # run; one test: fhir-crud#read,vread
 bun src/cli.ts caps fhir-crud --against hapi               # each feature vs the server's CapabilityStatement
 bun run typecheck                                          # strict check, including suites and servers

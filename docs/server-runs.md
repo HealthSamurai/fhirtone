@@ -31,3 +31,33 @@ Using a fresh Compose project, direct requests to `/fhir/R4` with the adapter's 
 The fixture importer sent a transaction with **PUT**, not create, for `Organization/fhirtone-import-owner` and `Patient/fhirtone-import-smoke`. Medplum returned HTTP 200 for the transaction but `400 Invalid id` for **each** entry. The same-base, same-token controls distinguish rejection of the fixture IDs from reassignment or an auth/project mismatch. Metadata's media type was also present on the wire, not rewritten by the adapter.
 
 Previously the importer trusted the outer HTTP status. It now checks the transaction-response and every entry before counting a chunk as imported. Rerun `bun src/cli.ts run hello fixture-import --server medplum`: expect one `hello` failure (media type) and two fixture setup errors (`Invalid id`), not two failed read assertions. The IDs and conformance assertions are unchanged.
+
+## R4 transactions and batches
+
+`fhir-transaction`, 18 tests, R4 4.0.1. Runs `2026-12-03T00-10-55-741Z-a3675fcb` (Aidbox/HAPI) and `2026-12-03T00-10-58-518Z-390a9ec1` (other four). Each run's `.fhirtone/reports/<run>/results.ndjson` has the request, HTTP response and follow-up exchanges. All tracked IDs were cleaned up. No skips or setup errors. See the [case catalogue](../notes/transaction-batch-cases.md) for precise assertions and normative links.
+
+| Tested server | Pass | Fail | Unsupported |
+|---|---:|---:|---:|
+| Aidbox (version not reported) | 13 | 5 | 0 |
+| HAPI FHIR Server 8.8.0 | 16 | 2 | 0 |
+| fhir-candle 0.2026.1124.1345 | 9 | 7 | 2 |
+| Medplum 5.2.17-564ed95 | 9 | 8 | 1 |
+| FHIR Server for Azure 5.3.6 | 13 | 4 | 1 |
+| sof-js | 0 | 0 | 18 |
+
+**Failure investigation.** These are observations on the tested builds and settings, not waivers or claims about all versions. A transaction that fails must return one OperationOutcome with HTTP 4xx/5xx, not 200 with a failed entry. The independent batch tests expect the opposite. Error prose and reason phrases are never matched.
+
+| Case | Observed deviations |
+|---|---|
+| `created-metadata` | Aidbox and HAPI returned a bare version number rather than an HTTP entity-tag in `entry.response.etag`. HAPI's direct GET had `W/"1"` while its transaction had `"1"` as the JSON string (no embedded quotes). Medplum omitted the ETag for a versioned create; a direct GET returned a weak ETag. R4 specifies response header values here; [the published example](https://hl7.org/fhir/R4/bundle-response.json) shows the quoted weak tag. The test allows either weak or strong quoted tags for the correct version. |
+| `read-after-update` | Aidbox and MS FHIR returned the pre-update Patient (`active:true`) for a GET submitted before PUT (`active:false`); GET is the last interaction phase. |
+| `delete-before-create` | Aidbox returned 200 for the conditional create (reused the to-be-deleted match), not 201. Candle returned 200 then 201 (DELETE and create outcomes in execution order rather than the input order). MS FHIR rejected the pair as duplicate identities before the delete took effect. |
+| `create-before-update` | Conditional PUT must match the just-created POST identity and reject the overlap. Aidbox and MS FHIR instead returned 201/201; a separate identifier search found **two** Patients. Candle returned 201/200 and left one Patient. Medplum returned 400/201 **inside a 200 response** and also left one Patient. |
+| `rollback` | HAPI, Candle and Medplum returned outer 200 with 200/404 entries; a fresh GET confirmed the preceding update committed despite the failed read. |
+| `overlapping-writes` | Aidbox, Candle and Medplum accepted two PUTs on the same logical Patient (200/200) and persisted the change. |
+| `empty` | Medplum returned 400 `Missing bundle entries` for a valid transaction without entries. |
+| `invalid-entry` / `ambiguous-create` | Candle and Medplum detected each error (missing request: 400; multiple identifier matches: 412), but put it inside a 200 transaction-response rather than rejecting the transaction. |
+| `missing-reference-match` | Candle created an Observation (201 and one search match) even though its conditional Patient reference had zero matches. Medplum did not create an Observation, but returned 200 with an embedded 400 instead of a failed transaction. |
+| `conditional-delete` | MS FHIR advertises `Patient.conditionalDelete=single` but returned 400, indicating DELETE by identifier is not supported in this transaction. The target had one unique match and the test included an unrelated control. |
+
+HAPI did not advertise `batch`; a read-only probe returned `batch-response` and both behavioral tests passed. Candle explicitly excludes conditional delete and version-aware update. Medplum and MS FHIR advertise `versioned`, not `versioned-update`. Sof-js advertises neither system interaction and returned no batch-response to the probe; the suite made no resource writes there. No server-specific expected failures or status-code exceptions are encoded in the suite.

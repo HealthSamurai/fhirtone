@@ -1,3 +1,7 @@
+# R4 transaction and batch suite
+
+`suites/fhir-transaction` has 18 cases. All 18 executed on both Aidbox (13 pass / 5 fail) and HAPI (16 / 2), including HAPI's unadvertised batch support. Across six servers there were no setup errors. The [case catalogue](transaction-batch-cases.md) describes the rules; the [server run notes](../docs/server-runs.md#r4-transactions-and-batches) give every deviation and evidence. `bun test src`: 38 passed; `bun run typecheck`: clean.
+
 # Live fixture follow-up
 
 HAPI 8.8.0 reproduced the Patient truncate conflict in `fhir-crud.type-history` (`2026-12-02T23-35-18-425Z-202f5887`). With chart dependents truncated first, type-history passed (`2026-12-02T23-36-44-079Z-98d822dd`). `fixture-import` passed 4/4 across HAPI and Aidbox, including cleanup of both imported IDs on each (`2026-12-02T23-36-44-975Z-f6de0e60`). No cascade was enabled.

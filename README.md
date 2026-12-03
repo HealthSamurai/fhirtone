@@ -6,7 +6,7 @@ Conformance testing for FHIR specs and IGs: **suites × servers → matrix**.
 
 ```
 src/         the toolkit: runner, preload, FHIRServer base class, store, UI
-suites/      test suites — fhir-crud, fhir-search, fhir262-crud / -search / -validation
+suites/      test suites — fhir-crud, fhir-search, fhir-transaction, fhir262-crud / -search / -validation
 lib/         code shared by suites (fhir262 helpers)
 servers/     servers under test — aidbox, hapi, candle, medplum, msfhir (server.ts + docker-compose)
 registry/    registry entries (for suites and servers kept in other repos)
