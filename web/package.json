@@ -1,0 +1,7 @@
+{
+  "name": "fhirtone-web",
+  "private": true,
+  "type": "module",
+  "description": "fhirtone web UI on hyper-procs (htmx + Tailwind): bun web/main.ts",
+  "procs": { "prod": { "procs/log": {}, "procs/http": { "port": 4791 } } }
+}

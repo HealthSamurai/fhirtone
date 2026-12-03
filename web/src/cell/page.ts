@@ -1,0 +1,45 @@
+import { reportJson } from "../../../src/ui/privacy";
+
+/**
+ * Render one suite × server cell: every test of its newest run with status, failure message
+ * and the HTTP calls it made (secrets redacted). Failing tests come first and are expanded.
+ * @param opts.suite Suite id.
+ * @param opts.server Server id.
+ */
+export default async function (ctx: Context, _session: Session | null, opts: { suite: string; server: string }): Promise<string> {
+    const ui = ctx.fns.procs.ui;
+    const esc = (s: unknown) => ui.escape({ text: s });
+    const M = await ctx.fns.ft.model({});
+    const c = M.latest[opts.suite]?.[opts.server];
+    const su = M.groups.flatMap(g => g.suites).find(s => s.id === opts.suite);
+    const sv = M.servers.find(s => s.id === opts.server);
+    if (!c || !su || !sv) return ui.page({ page: "cell", title: "Not found", lead: "No results for this suite and server.", main: "" });
+    const run = await ctx.fns.ft.run({ id: c.runId });
+    const plan = new Map((run?.plan[opts.suite] ?? []).map(t => [t.id, t]));
+    const safe = (x: unknown) => JSON.parse(reportJson(x));
+    const results = (run?.results ?? []).filter(r => r.suite === opts.suite && r.server === opts.server).map(safe);
+    const order: Record<string, number> = { fail: 0, error: 1, pass: 2, unsupported: 3, skip: 4 };
+    results.sort((a: any, b: any) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
+    const tone: Record<string, string> = { pass: "text-success", fail: "text-error", error: "text-error", unsupported: "text-subtle", skip: "text-subtle" };
+    const mark: Record<string, string> = { pass: "✓", fail: "✗", error: "!", unsupported: "–", skip: "–" };
+    const body = (label: string, s?: string) => s ? `<details class="mt-1"><summary class="cursor-pointer text-xs text-subtle">${label}</summary><pre class="mt-1 max-h-64 overflow-auto rounded bg-base-200 p-2 text-[11px] whitespace-pre-wrap">${esc(pretty(s))}</pre></details>` : "";
+    const exchange = (x: any) => `<div class="border-t border-base-200 py-2">
+      <div class="font-mono text-xs"><span class="font-semibold">${esc(x.method)}</span> ${esc(x.url)} → <span class="${(x.status ?? 0) >= 400 || x.error ? "text-error" : "text-success"} font-semibold">${esc(x.status ?? x.error ?? "?")}</span> <span class="text-subtle">${esc(x.ms)} ms${x.note ? " · " + esc(x.note) : ""}</span></div>
+      <div class="flex gap-4">${body("request body", x.reqBody)}${body("response body", x.resBody)}</div></div>`;
+    const item = (r: any) => {
+        const t = plan.get(r.test);
+        const bad = r.status === "fail" || r.status === "error";
+        return `<details id="${esc(r.test)}" class="border-t border-base-300 px-4 py-2" ${bad ? "open" : ""}>
+      <summary class="flex cursor-pointer items-baseline gap-3"><span class="w-4 text-center text-base font-bold ${tone[r.status] ?? ""}">${mark[r.status] ?? "?"}</span><span class="flex-1">${esc(t?.title ?? r.test)}</span><span class="text-xs text-subtle">${esc(r.status)}${r.reason ? " · " + esc(r.reason) : ""} · ${esc(r.ms)} ms</span></summary>
+      <div class="pl-7">${r.message ? `<pre class="mt-2 overflow-auto rounded bg-error/10 p-2 text-xs whitespace-pre-wrap text-error">${esc(r.message.split(/\n\s+at /)[0])}</pre>` : ""}
+      ${(r.exchanges ?? []).map(exchange).join("") || `<div class="py-2 text-xs text-subtle">no HTTP calls recorded</div>`}</div></details>`;
+    };
+    const k = ctx.fns.ft.tally({ counts: c.counts });
+    const lead = `${esc(sv.title)} ${esc(sv.version)} · ${k.pass} passed · ${k.fail} failed · ${k.na} not applicable · run ${esc(c.runId)}`;
+    return ui.page({ page: "cell", title: `${su.title} · ${sv.title}`, lead: `<a class="underline" href="/">← Results</a> · ${lead}`,
+        main: `<div class="mt-5 overflow-hidden rounded-xl border border-base-300 bg-base-100 shadow-xs">${results.map(item).join("")}</div>` });
+}
+
+function pretty(s: string): string {
+    try { return JSON.stringify(JSON.parse(s), null, 2); } catch { return s; }
+}
