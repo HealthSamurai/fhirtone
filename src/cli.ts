@@ -53,7 +53,7 @@ if (!["run", "ls", "copy", "plan", "caps", "report"].includes(cmd ?? "")) {
   fhirtone caps <suite> --coverage <cs.json|url>  requirements of a CapabilityStatement covered by the suite
   fhirtone copy --from <store> --to <store>       copy all runs between stores (files, sqlite:<file>, postgres://…)
 options: --config fhirtone.config.ts  --out dir  --store <spec>  --registry <git url or path>  --run-id <id>`);
-  process.exit(cmd ? 1 : 0);
+  process.exit(!cmd || cmd === "--help" || cmd === "-h" || cmd === "help" ? 0 : 1);
 }
 const configPath = resolve(flag("config") ?? "fhirtone.config.ts");
 const servers = flag("server")?.split(",");
