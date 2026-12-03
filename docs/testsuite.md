@@ -7,6 +7,7 @@ import { defineSuite } from "fhirtone";
 
 export default defineSuite({
   title: "FHIR R4 read",
+  version: "1.0.0",
   spec: { canonical: "http://hl7.org/fhir/R4/http.html", version: "4.0.1" },
   fixtures: { patient: { resources: { pt: { resourceType: "Patient", active: true } } } },
   tests: {
@@ -27,6 +28,7 @@ export default defineSuite({
 | Suite field | Meaning |
 |---|---|
 | `title`, `tests` | Required display name and map of stable test ids to definitions. Default order is key order. |
+| `version` | Optional semantic version of the suite itself (e.g. `1.0.0`); bump when tests change. Stored with each cell, separately from the spec version and source SHA. |
 | `spec` | `{ canonical, version }` identifies the specification, not the server software. |
 | `fixtures`, `cleanup` | Named, lazy server-side setup; normally clean up tracked writes at cell end (see below). |
 | `data` | Plain inputs and expected values. Not sent to the server. |

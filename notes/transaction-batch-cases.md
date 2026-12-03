@@ -1,6 +1,6 @@
 # R4 transaction and batch case catalogue
 
-Target: FHIR 4.0.1, system-level `POST [base]` (not `POST [base]/Bundle`, which stores a Bundle). Case IDs match `suites/fhir-transaction/suite.ts`. The oracle is R4; the Clojure tests supply scenarios, not portable response literals. `old` / `new` below are `box/test/box/transaction_test.clj` / `transaction_new_test.clj` in the read-only sansara checkout.
+Target: FHIR 4.0.1, system-level `POST [base]` (not `POST [base]/Bundle`, which stores a Bundle). Case IDs match `suites/fhir-transaction/suite.ts`. The oracle is R4; the Clojure tests supply scenarios, not portable response literals. `old` / `new` below are `box/test/box/transaction_test.clj` / `transaction_new_test.clj` in Aidbox's internal transaction tests.
 
 | Case | R4 section | Scenario source | Expected behavior |
 |---|---|---|---|
