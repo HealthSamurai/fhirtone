@@ -274,7 +274,19 @@ if (cmd === "plan" || cmd === "caps" || cmd === "suites") {
 }
 
 const { run } = await import("./run");
-if (cmd === "ls") { console.log("ls needs a registry (--registry or config.registry)"); process.exit(1); }
+if (cmd === "ls") {
+  // No registry: list what the configured sources and installed suite packages provide.
+  const { discover, npmSuiteSources, resolveSource } = await import("./sources");
+  const srcs = [];
+  for (const s of [...new Set(sources)]) srcs.push(await resolveSource(s, baseDir, join(outDir, "..", "cache")));
+  srcs.push(...npmSuiteSources(baseDir).sources);
+  const found = await discover(srcs, sv => ({ dir: sv.dir, runId: "ls", log: m => console.error(m), http: () => { throw new Error("no http in ls"); } }));
+  console.log("suites:");
+  for (const s of found.suites) console.log(`  ${s.id.padEnd(16)} ${s.title ?? s.id}  [${s.source.spec}]`);
+  console.log("servers:");
+  for (const s of found.servers) console.log(`  ${s.id.padEnd(16)} ${s.def?.title ?? s.id}  [${s.source.spec}]`);
+  process.exit(0);
+}
 const store = await openStore(storeFlag ?? config.store, baseDir, outDir);
 let r: Awaited<ReturnType<typeof run>>;
 try { r = await run({ sources, baseDir, outDir, suites: args, servers, runId, store }); }

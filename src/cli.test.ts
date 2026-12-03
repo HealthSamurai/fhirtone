@@ -10,3 +10,10 @@ test('an incomplete --server option is an error and never expands to all servers
     expect(error).toContain('--server requires a value');
   }
 });
+
+test('ls without a registry lists the suites and servers of the configured sources', async () => {
+  const child = Bun.spawn([process.execPath, join(import.meta.dir, 'cli.ts'), 'ls'], { cwd: join(import.meta.dir, '..'), stdout: 'pipe', stderr: 'pipe' });
+  const [exit, out] = await Promise.all([child.exited, new Response(child.stdout).text()]);
+  expect(exit).toBe(0);
+  expect(out).toMatch(/suites:\n[\s\S]*fhir-r4[\s\S]*servers:\n[\s\S]*hapi/);
+});
