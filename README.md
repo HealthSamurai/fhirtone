@@ -20,9 +20,9 @@ skill ([SKILL.md](SKILL.md)), every command prints stable selectors you can past
 output and meaningful exit codes, and the evidence (each HTTP exchange, the rule link) is there to check a
 failure without guessing. An agent can write a suite next to an IG, run it and explain the result.
 
-**Contents:** [1. Install](#1-install) · [2. Run test suites](#2-run-test-suites) ·
-[3. Write tests and servers](#3-write-tests-and-servers) · [What is inside](#what-is-inside) ·
-[Architecture](#architecture) · [Use with coding agents](#use-with-coding-agents)
+**Contents:** [1. Install](#1-install) · [2. Run test suites](#2-run-test-suites) · [3. Write tests](#3-write-tests) ·
+[4. Add a server](#4-add-a-server) · [5. Share suites and servers](#5-share-suites-and-servers) · [Architecture](#architecture) ·
+[Use with coding agents](#use-with-coding-agents)
 
 ## 1. Install
 
@@ -123,84 +123,169 @@ exchanges each, including fixture calls (known credential headers masked). Each 
 - **Store** — `store` in `fhirtone.config.ts` or `--store`: `files` (default, `.fhirtone/reports/`),
   `sqlite:<file>`, `postgres://…`, or a list. `fhirtone copy --from … --to …` moves history.
 
-## 3. Write tests and servers
+## 3. Write tests
 
-### Write a suite
+**A suite is a folder, a case is a file, a test is a rule.** The same tree gives the selectors that every command
+takes: `fhir-r4` (suite) → `fhir-r4#crud` (case) → `fhir-r4#crud/read` (test).
 
-A suite is `package.json` (which spec or IG it tests) plus `cases/`, one file per case. Generate both, then edit:
-
-```sh
-fhirtone new suite my-ig --spec http://hl7.org/fhir/R4 --spec-version 4.0.1   # suites/my-ig/: package.json, cases/, README
-fhirtone new case my-ig basics                                                # suites/my-ig/cases/basics.ts, listed in package.json
-fhirtone plan my-ig                                                           # tests, features and fixtures — no server
-fhirtone run my-ig --server hapi,candle
+```
+suites/fhir-r4/                 folder name = suite id
+  package.json                  npm name and version + "fhirtone": which spec, which cases
+  cases/crud.ts                 one case: export default defineCase({ title, fixtures, tests })
+  cases/search.ts
+  cases/transaction.ts
 ```
 
-`suites/my-ig/package.json` holds the npm name, version, description and keywords. Its `fhirtone` key holds the title, spec and case order. Each `cases/<id>.ts` exports a `defineCase` object. The generated case has one read-only test and a commented
-example that writes data; each test names the rule it checks and the server features it needs:
+`package.json` is an ordinary npm package file. The `fhirtone` key names the spec the suite checks and the order
+of the cases:
+
+```json
+{
+  "name": "@fhirtone/fhir-r4",
+  "version": "1.0.1",
+  "fhirtone": {
+    "title": "FHIR Core R4",
+    "spec": { "canonical": "http://hl7.org/fhir/R4", "version": "4.0.1" },
+    "cases": ["crud", "search", "transaction"]
+  }
+}
+```
+
+A case is plain TypeScript. Shortened from [suites/fhir-r4/cases/crud.ts](suites/fhir-r4/cases/crud.ts):
 
 ```ts
-// suites/my-ig/cases/basics.ts
 import { defineCase } from "fhirtone";
 
 export default defineCase({
-  title: "Read",
+  title: "CRUD: create, read, update, delete, history",
+
+  // Data the tests need: created on first use (once per case and server), deleted after the case.
+  fixtures: {
+    patient: { resources: { pt: { resourceType: "Patient", name: [{ family: "CrudRead" }], birthDate: "1990-02-03" } } },
+  },
+
   tests: {
-    "read-missing": {
-      title: "[3.1.0.2] read of an unknown id returns 404",
-      spec: "http.html#read",                // resolved against fhirtone.spec.canonical in package.json
-      features: ["interaction:Patient.read"], // not in the CapabilityStatement → unsupported, not fail
-      readOnly: true,
+    // "read" is the test id: results are kept and compared by it, so do not rename it lightly.
+    read: {
+      title: "[3.1.0.2] read returns 200 and the same content", // [3.1.0.2] = the section of the spec
+      spec: "http.html#read",                                   // the rule: http://hl7.org/fhir/R4/http.html#read
+      features: ["interaction:Patient.read"],                   // not in the server's CapabilityStatement → unsupported
+      readOnly: true,                                           // the runner checks that the test only reads
+      fixtures: ["patient"],
       async test(ctx) {
-        ctx.match(await ctx.server.read("Patient", crypto.randomUUID()), { status: 404 });
+        const { pt } = ctx.fixtures.patient;
+        ctx.match(await ctx.server.read("Patient", pt.id), {   // partial match: only the listed fields
+          status: 200,
+          body: { id: pt.id, name: [{ family: "CrudRead" }], birthDate: "1990-02-03" },
+        });
+      },
+    },
+
+    create: {
+      title: "[3.1.0.8] create returns 201 with id, Location and meta.versionId",
+      features: ["interaction:Patient.create"],
+      async test(ctx) {
+        // ctx.gen builds test data with unique names; the server call sends it
+        const r = await ctx.server.create(ctx.gen.patient(), { headers: { Prefer: "return=representation" } });
+        ctx.match(r, { status: 201, body: { id: ctx.is.Id, meta: { versionId: ctx.is.Id } } });
       },
     },
   },
 });
 ```
 
-**Test data.** Inside a test, `ctx.gen` builds resources: `ctx.gen.patient({ birthDate: "2000-01-01" })` returns a
-Patient with a unique name; the fields you pass replace the defaults. `observation`, `encounter`, `organization`,
-`practitioner`, `resource(type, fields)` and `transaction(resources)` work the same way — all of them with their
-defaults: [docs/testsuite.md#generators](docs/testsuite.md#generators).
+What a test gets in `ctx`:
 
-Use `fhirtone plan fhir-r4#search` for a whole case or `fhirtone run fhir-r4#crud/read --server hapi` for one test. Results roll up to one cell per suite × server. See the [package format](docs/suite-package.md), [native test and fixture reference](docs/testsuite.md) and [matcher reference](docs/match.md).
+- `ctx.server` — the server under test: `read`, `create`, `update`, `search`, `transaction`, `fetch`, … Every
+  call is recorded as evidence. 4xx and 5xx responses are returned, not thrown, so error behaviour can be tested.
+- `ctx.match(actual, pattern)` — checks only what the pattern lists; `ctx.is.Id`, `"#^Patient/"` (a regex) and
+  `"present?"` match by kind instead of by value.
+- `ctx.gen` — test data: `ctx.gen.patient({ birthDate: "2000-01-01" })`, `observation`, `transaction`, …
+- `ctx.fixtures.<name>` — what the fixtures prepared; `ctx.ok(r)` — a preparation step that must succeed.
 
-### Add a server
+How the result is decided:
 
-A server is `servers/<id>/server.ts`, a class with `start`, `stop` and `fetch` (plus optional fast `import` and
-`truncate`). Generate an adapter that attaches to a running server, then check it:
+| Status | When |
+|---|---|
+| pass | the test finished |
+| fail | an assertion failed or the test threw: the server breaks the rule |
+| unsupported | the server does not declare a `features` entry, or the test called `ctx.unsupported(reason)` |
+| error | the test could not check the rule: a fixture or `ctx.ok` failed, or it timed out |
+
+The conventions behind it:
+
+- **One test, one rule.** The title starts with the section of the spec (`[3.1.0.2]`) or a requirement id
+  (`[exp-6]`), and `spec` links to the page. The matrix groups results by these.
+- **Fail only for the spec.** What the server does not declare is `unsupported`, not a failure; a broken setup
+  is `error`.
+- **Tests write data.** Writes use generated data or fixtures; fhirtone deletes what was created after the case.
+  Mark a test `readOnly` only when it only reads.
+- **Version the suite.** Bump `version` in `package.json` when tests change: every result stores it.
+
+Start a suite of your own with the generators, then edit the files:
 
 ```sh
-fhirtone new server my-fhir --title "My FHIR"     # servers/my-fhir/server.ts + README, base from MY_FHIR_URL
+fhirtone new suite my-ig --spec http://hl7.org/fhir/R4 --spec-version 4.0.1   # suites/my-ig/: package.json, cases/, README
+fhirtone new case my-ig basics                                                # suites/my-ig/cases/basics.ts, listed in package.json
+fhirtone plan my-ig                                                           # tests, rule links and features — no server
+fhirtone run my-ig --server hapi,candle
+```
+
+References: [package format](docs/suite-package.md), [tests, fixtures and `ctx`](docs/testsuite.md),
+[test data generators](docs/testsuite.md#generators), [matcher](docs/match.md).
+
+## 4. Add a server
+
+**A server is a class** in `servers/<id>/server.ts`. The folder name is the id that `--server` takes. The class
+says how to reach the server (`fetch`, with auth if needed) and, optionally, how to start and stop it. fhirtone
+either **attaches** to a running server through its URL or **manages** one: starts it in Docker on a free port
+for the run and removes it afterwards.
+
+Generate an adapter that attaches through `MY_FHIR_URL`, then check it:
+
+```sh
+fhirtone new server my-fhir --title "My FHIR"     # servers/my-fhir/server.ts + README
 export MY_FHIR_URL=http://localhost:8080/fhir
 fhirtone caps --against my-fhir                   # what its CapabilityStatement supports
 fhirtone repl --server my-fhir 'metadata Patient' 'search Patient'
 fhirtone run fhir-r4#crud --server my-fhir
 ```
 
-The class looks like this; to make it **managed** (fhirtone starts and removes it), start Docker Compose in
-`start` on the given port:
+An attached server needs only a base URL and `fetch`:
 
 ```ts
-import { FHIRServer, resolve, type StartOpts } from "fhirtone";
+import { FHIRServer, resolve } from "fhirtone";
 
-export default class MyServer extends FHIRServer {
-  title = "My FHIR server";
-  base = process.env.MY_URL ?? "";
-  async start(o: StartOpts) { /* if no MY_URL: start Compose on o.port and set this.base */ }
-  async stop() { /* down -v only if this adapter started Compose */ }
+export default class MyFhir extends FHIRServer {
+  title = "My FHIR";
+  base = process.env.MY_FHIR_URL ?? "";
   fetch(input: RequestInfo | URL, init?: RequestInit) {
-    return fetch(resolve(this.base, input), init);         // add auth here
+    return fetch(resolve(this.base, input), init);   // add auth headers here
   }
-  // Optional: override import(files) or truncate(types?) for faster setup.
 }
 ```
 
-The [server reference](docs/server.md) covers the contract, attach vs managed lifecycle, auth, a complete
-walkthrough and an offline check with a mock server. See each adapter's README under [servers/](servers).
+A managed server adds `start`. [servers/candle/server.ts](servers/candle/server.ts) starts the
+`docker-compose.yaml` next to it, or attaches when `CANDLE_URL` is set (shortened):
 
-### Share suites and servers
+```ts
+import { ComposeServer, type StartOpts } from "fhirtone";
+
+export default class Candle extends ComposeServer {
+  title = "fhir-candle (latest)";
+  base = process.env.CANDLE_URL ?? "";
+  async start(opts: StartOpts) {
+    if (this.base) return;                           // attach: that server is left running
+    await this.up(opts, `http://localhost:${opts.port}/fhir/r4`, { FHIRTONE_CANDLE_PORT: String(opts.port) });
+  }                                                  // stop() runs `docker compose down -v`
+}
+```
+
+Optional `import(files)` and `truncate(types)` give fixtures a faster server-specific path. The
+[server reference](docs/server.md) covers the contract, auth, a full walkthrough and an offline check with a
+mock server; each adapter in [servers/](servers) has a README.
+
+## 5. Share suites and servers
 
 Suites and servers can live in any git repo under `fhirtone/suites/<id>/` and `fhirtone/servers/<id>/`
 (for example, next to an IG) and be added through `sources` in the config or a registry —
@@ -212,7 +297,7 @@ scope, and `run` / `plan` accept either name. fhirtone never downloads anything 
 already in `node_modules`.
 
 No config and no `sources` are needed; the server can be a folder in the same project
-(`servers/local/server.ts`, the class from [Add a server](#add-a-server) with `base = process.env.LOCAL_URL`):
+(`servers/local/server.ts`, the attached class from [Add a server](#4-add-a-server) with `base = process.env.LOCAL_URL`):
 
 ```sh
 npm install fhirtone <suite-package>       # e.g. a scoped package: @acme/my-ig-tests
@@ -221,31 +306,10 @@ npx fhirtone plan my-ig-tests                # short name
 npx fhirtone run @acme/my-ig-tests --server local   # or the full package name; "#case" works with both
 ```
 
-The suite packages in this repo (`suites/*`, e.g. `@fhirtone/smoke`) have the same format; they are not
+The suite packages in this repo (`suites/*`, e.g. `@fhirtone/fhir-r4`) have the same format; they are not
 published to npm yet — `npm pack` one and install the `.tgz` to try this path. Suite ids must be unique across
 `sources`, local `suites/` and installed packages: two suites with one id stop the run with both locations in the
 message. A dependency declared in `package.json` but not installed is named in the "no suite" error.
-
-## What is inside
-
-| Suite | Cases | What it checks |
-|---|---|---|
-| `smoke` | `hello`, `import` | CapabilityStatement response and importing linked resources with stable ids |
-| `fhir-r4` | `crud`, `search`, `transaction` | R4 resource interactions and history, Patient and Observation search, transaction and batch rules |
-| `sql-on-fhir` | `api`, `engine` | SQL on FHIR v2 operations and ViewDefinition evaluation |
-| `fhir262` | `crud`, `search-basic`, `search-intervals`, `validation-*` | R4 CRUD, search and `$validate` tests ported from fhir262 (bun:test) |
-
-| Server | How it runs |
-|---|---|
-| `aidbox` | Docker (needs `AIDBOX_LICENSE`) or `AIDBOX_URL` |
-| `hapi` | HAPI FHIR JPA 8.8 on Postgres, Docker or `HAPI_URL` |
-| `medplum` | Docker or `MEDPLUM_URL` |
-| `msfhir` | Microsoft FHIR Server on SQL Server, Docker or `MSFHIR_URL` |
-| `candle` | fhir-candle, Docker or `CANDLE_URL` |
-| `sof-js` | SQL on FHIR reference implementation, local Bun subprocess (`SOFJS_DIR`) or `SOFJS_URL` |
-
-Measured results for all six servers, with each failure investigated, are in
-[docs/server-runs.md](docs/server-runs.md).
 
 ## Architecture
 
@@ -273,32 +337,7 @@ A cell records the suite version, suite and adapter source SHAs when available, 
 name/version and FHIR version. This lets the UI compare the latest result for each pair without treating
 cells from different runs as one run.
 
-| Modules (under `src/`) | Responsibility |
-|---|---|
-| `cli.ts`, `registry.ts`, `sources.ts` | Read configuration, resolve local/git sources and registry entries, discover suites and servers. |
-| `run.ts`, `class-server.ts` | Plan tests, drive the matrix and server lifecycle, persist progress and results. |
-| `frameworks/native.ts`, `caps.ts` | Check features, prepare fixtures, run native tests, classify results and clean up. |
-| `server.ts`, `http.ts` | FHIR interaction methods and fetch recording with bounded bodies and masked credential headers. |
-| `store/`, `ui/` | Store runs and cells; project them into UI pages and standalone HTML reports. |
-
-## Repo layout
-
-```
-src/        runner, CLI, FHIRServer base class, matcher, stores, UI and reports
-suites/     suite packages (package.json + cases/)
-servers/    server wrappers (server.ts + docker-compose + README)
-lib/        code shared by suites
-registry/   registry entries for suites and servers
-docs/       design, server interface, measured server runs, report UI
-```
-
-Develop: `bun test src` (unit tests) and `bun run typecheck`.
-
-Build: `bun run build` compiles one executable, `dist/fhirtone` (~90 MB, Bun inside); `bun run build:all` adds
-`dist/fhirtone-<os>-<arch>`. The binary needs no `node_modules`: suite and server code still
-`import … from "fhirtone"` and the binary resolves it; bun:test suites run because the binary acts as Bun.
-Release: push a tag `v<version>` — [.github/workflows/release.yml](.github/workflows/release.yml) builds the
-binaries and attaches them to a GitHub release (tags with `-` are pre-releases).
+Modules and files: [docs/architecture.md](docs/architecture.md).
 
 ## Use with coding agents
 
