@@ -80,8 +80,8 @@ on the same server in the newest earlier finished run that has it: status, suite
 message/reason and each run's HTTP lines side by side, or says there is no earlier record.
 
 What `exchanges` cover: the test's own requests and its fixtures' setup. **Cleanup is not in them** — the
-DELETEs of tracked writes run after the case and appear only as a `cleanup: deleted N of M` line in the run
-output (and in `.fhirtone/reports/<run-id>/events.ndjson`). So a missing DELETE in `show` is not a leak; check
+DELETEs of tracked writes run after the case and appear only as a `cleanup: deleted N of M` line in the progress
+log of `run` on stderr, not in its stdout summary (and in `.fhirtone/reports/<run-id>/events.ndjson`). So a missing DELETE in `show` is not a leak; check
 it on the server (`fhirtone repl --server <id> 'search Patient _count=5'` before and after) or in the adapter.
 
 `caps <suite> --against <server>` predicts only from `/metadata`: `yes` means the test will run, not that it
