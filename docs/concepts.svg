@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 1078" width="1160" height="1078" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect width="100%" height="100%" fill="#fff"/>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#525252"/>
+    </marker>
+    <style>
+      .t  { font-weight: 700; fill: #161616 }
+      .tm { font-weight: 600; fill: #161616; font-family: ui-monospace, 'SF Mono', Menlo, monospace }
+      .c  { font-size: 14px; fill: #161616; font-family: ui-monospace, 'SF Mono', Menlo, monospace }
+      .s  { font-size: 14px; fill: #525252 }
+      .k  { font-size: 13px; font-weight: 700; letter-spacing: .08em; fill: #6f6f6f }
+      .w  { stroke: #525252; stroke-width: 2; fill: none }
+      .i  { stroke: #0f62fe; stroke-width: 2; fill: none }
+      .wl { font-size: 14px; fill: #525252 }
+    </style>
+  </defs>
+
+  
+  <g data-widget-id="concept.ig-fhir-r4">
+    <text x="36" y="44" class="k">OUTSIDE ANY IG · OWN NPM PACKAGE</text>
+    <rect x="36" y="56" width="288" height="118" rx="10" fill="#defbe6" stroke="#24a148" stroke-width="2"/>
+    <text x="52" y="86" class="s">suite</text>
+    <text x="94" y="86" class="tm" style="font-size:20px">fhir-r4</text>
+    <text x="52" y="114" class="s">cases</text>
+    <rect x="48" y="126" width="58" height="32" rx="6" fill="#fff" stroke="#24a148" stroke-width="1.5"/>
+    <text x="77" y="147" text-anchor="middle" class="c">crud</text><rect x="114" y="126" width="76" height="32" rx="6" fill="#fff" stroke="#24a148" stroke-width="1.5"/>
+    <text x="152" y="147" text-anchor="middle" class="c">search</text><rect x="198" y="126" width="121" height="32" rx="6" fill="#fff" stroke="#24a148" stroke-width="1.5"/>
+    <text x="258.5" y="147" text-anchor="middle" class="c">transaction</text>
+  </g>
+  <g data-widget-id="concept.ig-sql-on-fhir">
+    <rect x="20" y="214" width="320" height="170" rx="14" fill="#f4f4f4" stroke="#8d8d8d" stroke-width="1.5"/>
+    <text x="36" y="238" class="k">INSIDE IG · SQL ON FHIR V2</text>
+    <rect x="36" y="250" width="288" height="118" rx="10" fill="#defbe6" stroke="#24a148" stroke-width="2"/>
+    <text x="52" y="280" class="s">suite</text>
+    <text x="94" y="280" class="tm" style="font-size:20px">sql-on-fhir</text>
+    <text x="52" y="308" class="s">cases</text>
+    <rect x="48" y="320" width="57.4" height="32" rx="6" fill="#fff" stroke="#24a148" stroke-width="1.5"/>
+    <text x="76.7" y="341" text-anchor="middle" class="c">api</text><rect x="113.4" y="320" width="76" height="32" rx="6" fill="#fff" stroke="#24a148" stroke-width="1.5"/>
+    <text x="151.4" y="341" text-anchor="middle" class="c">engine</text>
+  </g>
+  <g data-widget-id="concept.ig-my-ig">
+    <rect x="20" y="408" width="320" height="170" rx="14" fill="#f4f4f4" stroke="#8d8d8d" stroke-width="1.5" stroke-dasharray="7 5"/>
+    <text x="36" y="432" class="k">INSIDE IG · YOUR IG</text>
+    <rect x="36" y="444" width="288" height="118" rx="10" fill="#defbe6" stroke="#24a148" stroke-width="2" stroke-dasharray="7 5"/>
+    <text x="52" y="474" class="s">suite</text>
+    <text x="94" y="474" class="tm" style="font-size:20px">my-ig</text>
+    
+    <rect x="48" y="484" width="264" height="70" rx="6" fill="#fff" stroke="#24a148" stroke-width="1.5"/>
+    <text x="58" y="500" class="c" style="font-size:11.5px;fill:#6f6f6f;white-space:pre" xml:space="preserve">// cases/patient.ts</text><text x="58" y="515" class="c" style="font-size:11.5px;fill:#161616;white-space:pre" xml:space="preserve">test: async ctx => {</text><text x="58" y="530" class="c" style="font-size:11.5px;fill:#161616;white-space:pre" xml:space="preserve">  let r = await ctx.server.read(pt)</text><text x="58" y="545" class="c" style="font-size:11.5px;fill:#161616;white-space:pre" xml:space="preserve">  ctx.match(r, { status: 200 }) }</text>
+  </g>
+
+  
+  <g data-widget-id="concept.results">
+    <rect x="820" y="184" width="320" height="250" rx="14" fill="#fcf4d6" stroke="#b28600" stroke-width="2"/>
+    <text x="840" y="218" class="t" style="font-size:22px">Results</text>
+    <text x="938" y="218" class="s">suite × server</text>
+    <text x="980" y="254" text-anchor="middle" class="c">aidbox</text><text x="1036" y="254" text-anchor="middle" class="c">hapi</text><text x="1092" y="254" text-anchor="middle" class="c">candle</text>
+    <text x="840" y="284" class="c">fhir-r4</text>
+    <rect x="956" y="263" width="48" height="34" rx="5" fill="#a7f0ba" stroke="#24a148" stroke-width="1"/>
+    <text x="980" y="285" text-anchor="middle" class="c" style="fill:#0e6027">✓</text><rect x="1012" y="263" width="48" height="34" rx="5" fill="#a7f0ba" stroke="#24a148" stroke-width="1"/>
+    <text x="1036" y="285" text-anchor="middle" class="c" style="fill:#0e6027">✓</text><rect x="1068" y="263" width="48" height="34" rx="5" fill="#ffd7d9" stroke="#da1e28" stroke-width="1"/>
+    <text x="1092" y="285" text-anchor="middle" class="c" style="fill:#a2191f">✗</text><text x="840" y="324" class="c">sql-on-fhir</text>
+    <rect x="956" y="303" width="48" height="34" rx="5" fill="#a7f0ba" stroke="#24a148" stroke-width="1"/>
+    <text x="980" y="325" text-anchor="middle" class="c" style="fill:#0e6027">✓</text><rect x="1012" y="303" width="48" height="34" rx="5" fill="#ffd7d9" stroke="#da1e28" stroke-width="1"/>
+    <text x="1036" y="325" text-anchor="middle" class="c" style="fill:#a2191f">✗</text><rect x="1068" y="303" width="48" height="34" rx="5" fill="#a7f0ba" stroke="#24a148" stroke-width="1"/>
+    <text x="1092" y="325" text-anchor="middle" class="c" style="fill:#0e6027">✓</text><text x="840" y="364" class="c">my-ig</text>
+    <rect x="956" y="343" width="48" height="34" rx="5" fill="#a7f0ba" stroke="#24a148" stroke-width="1"/>
+    <text x="980" y="365" text-anchor="middle" class="c" style="fill:#0e6027">✓</text><rect x="1012" y="343" width="48" height="34" rx="5" fill="#a7f0ba" stroke="#24a148" stroke-width="1"/>
+    <text x="1036" y="365" text-anchor="middle" class="c" style="fill:#0e6027">✓</text><rect x="1068" y="343" width="48" height="34" rx="5" fill="#a7f0ba" stroke="#24a148" stroke-width="1"/>
+    <text x="1092" y="365" text-anchor="middle" class="c" style="fill:#0e6027">✓</text>
+    <text x="840" y="416" class="s">each cell: cases + HTTP evidence</text>
+  </g>
+  
+  <g data-widget-id="concept.run">
+    <rect x="420" y="259" width="320" height="100" rx="10" fill="#f6f2ff" stroke="#8a3ffc" stroke-width="2"/>
+    <text x="580" y="307" text-anchor="middle" class="t" style="font-size:26px">Run</text>
+    <text x="580" y="329" text-anchor="middle" class="s">every suite × every server</text>
+  </g>
+  <path class="w" d="M740,309 H816" marker-end="url(#ar)"/>
+  <path class="w" d="M324,115 C390,115 390,309 416,309" marker-end="url(#ar)"/><path class="w" d="M324,309 C390,309 390,309 416,309" marker-end="url(#ar)"/><path class="w" d="M324,503 C390,503 390,309 416,309" marker-end="url(#ar)"/>
+
+  <!-- adapters: TypeScript classes, one level; under each, its real server -->
+  <text x="396" y="663" text-anchor="end" class="k" style="fill:#0f62fe">ADAPTERS · TYPESCRIPT CLASSES</text>
+  <path class="w" d="M580,359 V614" marker-end="url(#ar)"/>
+  
+  <g data-widget-id="concept.base">
+    <rect x="420" y="618" width="320" height="80" rx="10" fill="#edf5ff" stroke="#0f62fe" stroke-width="2"/>
+    <text x="580" y="656" text-anchor="middle" class="tm" style="font-size:21px">FHIRServer.ts</text>
+    <text x="580" y="678" text-anchor="middle" class="s">base adapter class</text>
+  </g>
+  
+  <path class="i" d="M180,732 H980 M180,732 V758 M580,732 V758 M980,732 V758 M580,732 V712"/>
+  <polygon points="580,698 571,713 589,713" fill="#fff" stroke="#0f62fe" stroke-width="2"/>
+  
+  <g data-widget-id="concept.srv-aidbox">
+    <rect x="100" y="758" width="160" height="56" rx="10" fill="#fff" stroke="#0f62fe" stroke-width="2"/>
+    <text x="180" y="793" text-anchor="middle" class="tm" style="font-size:17px">aidbox.ts</text>
+    
+  </g>
+  <g data-widget-id="concept.srv-hapi">
+    <rect x="500" y="758" width="160" height="56" rx="10" fill="#fff" stroke="#0f62fe" stroke-width="2"/>
+    <text x="580" y="793" text-anchor="middle" class="tm" style="font-size:17px">hapi.ts</text>
+    
+  </g>
+  <g data-widget-id="concept.srv-candle">
+    <rect x="900" y="758" width="160" height="56" rx="10" fill="#fff" stroke="#0f62fe" stroke-width="2"/>
+    <text x="980" y="793" text-anchor="middle" class="tm" style="font-size:17px">candle.ts</text>
+    
+  </g>
+  <path class="w" d="M180,814 V854" marker-end="url(#ar)"/>
+  <text x="190" y="840" class="wl">HTTP</text>
+  <g data-widget-id="concept.real-aidbox">
+    <rect x="20" y="858" width="320" height="200" rx="10" fill="#f4f4f4" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="7 5"/>
+    <text x="32" y="880" class="k">DOCKER</text>
+    
+    <rect x="100" y="892" width="160" height="56" rx="8" fill="#fff" stroke="#8d8d8d" stroke-width="1.5"/>
+    <text x="180" y="916" text-anchor="middle" class="t" style="font-size:17px">Aidbox</text>
+    <text x="180" y="936" text-anchor="middle" class="s">:8080/fhir</text>
+    <path class="w" d="M180,948 V978" marker-end="url(#ar)"/>
+    
+    <rect x="100" y="982" width="160" height="56" rx="8" fill="#fff" stroke="#8d8d8d" stroke-width="1.5"/>
+    <text x="180" y="1006" text-anchor="middle" class="t" style="font-size:17px">Postgres</text>
+    <text x="180" y="1026" text-anchor="middle" class="s">storage</text>
+  </g><path class="w" d="M580,814 V854" marker-end="url(#ar)"/>
+  <text x="590" y="840" class="wl">HTTP</text>
+  <g data-widget-id="concept.real-hapi">
+    <rect x="420" y="858" width="320" height="200" rx="10" fill="#f4f4f4" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="7 5"/>
+    <text x="432" y="880" class="k">DOCKER</text>
+    
+    <rect x="500" y="892" width="160" height="56" rx="8" fill="#fff" stroke="#8d8d8d" stroke-width="1.5"/>
+    <text x="580" y="916" text-anchor="middle" class="t" style="font-size:17px">HAPI FHIR</text>
+    <text x="580" y="936" text-anchor="middle" class="s">:8080/fhir</text>
+    <path class="w" d="M580,948 V978" marker-end="url(#ar)"/>
+    
+    <rect x="500" y="982" width="160" height="56" rx="8" fill="#fff" stroke="#8d8d8d" stroke-width="1.5"/>
+    <text x="580" y="1006" text-anchor="middle" class="t" style="font-size:17px">Postgres</text>
+    <text x="580" y="1026" text-anchor="middle" class="s">storage</text>
+  </g><path class="w" d="M980,814 V854" marker-end="url(#ar)"/>
+  <text x="990" y="840" class="wl">HTTP</text>
+  <g data-widget-id="concept.real-candle">
+    <rect x="820" y="858" width="320" height="200" rx="10" fill="#f4f4f4" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="7 5"/>
+    <text x="832" y="880" class="k">DOCKER</text>
+    
+    <rect x="900" y="892" width="160" height="56" rx="8" fill="#fff" stroke="#8d8d8d" stroke-width="1.5"/>
+    <text x="980" y="916" text-anchor="middle" class="t" style="font-size:17px">Candle</text>
+    <text x="980" y="936" text-anchor="middle" class="s">:5826/fhir/r4</text>
+    <path class="w" d="M980,948 V978" marker-end="url(#ar)"/>
+    
+    <rect x="900" y="982" width="160" height="56" rx="8" fill="#fff" stroke="#8d8d8d" stroke-width="1.5"/>
+    <text x="980" y="1006" text-anchor="middle" class="t" style="font-size:17px">in memory</text>
+    <text x="980" y="1026" text-anchor="middle" class="s">storage</text>
+  </g>
+</svg>

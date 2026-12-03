@@ -3,6 +3,8 @@
 **A framework for writing FHIR conformance test suites — ideally one next to each Implementation Guide — and
 running many independent suites against many FHIR servers.**
 
+![fhirtone concepts: suites run against servers through TypeScript adapters; the result is a suite × server matrix](docs/concepts.svg)
+
 - A **suite** is a small package that turns the rules of a spec or IG into tests. Each test points to the rule it
   checks (a link into the spec) and declares the server features it needs. Suites are independent: they live in
   this repo, next to an IG, or anywhere in git, and have their own versions.
