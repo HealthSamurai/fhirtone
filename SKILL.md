@@ -15,6 +15,13 @@ A suite package groups related cases for one spec. See [R4 CRUD](suites/fhir-r4/
 
 ## A suite in your own project
 
+No `fhirtone` in PATH? Run a local checkout with Bun — no network, no global install; on first use fhirtone
+links itself as `node_modules/fhirtone` in your project so `import … from "fhirtone"` resolves:
+
+```sh
+alias fhirtone="bun $HOME/fhirtone/src/cli.ts"   # path to your checkout; `fhirtone --version` checks it
+```
+
 ```sh
 mkdir my-ig-tests && cd my-ig-tests
 # "." = your suites; the fhirtone repo = ready-made server adapters (hapi, candle, aidbox, …) and suites
@@ -35,6 +42,18 @@ Each test carries two links to its requirement, both kept in every result:
 
 Evidence after a run: `fhirtone ui`, or `.fhirtone/reports/<run-id>/results.ndjson` — one JSON line per test with
 `status`, `anchors`, `spec`, `message` and `exchanges` (method, url, status, headers, bodies up to a limit).
+Two lines from a synthetic control ([mock adapter](docs/server.md#check-a-managed-adapter-offline), bodies cut):
+
+```jsonc
+// metadata advertises Patient.read, GET /Patient/<id> answers 500 → fail: message + the exchanges that ran
+{"test":"crud/read","status":"fail","message":"match: 5 mismatches\n  status: expected 200, got 500 …",
+ "exchanges":[{"method":"POST","url":".../Patient","status":201,"note":"fixture patient"},
+              {"method":"GET","url":".../Patient/13aa…","status":500}]}
+// metadata has no read on Patient → unsupported: reason, empty exchanges (the test's request never ran)
+{"test":"crud/read","status":"unsupported","reason":"CapabilityStatement: no read on Patient","exchanges":[]}
+```
+
+`fhirtone run` exits 1 when any test fails or errors.
 
 ## Developing fhirtone itself
 
@@ -47,4 +66,4 @@ fhirtone report latest --out report.html   # review for sensitive data before sh
 bun test src && bun run typecheck          # unit tests and types of fhirtone's own code
 ```
 
-**Adding a server?** Use the [adapter reference](docs/server.md) for `FHIRServer`, attach vs managed startup, ports, auth, import and truncate. Keep server-specific setup out of suites. See the [README](README.md) for installation, configuration and the run architecture.
+**Adding a server?** Use the [adapter reference](docs/server.md) for `FHIRServer`, attach vs managed startup, ports, auth, import and truncate. Check a managed adapter's start → fixture → DELETE → stop path, including on fail, with [the offline check](docs/server.md#check-a-managed-adapter-offline). Keep server-specific setup out of suites. See the [README](README.md) for installation, configuration and the run architecture.

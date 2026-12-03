@@ -92,6 +92,31 @@ The [Candle adapter](../servers/candle/server.ts) is a working small example. To
    bun test src && bun run typecheck
    ```
 
+### Check a managed adapter offline
+
+Run the ready-made `fhir-r4#crud/read` against your adapter and confirm the whole path: `start` on the
+allocated port → `metadata` → fixture `POST Patient` → `GET Patient/<id>` → `DELETE` of the fixture → `stop`, **also
+when the test fails**. [`examples/managed-mock`](../examples/managed-mock/servers/mock/server.ts) is a synthetic
+managed adapter (an in-process `Bun.serve`, no Docker, no network) that counts its writes; `MOCK_MODE` picks the
+outcome. From a clean folder, with a local checkout at `~/fhirtone`:
+
+```sh
+mkdir mock-check && cd mock-check && mkdir servers
+cp -r ~/fhirtone/examples/managed-mock/servers/mock servers/
+echo 'export default { sources: [".", "'$HOME'/fhirtone"] };' > fhirtone.config.ts
+for m in ok fail500 noread; do MOCK_MODE=$m bun ~/fhirtone/src/cli.ts run 'fhir-r4#crud/read' --server mock; done
+```
+
+| `MOCK_MODE` | Status | Cleanup line | Adapter on `stop` |
+|---|---|---|---|
+| `ok` | pass, exit 0 | `cleanup: deleted 1 of 1` | `created=1 deleted=1 left=0` |
+| `fail500` (read advertised, `GET` → 500) | fail, exit 1 | `cleanup: deleted 1 of 1` | `created=1 deleted=1 left=0` |
+| `noread` (no `read` in metadata) | unsupported, exit 0 | — | `created=0 deleted=0` |
+
+After each run the port printed by `stop` is closed (`lsof -nP -iTCP:<port> -sTCP:LISTEN` is empty). For your own
+adapter, run the same `fhir-r4#crud` against it and compare the server's own create/delete counts (or a search
+before and after) with the cleanup lines; `FHIRTONE_KEEP=1` deliberately skips both cleanup and `stop`.
+
 ### Authentication belongs in the adapter
 
 - [Aidbox](../servers/aidbox/README.md) uses `AIDBOX_URL` to attach; managed startup needs `AIDBOX_LICENSE`. Its fetch builds a `Request` and adds Basic auth from `AIDBOX_CLIENT_ID` / `AIDBOX_CLIENT_SECRET` **only** for the base origin and only without a caller `Authorization` header.
