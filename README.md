@@ -7,38 +7,79 @@ A server is a small class that knows how to reach, start and clean one FHIR impl
 `fhirtone run` executes the selected suites on the selected servers, records HTTP exchanges, and shows the result
 as a matrix grouped by spec section — so you can see which server deviates from which rule, and why.
 
+## Install
+
+**Binary** (no Bun or Node needed). Download from [Releases](https://github.com/HealthSamurai/fhirtone/releases):
+
+```sh
+# macOS Apple Silicon; also darwin-x64, linux-x64, linux-arm64, windows-x64.exe
+curl -L https://github.com/HealthSamurai/fhirtone/releases/latest/download/fhirtone-darwin-arm64.tar.gz | tar xz
+./fhirtone --help
+```
+
+**npm** (needs [Bun](https://bun.sh) ≥ 1.3; Bun runs the TypeScript sources directly):
+
+```sh
+bun add -d fhirtone        # pre-releases: fhirtone@next
+bunx fhirtone --help
+```
+
+**From source**: `git clone https://github.com/HealthSamurai/fhirtone && cd fhirtone && bun install`, then use
+`bun src/cli.ts` instead of `fhirtone`. `bun run build` makes `dist/fhirtone` for this machine.
+
+Servers that fhirtone starts itself need Docker. To test a server that is already running, set its URL.
+
 ## Quick start
 
-Requires [Bun](https://bun.sh) and Docker (for servers fhirtone starts itself).
+fhirtone takes suites and servers from *sources*: local folders or git repos. Point a config at this repo
+to use its suites and servers:
 
 ```sh
-bun install
-bun src/cli.ts ls                                        # suites and servers
-bun src/cli.ts run smoke#hello --server hapi             # smallest case, using Docker
-bun src/cli.ts run fhir-r4#crud,transaction --server hapi,aidbox
-bun src/cli.ts ui                                        # browse results at http://127.0.0.1:4790
-bun web/main.ts                                          # new UI (hyper-procs, htmx + Tailwind) at http://127.0.0.1:4791
-bun src/cli.ts report latest --out report.html           # one self-contained HTML file to share
+echo 'export default { sources: ["git+https://github.com/HealthSamurai/fhirtone#main"] };' > fhirtone.config.ts
+fhirtone plan smoke                                      # list tests, no server needed
+fhirtone run smoke --server hapi                         # starts HAPI in Docker, runs, stops it
+HAPI_URL=http://localhost:8080/fhir fhirtone run fhir-r4#crud --server hapi   # attach to a running HAPI
+fhirtone run fhir-r4#crud,transaction --server hapi,aidbox
+fhirtone ui                                              # browse results at http://127.0.0.1:4790
+fhirtone report latest --out report.html                 # one self-contained HTML file to share
 ```
 
-To test a server that is already running, set its URL instead of letting fhirtone start it:
-
-```sh
-HAPI_URL=http://localhost:18090/fhir AIDBOX_URL=http://localhost:18080/fhir \
-  bun src/cli.ts run fhir-r4#transaction --server hapi,aidbox
-```
-
+Inside a clone no config is needed: the checkout itself is the source.
 Only run write suites against disposable data: tests create, update and delete resources.
 
-### Single binary
+## How it works: suites, servers, runs
 
-`bun run build` compiles fhirtone into one executable, `dist/fhirtone` (about 90 MB, Bun included); `bun run build:all` also builds `dist/fhirtone-<os>-<arch>` for Linux, macOS and Windows. The binary needs neither Bun nor `node_modules`: suites and servers still `import … from "fhirtone"`, and the binary resolves that import itself. bun:test suites also run, because the binary runs as Bun for `bun test`.
-
-```sh
-bun run build
-./dist/fhirtone new suite my-suite && ./dist/fhirtone new case my-suite basics
-HAPI_URL=http://localhost:18090/fhir ./dist/fhirtone run my-suite --server hapi
+```mermaid
+flowchart LR
+  subgraph suites["Suites — what to check"]
+    direction TB
+    s1["suite package<br/>package.json + cases/"] --> c1["case<br/>cases/crud.ts"] --> t1["test<br/>crud/read"]
+  end
+  subgraph servers["Servers — what to check it on"]
+    direction TB
+    v1["server adapter<br/>servers/hapi/server.ts"] --> v2["start · stop · fetch<br/>import · truncate"]
+  end
+  suites --> run
+  servers --> run
+  run["Run<br/>fhirtone run"] --> cells["Cells<br/>suite × server"]
+  cells --> results["Results per test<br/>pass · fail · unsupported · error<br/>+ HTTP exchanges"]
+  results --> store[("Store<br/>files · SQLite · Postgres")]
+  store --> ui["UI and HTML report<br/>matrix by spec section"]
 ```
+
+- **Suite** — an npm-style package for one spec or IG: `package.json` (name, version, spec it tests) and
+  `cases/`, one file per case, each with tests. Tests declare the server features they need, so a server that
+  does not declare a feature gets *unsupported*, not *fail*.
+- **Server** — a small class per FHIR implementation: how to start it (Docker) or attach to it (`<ID>_URL`),
+  how to call it (auth), and optionally how to load and wipe data fast.
+- **Run** — `fhirtone run <suites> --server <servers>` plans all tests first, then takes one server at a time:
+  start it, read its CapabilityStatement, run every suite on it (a *cell*), stop it. Each result keeps the
+  HTTP exchanges, the suite and adapter git SHA, and the server name and version.
+- **Matrix** — results across runs are shown per suite × server, grouped by case and spec section, so you
+  see which server breaks which rule and why.
+
+Suites and servers can live in this repo or in any git repo (for example next to an IG); a run takes them
+from `sources` in `fhirtone.config.ts` or from a [registry](registry/README.md).
 
 ## What is inside
 
@@ -181,6 +222,12 @@ docs/       design, server interface, measured server runs, report UI
 ```
 
 Develop: `bun test src` (unit tests) and `bun run typecheck`.
+
+Build: `bun run build` compiles one executable, `dist/fhirtone` (~90 MB, Bun inside); `bun run build:all` adds
+`dist/fhirtone-<os>-<arch>`. The binary needs no `node_modules`: suite and server code still
+`import … from "fhirtone"` and the binary resolves it; bun:test suites run because the binary acts as Bun.
+Release: push a tag `v<version>` — [.github/workflows/release.yml](.github/workflows/release.yml) builds the
+binaries and attaches them to a GitHub release (tags with `-` are pre-releases).
 
 ## Use with coding agents
 

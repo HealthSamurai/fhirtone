@@ -1,0 +1,30 @@
+name: release
+# Push a tag v<version> (e.g. v0.0.1-alpha.0) → binaries for every platform on the GitHub release.
+on:
+  push: { tags: ["v*"] }
+permissions:
+  contents: write
+jobs:
+  binaries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck && bun run test
+      - run: bun run build:all
+      - name: Smoke test the linux binary in an empty dir
+        run: |
+          B=$PWD/dist/fhirtone-linux-x64; cd "$(mktemp -d)"
+          $B new suite demo && $B new case demo basics && $B plan demo
+      - name: Package
+        run: |
+          cd dist
+          for t in linux-x64 linux-arm64 darwin-x64 darwin-arm64; do tar czf fhirtone-$t.tar.gz --transform "s/fhirtone-$t/fhirtone/" fhirtone-$t; done
+          sha256sum fhirtone-*.tar.gz fhirtone-windows-x64.exe > SHA256SUMS
+      - name: Release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          pre=""; case "$GITHUB_REF_NAME" in *-*) pre="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" $pre --generate-notes --title "fhirtone $GITHUB_REF_NAME" \
+            dist/fhirtone-*.tar.gz dist/fhirtone-windows-x64.exe dist/SHA256SUMS
