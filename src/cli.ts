@@ -92,7 +92,7 @@ if (cmd === "runs" || cmd === "results" || cmd === "show") {
   } finally { await store.close?.(); }
   process.exit(process.exitCode || 0);
 }
-if (!["run", "ls", "copy", "plan", "caps", "report", "repl"].includes(cmd ?? "")) {
+if (!["run", "ls", "copy", "plan", "caps", "report", "repl", "suites"].includes(cmd ?? "")) {
   console.log(`usage:
   fhirtone new suite <id> [--title T] [--spec URL --spec-version V]   scaffold a suite package (docs/suite-package.md)
   fhirtone new case <suite> <id> [--title T]      add cases/<id>.ts to a suite
@@ -105,6 +105,7 @@ if (!["run", "ls", "copy", "plan", "caps", "report", "repl"].includes(cmd ?? "")
   fhirtone report <run-id|latest> --out <file.html>    portable HTML report
   fhirtone ls                                     suites and servers in the registry / sources
   fhirtone run [suite[#test,…]…] [--server a,b]  run suites × servers, write results to the store
+  fhirtone suites [text | suite | suite#case]     catalogue of available tests: list, drill down, search (suites --help)
   fhirtone plan <suite[#test,…]>                  tests with their features and fixtures, no server
   fhirtone caps --against <server>                print the server CapabilityStatement
   fhirtone caps <suite> [--against <server>]      the suite as a CapabilityStatement; or each feature vs a server
@@ -174,7 +175,9 @@ if (cmd === "repl") {
   if (!sv.inst) { console.error(`fhirtone: repl needs a class adapter (servers/${sv.id}/server.ts)`); process.exit(2); }
   process.exit(await repl(sv.inst, sv.dir, args, { json, log: m => console.error(m) }));
 }
-if (cmd === "plan" || cmd === "caps") {
+if (cmd === "suites" && (args.includes("--help") || args.includes("-h"))) { const { SUITES_HELP } = await import("./catalog"); console.log(SUITES_HELP); process.exit(0); }
+if (cmd === "plan" || cmd === "caps" || cmd === "suites") {
+  const catJson = cmd === "suites" && args.includes("--json"); if (catJson) args.splice(args.indexOf("--json"), 1);
   const against = flag("against"), cov = flag("coverage");
   const { discover, findSuite, noSuiteError, npmSuiteSources, resolveSource } = await import("./sources");
   const R = await import("./requirements");
@@ -197,6 +200,19 @@ if (cmd === "plan" || cmd === "caps") {
     if (r.status !== 200) throw new Error(`metadata → ${r.status}`);
     return r.json();
   };
+  if (cmd === "suites") {
+    const C = await import("./catalog");
+    if (args.length > 1) { console.error(`fhirtone: usage: fhirtone suites [query | <suite> | <suite>#<case>] — quote a query with spaces`); process.exit(2); }
+    if (npm.missing.length) console.error(`note: declared in package.json but not installed: ${npm.missing.join(", ")} — run npm install`);
+    try {
+      const v = await C.catalog(found.suites, args[0]);
+      console.log(catJson ? JSON.stringify(v, null, 2) : C.catalogText(v));
+      process.exit(v.kind === "search" && !v.matches.length ? 1 : 0);
+    } catch (e) {
+      if (!(e instanceof C.CatalogNotFound)) throw e;
+      console.error(catJson ? JSON.stringify({ error: e.message }) : `fhirtone: ${e.message}`); process.exit(2);
+    }
+  }
   if (!args.length && cmd === "caps" && against) {
     console.log(JSON.stringify(await targetStatement(against), null, 2));
     process.exit(0);

@@ -40,6 +40,20 @@ Each test carries two links to its requirement, both kept in every result:
 - `[3.1.0.2]` in the title — the anchor the matrix groups by. Only a dotted section number (`3.1.0.2`) or a
   hyphenated requirement id (`exp-6`, `search-result`) counts; `[read]` stays part of the title.
 
+## Find tests
+
+The catalogue of what you **can** run (configured sources + installed npm suites; no server, no results):
+
+```sh
+fhirtone suites                    # every suite: id, version, title, source, cases, test count
+fhirtone suites fhir-r4            # its cases (id or npm package name)
+fhirtone suites fhir-r4#crud       # test ids with title, rule link and features
+fhirtone suites if-match           # search ids, titles, rule links and anchors
+```
+
+Each line starts with a selector for `fhirtone plan <selector>` (fixtures) or `fhirtone run <selector> --server <id>`.
+A search with no match exits 1; an unknown suite case exits 2.
+
 ## Read results
 
 Plain text from the store; no server is started, no jq or file paths needed (`--json` on each for the same data):
