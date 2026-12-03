@@ -1,6 +1,6 @@
 # fhir-transaction
 
-18 native conformance cases for the [FHIR R4 transaction and batch interaction](https://hl7.org/fhir/R4/http.html#transaction). The [case catalogue](../../notes/transaction-batch-cases.md) links each test ID to its R4 rule, expected result and sansara regression or spec source. [Measured server differences](../../docs/server-runs.md#r4-transactions-and-batches) are recorded separately from the tests.
+18 native conformance cases for the [FHIR R4 transaction and batch interaction](https://hl7.org/fhir/R4/http.html#transaction). The [case catalogue](../../notes/transaction-batch-cases.md) links each test ID to its R4 rule, expected result and source (Aidbox's internal transaction tests or the spec). [Measured server differences](../../docs/server-runs.md#r4-transactions-and-batches) are recorded separately from the tests.
 
 ```sh
 bun src/cli.ts plan fhir-transaction

@@ -2,6 +2,7 @@ import { defineSuite } from "fhirtone";
 
 export default defineSuite({
   title: "Import linked R4 resources with stable ids",
+  version: "1.0.0",
   fixtures: { linked: { import: ["data.ndjson"] } },
   tests: {
     organization: {

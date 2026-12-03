@@ -102,6 +102,8 @@ export interface FixtureDef {
 
 export interface TestSuite<F = Fields, D extends Fields = Fields, Id extends string = string> {
   title: string;
+  /** Semantic version of the suite itself (bump when tests change). Shown next to results. */
+  version?: string;
   spec?: { canonical: string; version: string };
   /** Data loaded INTO the server before the tests that need them (create / truncate / setup). */
   fixtures?: { [K in keyof F]: FixtureDef };

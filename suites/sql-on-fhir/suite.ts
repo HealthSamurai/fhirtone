@@ -47,6 +47,7 @@ const canon = (rows: Row[]) => rows.map(r => JSON.stringify(Object.fromEntries(O
 
 export default defineSuite({
   title: "SQL on FHIR v2 — $sql-run / $sql-export",
+  version: "1.0.0",
   spec: { canonical: "http://hl7.org/fhir/uv/sql-on-fhir", version: "3.0.0-ballot" },
   config: { safe: [/\/\$sql-run(\?|$)/] }, // $sql-run is a safe operation even over POST
 

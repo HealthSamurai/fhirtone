@@ -2,6 +2,7 @@ import { defineSuite } from "fhirtone";
 
 export default defineSuite({
   title: "Hello",
+  version: "1.0.0",
   data: { expectedType: "CapabilityStatement" },   // plain data for tests: ctx.data
   tests: {
     metadata: {

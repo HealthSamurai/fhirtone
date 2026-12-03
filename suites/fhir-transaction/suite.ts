@@ -50,6 +50,7 @@ const patientRef = (id: string) => new RegExp(`(?:^|/)Patient/${id.replaceAll(".
 
 export default defineSuite({
   title: "FHIR R4 transaction and batch processing",
+  version: "1.0.0",
   spec: { canonical: "https://hl7.org/fhir/R4/http.html", version: "4.0.1" },
   fixtures: {
     // Some R4 servers implement batch without listing it (e.g. HAPI 8.8). Probe only if

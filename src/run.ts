@@ -89,7 +89,7 @@ export async function run(o: RunOpts) {
     if (!fw) throw new Error(`suite ${s.id}: unknown framework "${s.framework}"`);
     plans[s.id] = await fw.plan(s, join(dir, "work", "plan", s.id));
     for (const o of s.only ?? []) if (!plans[s.id].some(t => t.id === o || t.id.startsWith(o + "."))) throw new Error(`suite ${s.id}: no test "${o}"`);
-    info.suites.push({ id: s.id, title: s.title, framework: s.framework, source: s.source, spec: s.spec, tests: plans[s.id].length });
+    info.suites.push({ id: s.id, title: s.title, version: s.version, framework: s.framework, source: s.source, spec: s.spec, tests: plans[s.id].length });
     log(`plan ${s.id}: ${plans[s.id].length} tests`);
   }
   await store.savePlan(runId, plans);
@@ -111,7 +111,7 @@ export async function run(o: RunOpts) {
       for (const s of suites) for (const t of plans[s.id]) emit({ suite: s.id, server: server.id, test: t.id, status: "error", reason: why, anchors: t.anchors, ms: 0 });
     };
     const cellOf = (suite: (typeof suites)[number], startedAt: string): CellRecord => ({
-      runId, suite: suite.id, server: server.id, suiteSha: suite.source.sha, suiteSpec: suite.source.spec, specVersion: suite.spec?.version,
+      runId, suite: suite.id, server: server.id, suiteVersion: suite.version, suiteSha: suite.source.sha, suiteSpec: suite.source.spec, specVersion: suite.spec?.version,
       serverSha: server.source.sha, software: entry.software?.name, softwareVersion: entry.software?.version, fhirVersion: entry.fhirVersion,
       startedAt, counts: {},
     });

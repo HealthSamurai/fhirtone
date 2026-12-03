@@ -27,9 +27,10 @@ export async function sqlStore(o: { sqlite?: string; postgres?: string }): Promi
   for (const d of DDL) await q(d);
   // columns added later; ignore "already exists"
   for (const c of ["line integer", "exchanges text"]) await q(`alter table results add column ${c}`).catch(() => {});
+  await q(`alter table cells add column suite_version text`).catch(() => {});
 
   const toCell = (r: any): CellRecord => ({
-    runId: r.run_id, suite: r.suite, server: r.server, suiteSha: r.suite_sha ?? undefined, suiteSpec: r.suite_spec ?? undefined,
+    runId: r.run_id, suite: r.suite, server: r.server, suiteVersion: r.suite_version ?? undefined, suiteSha: r.suite_sha ?? undefined, suiteSpec: r.suite_spec ?? undefined,
     specVersion: r.spec_version ?? undefined, serverSha: r.server_sha ?? undefined, software: r.software ?? undefined,
     softwareVersion: r.software_version ?? undefined, fhirVersion: r.fhir_version ?? undefined,
     startedAt: r.started_at, finishedAt: r.finished_at ?? undefined, counts: JSON.parse(r.counts ?? "{}"),
@@ -60,11 +61,11 @@ export async function sqlStore(o: { sqlite?: string; postgres?: string }): Promi
       });
     },
     async saveCell(c) {
-      await q(`insert into cells (run_id, suite, server, suite_sha, suite_spec, spec_version, server_sha, software, software_version, fhir_version, started_at, finished_at, counts)
-        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      await q(`insert into cells (run_id, suite, server, suite_version, suite_sha, suite_spec, spec_version, server_sha, software, software_version, fhir_version, started_at, finished_at, counts)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         on conflict (run_id, suite, server) do update set finished_at = excluded.finished_at, counts = excluded.counts,
           software = excluded.software, software_version = excluded.software_version, fhir_version = excluded.fhir_version`,
-        [c.runId, c.suite, c.server, c.suiteSha ?? null, c.suiteSpec ?? null, c.specVersion ?? null, c.serverSha ?? null, c.software ?? null,
+        [c.runId, c.suite, c.server, c.suiteVersion ?? null, c.suiteSha ?? null, c.suiteSpec ?? null, c.specVersion ?? null, c.serverSha ?? null, c.software ?? null,
          c.softwareVersion ?? null, c.fhirVersion ?? null, c.startedAt, c.finishedAt ?? null, JSON.stringify(c.counts)]);
     },
     async addResults(id, rs) {

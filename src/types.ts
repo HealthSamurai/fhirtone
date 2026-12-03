@@ -15,6 +15,7 @@ export interface SourceInfo {
 /** Contents of fhirtone/suites/<id>/suite.ts */
 export interface SuiteDef {
   title?: string;
+  version?: string;      // semantic version of the suite itself
   spec?: { canonical: string; version: string };
   framework?: string;    // "native" when suite.ts exports { tests: {…} } (src/suite.ts); otherwise "bun" (bun:test files)
   tests?: string[];      // paths passed to bun test, default ["."] (the suite folder)
@@ -201,6 +202,6 @@ export interface RunInfo {
   startedAt: string;
   finishedAt?: string;
   fhirtone: string;
-  suites: { id: string; title?: string; framework: string; source: SourceInfo; spec?: SuiteDef["spec"]; tests: number }[];
+  suites: { id: string; title?: string; version?: string; framework: string; source: SourceInfo; spec?: SuiteDef["spec"]; tests: number }[];
   servers: { id: string; title?: string; source: SourceInfo; baseUrl?: string; software?: Capabilities["software"]; fhirVersion?: string; error?: string }[];
 }

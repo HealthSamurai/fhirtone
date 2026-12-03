@@ -19,6 +19,7 @@ export interface CellRecord {
   runId: string;
   suite: string;
   server: string;
+  suiteVersion?: string;    // semantic version of the suite
   suiteSha?: string;
   suiteSpec?: string;        // source spec as configured
   specVersion?: string;      // version of the spec / IG the suite tests
@@ -111,7 +112,7 @@ export function deriveCells(info: RunInfo, results: Result[]): CellRecord[] {
     for (const r of mine) counts[r.status] = (counts[r.status] ?? 0) + 1;
     out.push({
       runId: info.runId, suite: su.id, server: sv.id,
-      suiteSha: su.source.sha, suiteSpec: su.source.spec, specVersion: su.spec?.version,
+      suiteVersion: su.version, suiteSha: su.source.sha, suiteSpec: su.source.spec, specVersion: su.spec?.version,
       serverSha: sv.source.sha, software: sv.software?.name, softwareVersion: sv.software?.version, fhirVersion: sv.fhirVersion,
       startedAt: info.startedAt, finishedAt: info.finishedAt ?? info.startedAt, counts,
     });

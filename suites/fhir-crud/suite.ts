@@ -14,6 +14,7 @@ const representation = { headers: { Prefer: "return=representation" } };
 
 export default defineSuite({
   title: "FHIR R4 RESTful API — create / read / update / delete / history",
+  version: "1.0.0",
   spec: { canonical: "http://hl7.org/fhir/R4/http.html", version: "4.0.1" },
 
   fixtures: {
