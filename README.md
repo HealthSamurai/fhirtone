@@ -7,8 +7,6 @@ A server is a small class that knows how to reach, start and clean one FHIR impl
 `fhirtone run` executes every suite on every server, records every HTTP exchange, and shows the result
 as a matrix grouped by spec section — so you can see which server deviates from which rule, and why.
 
-![Specification coverage across servers](docs/report-ui/screenshots/prod-spec.png)
-
 ## Quick start
 
 Requires [Bun](https://bun.sh) and Docker (for servers fhirtone starts itself).
