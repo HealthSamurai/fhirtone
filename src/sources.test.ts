@@ -37,7 +37,26 @@ test('installed npm suite packages (scoped direct dependencies) are suites, foun
     // a local suite with the same id is an explicit conflict that names both places
     suitePkg(join(dir, 'suites', 'my-ig'), '@local/my-ig');
     const local = await resolveSource('.', dir, join(dir, 'cache'));
-    await expect(discover([local, ...npm.sources], env)).rejects.toThrow(/suite "my-ig" is defined twice: in source \. \(.*suites\/my-ig\) and in npm package @acme\/my-ig .*remove one/);
+    await expect(discover([local, ...npm.sources], env)).rejects.toThrow(/suite "my-ig" is defined twice: in source \. \(.*suites\/my-ig\) and in npm package @acme\/my-ig .*remove \. from sources in fhirtone\.config\.ts .*or npm uninstall @acme\/my-ig/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('two scoped packages with the same short id: the fix names both packages, not a config source', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fhirtone-npm-'));
+  try {
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { '@alpha/twin': '1', '@beta/twin': '1' } }));
+    suitePkg(join(dir, 'node_modules', '@alpha', 'twin'), '@alpha/twin');
+    suitePkg(join(dir, 'node_modules', '@beta', 'twin'), '@beta/twin');
+    const err = await discover(npmSuiteSources(dir).sources, env).catch(e => e as Error);
+    expect(err.message).toContain('suite "twin" is defined twice: in npm package @alpha/twin');
+    expect(err.message).toContain('unique even across scopes. Keep one of them: npm uninstall @alpha/twin or npm uninstall @beta/twin.');
+    expect(err.message).not.toContain('fhirtone.config.ts');
+    // two config sources: the fix names both sources
+    for (const s of ['a', 'b']) suitePkg(join(dir, s, 'suites', 'twin'), 'twin');
+    const a = await resolveSource('a', dir, join(dir, 'cache')), b = await resolveSource('b', dir, join(dir, 'cache'));
+    const err2 = await discover([a, b], env).catch(e => e as Error);
+    expect(err2.message).toContain('remove one of "a" and "b" from sources in fhirtone.config.ts, or rename one suite folder');
+    expect(err2.message).not.toContain('npm uninstall');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

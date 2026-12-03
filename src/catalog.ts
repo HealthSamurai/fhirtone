@@ -13,6 +13,7 @@ The catalogue of available tests (configured sources + installed npm suite packa
   fhirtone suites                     every suite: id, version, title, source, cases, tests
   fhirtone suites fhir-r4             one suite (id or npm package name): its cases
   fhirtone suites fhir-r4#crud        one case: test ids with title, rule link and required features
+  fhirtone suites fhir-r4#crud/read   one test (any selector printed here): title, rule, features
   fhirtone suites conditional create  search suite/case/test ids and titles, descriptions, rule links, anchors
                                       A test matches when EVERY word occurs somewhere in its id, title or
                                       rule URL (any order, case-insensitive; "-", "_", "/", "#" = spaces).
@@ -21,7 +22,7 @@ The catalogue of available tests (configured sources + installed npm suite packa
                                       fhirtone suites <suite>#<case>.
 Each match shows a selector: paste it into fhirtone plan <selector> (fixtures, features) or
 fhirtone run <selector> --server <id>. Exit 0 with matches or a full list, 1 when a search finds nothing,
-2 for an unknown suite or case. Saved results are a different thing: fhirtone runs / results / show.`;
+2 for an unknown case or test of a known suite. Saved results are a different thing: fhirtone runs / results / show.`;
 
 export interface CatalogTest { selector: string; id: string; title: string; rule?: string; features: string[]; anchors: string[] }
 export interface CatalogCase { selector: string; id: string; title: string; tests: CatalogTest[] }
@@ -48,6 +49,7 @@ export type CatalogView =
   | { kind: "list"; suites: CatalogSuite[] }
   | { kind: "suite"; suite: CatalogSuite }
   | { kind: "case"; suite: CatalogSuite; case: CatalogCase }
+  | { kind: "test"; suite: CatalogSuite; case: CatalogCase; test: CatalogTest }
   | { kind: "search"; query: string; matches: { suite: CatalogSuite; suiteMatch: boolean; cases: CatalogCase[]; tests: CatalogTest[] }[] };
 
 /** Decide list / drill-down / search from the argument and build the view. */
@@ -59,8 +61,13 @@ export async function catalog(all: Suite[], arg?: string): Promise<CatalogView> 
   if (hit && caseId === undefined) return { kind: "suite", suite: hit };
   if (hit) {
     const c = hit.cases.find(c => c.id === caseId);
-    if (!c) throw new CatalogNotFound(`suite ${hit.id} has no case "${caseId}" (cases: ${hit.cases.map(c => c.id).join(", ") || "none"}); for one test use fhirtone plan ${hit.id}#${caseId}`);
-    return { kind: "case", suite: hit, case: c };
+    if (c) return { kind: "case", suite: hit, case: c };
+    // a test selector, exactly as printed: suite#case/test (or suite#test for a suite without cases)
+    for (const k of hit.cases) { const t = k.tests.find(t => t.id === caseId); if (t) return { kind: "test", suite: hit, case: k, test: t }; }
+    const k = hit.cases.find(k => k.id && caseId.startsWith(k.id + "/"));
+    throw new CatalogNotFound(k
+      ? `case ${hit.id}#${k.id} has no test "${caseId.slice(k.id.length + 1)}" (fhirtone suites ${hit.id}#${k.id} lists its tests)`
+      : `suite ${hit.id} has no case or test "${caseId}" (cases: ${hit.cases.map(c => c.id).join(", ") || "none"})`);
   }
   // words in any order, "-", "_", "/" and "#" count as spaces: "conditional create" finds "conditional-create"
   const norm = (x: string) => x.toLowerCase().replace(/[-_/#]+/g, " ");
@@ -97,6 +104,9 @@ export function catalogText(v: CatalogView): string {
   }
   if (v.kind === "case") return [`${v.case.selector}  ${v.case.title}  (${n(v.case.tests.length, "test")}, suite ${v.suite.id}${v.suite.version ? ` v${v.suite.version}` : ""})`, "",
     ...v.case.tests.flatMap(t => testLines(t)), "", `fhirtone plan <selector> adds fixtures; fhirtone run <selector> --server <id> runs it`].join("\n");
+  if (v.kind === "test") return [...testLines(v.test, ""),
+    `    case: ${v.case.selector}  ${v.case.title}`, `    suite: ${v.suite.id}${v.suite.version ? ` v${v.suite.version}` : ""}  [${v.suite.source}]`, "",
+    `fhirtone plan ${v.test.selector} adds fixtures; fhirtone run ${v.test.selector} --server <id> runs it`].join("\n");
   if (!v.matches.length) return `no suite, case or test matches "${v.query}" — fhirtone suites lists everything`;
   const total = v.matches.reduce((k, m) => k + m.tests.length, 0);
   return [`"${v.query}": ${n(v.matches.length, "suite")}, ${n(total, "test")}`, ...v.matches.flatMap(m => [

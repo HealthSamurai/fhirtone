@@ -88,14 +88,25 @@ const layout = (dir: string, kind: string): [string, string][] =>
 export async function discover(sources: SourceInfo[], env: (server: Server) => ServerEnv) {
   const suites: Suite[] = [];
   const servers: Server[] = [];
-  const seen = new Map<string, string>();
+  const seen = new Map<string, SourceInfo>();
   const where = (src: SourceInfo, dir: string) => src.package ? `npm package ${src.package} (${dir})` : `source ${src.spec} (${dir})`;
+  const dirOf = new Map<string, string>();
   const claim = (kind: string, id: string, src: SourceInfo, dir: string) => {
     const k = `${kind}:${id}`;
-    if (seen.has(k)) throw new Error(`${kind} "${id}" is defined twice: in ${seen.get(k)} and in ${where(src, dir)}. `
-      + `${kind === "suite" ? "Suite" : "Server"} ids must be unique across sources and installed packages: `
-      + `remove one from fhirtone.config.ts sources${kind === "suite" ? " or from package.json dependencies" : ""}.`);
-    seen.set(k, where(src, dir));
+    const first = seen.get(k);
+    if (first) {
+      const both = [first, src];
+      const pkgs = both.filter(x => x.package).map(x => x.package!), cfg = both.filter(x => !x.package).map(x => x.spec);
+      // the fix names only the files that actually hold the two definitions
+      const fix = pkgs.length === 2
+        ? `both are direct dependencies in package.json; a suite id is the package name without its scope, so it must be unique even across scopes. Keep one of them: npm uninstall ${pkgs[0]} or npm uninstall ${pkgs[1]}.`
+        : pkgs.length === 1
+          ? `keep one: remove ${cfg[0]} from sources in fhirtone.config.ts (or rename the suite folder there), or npm uninstall ${pkgs[0]}.`
+          : `remove one of ${cfg.map(c => JSON.stringify(c)).join(" and ")} from sources in fhirtone.config.ts${cfg[0] === cfg[1] ? "" : `, or rename one ${kind} folder`}.`;
+      throw new Error(`${kind} "${id}" is defined twice: in ${where(first, dirOf.get(k)!)} and in ${where(src, dir)}. `
+        + `${kind === "suite" ? "Suite" : "Server"} ids must be unique across sources and installed packages: ${fix}`);
+    }
+    seen.set(k, src); dirOf.set(k, dir);
   };
   for (const src of sources) {
     if (src.package) {  // an installed npm suite package: the package itself is the suite

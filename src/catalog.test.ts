@@ -53,8 +53,26 @@ test("search matches ids, titles, rules and anchors; no match exits 1; unknown c
   expect(none.out).toContain('no suite, case or test matches "nothing-like-this"');
   const bad = await cli("local#nope");
   expect(bad.code).toBe(2);
-  expect(bad.err).toContain('suite local has no case "nope" (cases: read)');
+  expect(bad.err).toContain('suite local has no case or test "nope" (cases: read)');
+  const badTest = await cli("local#read/nope");
+  expect(badTest.code).toBe(2);
+  expect(badTest.err).toContain('case local#read has no test "nope"');
   const j = JSON.parse((await cli("local#read", "--json")).out);
   expect(j.kind).toBe("case");
   expect(j.case.tests.map((t: any) => t.selector)).toEqual(["local#read/basic", "local#read/missing"]);
-});
+}, 30_000);
+
+test("a printed test selector opens that one test, for a local suite and a scoped npm package", async () => {
+  const t = await cli("local#read/basic");
+  expect(t.code).toBe(0);
+  expect(t.out).toContain("local#read/basic  [3.1.0.2] read a patient");
+  expect(t.out).toContain("rule: http://hl7.org/fhir/R4/http.html#read");
+  expect(t.out).toContain("case: local#read  Reading");
+  for (const sel of ["ig-tests#profiles/us-core-patient", "@acme/ig-tests#profiles/us-core-patient"]) {
+    const r = await cli(sel);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("ig-tests#profiles/us-core-patient  [us-core-1] Patient conforms");
+    expect(r.out).toContain("suite: ig-tests v1.2.3  [npm @acme/ig-tests@1.2.3]");
+  }
+  expect(JSON.parse((await cli("local#read/basic", "--json")).out)).toMatchObject({ kind: "test", test: { selector: "local#read/basic", features: ["interaction:Patient.read"] } });
+}, 30_000);
