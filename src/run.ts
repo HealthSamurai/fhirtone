@@ -55,7 +55,7 @@ export async function run(o: RunOpts) {
     return await runInner();
   } catch (e) {
     info.status = "failed"; info.error = (e as Error).message; info.finishedAt = new Date().toISOString(); await save().catch(() => {});
-    logE(`run failed: ${info.error}`);
+    event({ type: "log", msg: `run failed: ${info.error}` }); // artifacts only; the caller prints the error once
     throw e;
   }
 
