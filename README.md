@@ -30,6 +30,22 @@ For example, the R4 transaction case (`fhir-r4#transaction`, 18 tests) on six se
 | Medplum 5.2.17 | 9 | 8 | 1 |
 | sof-js (SQL on FHIR, no REST API) | 0 | 0 | 18 |
 
+## Generators: suite, case, server
+
+Every piece starts from a generated file you then edit — no forms, no registration step:
+
+```sh
+fhirtone new suite my-ig --spec http://hl7.org/fhir/R4 --spec-version 4.0.1   # suites/my-ig/: package.json, cases/, README
+fhirtone new case my-ig patient-read                                          # suites/my-ig/cases/patient-read.ts, listed in package.json
+fhirtone new server my-fhir --title "My FHIR"                                 # servers/my-fhir/server.ts, attaches via MY_FHIR_URL
+MY_FHIR_URL=http://localhost:8080/fhir fhirtone run my-ig --server my-fhir
+```
+
+The new case has one read-only test and a commented example that writes data. Inside a test, `ctx.gen` builds
+test resources: `ctx.gen.patient({ birthDate: "2000-01-01" })` returns a valid Patient with unique names, your fields
+override the defaults (all generators: [docs/testsuite.md#generators](docs/testsuite.md#generators)). The new server
+is an attachable adapter; turn it into a managed one (Docker Compose) as described in [docs/server.md](docs/server.md).
+
 ## First run
 
 Needs Docker and the `fhirtone` command — a single binary from

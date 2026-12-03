@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { newCase, newSuite, suitesRoot } from "./new";
+import { newCase, newServer, newSuite, serversRoot, suitesRoot, urlEnv } from "./new";
 
 test("new suite writes a package.json with the fhirtone key; new case adds a file and lists it", () => {
   const repo = mkdtempSync(join(tmpdir(), "ft-new-"));
@@ -53,4 +53,17 @@ test("the loader reads a generated suite and rejects typos, unlisted and missing
   pkg.fhirtone.titel = "x";
   writeFileSync(join(dir, "package.json"), JSON.stringify(pkg));
   expect(() => loadSuitePackage(dir, "s")).toThrow("unknown key fhirtone.titel");
+});
+
+test("new server writes an attachable adapter read from <ID>_URL and refuses an existing folder", async () => {
+  const repo = mkdtempSync(join(tmpdir(), "ft-new-"));
+  const root = serversRoot(repo);
+  expect(urlEnv("my-fhir")).toBe("MY_FHIR_URL");
+  const files = newServer({ root, id: "my-fhir", title: "My FHIR" });
+  expect(files.map(f => f.slice(root.length + 1))).toEqual(["my-fhir/server.ts", "my-fhir/README.md"]);
+  const src = readFileSync(files[0], "utf8");
+  expect(src).toContain('title = "My FHIR";');
+  expect(src).toContain("base = process.env.MY_FHIR_URL");
+  expect(() => newServer({ root, id: "my-fhir" })).toThrow("already exists");
+  expect(() => newServer({ root, id: "My_Fhir" })).toThrow("must match");
 });

@@ -1,4 +1,5 @@
-// `fhirtone new suite|case`: scaffold a suite package and its case files (docs/suite-package.md).
+// `fhirtone new suite|case|server`: scaffold a suite package, its case files (docs/suite-package.md) and a server
+// adapter (docs/server.md).
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readSuitePackage, type SuiteManifest } from "./suite-package";
@@ -104,4 +105,58 @@ export function newCase(o: NewCaseOpts): string[] {
   const pkgFile = join(o.suiteDir, "package.json");
   writeFileSync(pkgFile, JSON.stringify(pkg, null, 2) + "\n");
   return [file, pkgFile];
+}
+
+export interface NewServerOpts {
+  /** Folder that holds server adapters: `<repo>/servers` or `<repo>/fhirtone/servers`. */
+  root: string;
+  id: string;
+  title?: string;
+}
+
+/** Where server adapters live in the repo at `dir`: an existing fhirtone/servers, else servers/. */
+export function serversRoot(dir: string): string {
+  const nested = join(dir, "fhirtone");
+  return existsSync(nested) ? join(nested, "servers") : join(dir, "servers");
+}
+
+/** `<ID>_URL` for a server id: "my-fhir" → "MY_FHIR_URL". */
+export const urlEnv = (id: string) => `${id.toUpperCase().replace(/-/g, "_")}_URL`;
+
+const serverTemplate = (id: string, title: string) => `import { FHIRServer, resolve, type StartOpts } from "fhirtone";
+
+// ${title}. Attach: set ${urlEnv(id)} to the FHIR base of a running server. Reference: fhirtone docs/server.md.
+export default class Server extends FHIRServer {
+  title = ${JSON.stringify(title)};
+  base = process.env.${urlEnv(id)} ?? "";
+
+  async start(opts: StartOpts) {
+    if (this.base) return; // attach to a running server; it is left running after the run
+    throw new Error("set ${urlEnv(id)}=<FHIR base URL>, or start the server here on opts.port (managed mode)");
+    // Managed with Docker Compose: extend ComposeServer instead of FHIRServer, add docker-compose.yaml next to this
+    // file and call: await this.up(opts, \`http://localhost:\${opts.port}/fhir\`, { FHIRTONE_${urlEnv(id).replace(/_URL$/, "")}_PORT: String(opts.port) });
+  }
+
+  async stop() {} // managed mode: shut down what start() started
+
+  fetch(input: RequestInfo | URL, init?: RequestInit) {
+    return fetch(resolve(this.base, input), init); // add auth headers here
+  }
+}
+`;
+
+/** Create `<root>/<id>/server.ts` (an attachable adapter) and README.md. Returns the written paths. */
+export function newServer(o: NewServerOpts): string[] {
+  checkId("server", o.id);
+  const dir = join(o.root, o.id);
+  if (existsSync(dir)) throw new Error(`${dir} already exists`);
+  const title = o.title ?? o.id;
+  mkdirSync(dir, { recursive: true });
+  const files = {
+    "server.ts": serverTemplate(o.id, title),
+    "README.md": `# ${title}\n\nAttach: \`${urlEnv(o.id)}=<FHIR base> fhirtone run smoke --server ${o.id}\`.\n` +
+      `Check: \`fhirtone caps --against ${o.id}\`, \`fhirtone repl --server ${o.id} 'metadata'\`. Contract: fhirtone docs/server.md.\n`,
+  };
+  for (const [f, text] of Object.entries(files)) writeFileSync(join(dir, f), text);
+  return Object.keys(files).map(f => join(dir, f));
 }
