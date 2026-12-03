@@ -258,6 +258,11 @@ exchanges each, including fixture calls (known credential headers masked). Each 
 - **Static report** — `fhirtone report <run-id|latest> --out report.html`: one HTML file, works
   offline. Failure bodies are cut to 4 KB and known credentials masked, but clinical data is not
   removed — review before sharing.
+- **Results site** (`web/`, new matrix UI) — `bun web/main.ts` serves it live at
+  http://127.0.0.1:4791 from the configured store; `bun run site` (`bun web/export.ts --out site`)
+  writes the same pages as static files: matrix, every expanded suite and case, every
+  suite × server page. Host the folder on any static server (GitHub Pages, S3); suite expansion
+  loads fragments over http, so not from `file://`. Same privacy note as the static report.
 - **Store** — `store` in `fhirtone.config.ts` or `--store`: `files` (default, `.fhirtone/reports/`),
   `sqlite:<file>`, `postgres://…`, or a list. `fhirtone copy --from … --to …` moves history.
 

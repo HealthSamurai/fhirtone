@@ -57,7 +57,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
         }));
         if (!su.cases.length) return tests(plan, status, 34);
         const shown = new Set(opts.cases ?? []);
-        const href = (ids: Set<string>) => `/matrix/${encodeURIComponent(su.id)}?open=1${ids.size ? "&cases=" + [...ids].map(encodeURIComponent).join(",") : ""}`;
+        const href = (ids: Set<string>) => `/matrix/${encodeURIComponent(su.id)}?open=1${ids.size ? "&cases=" + [...ids].sort().map(encodeURIComponent).join(",") : ""}`;
         const out: string[] = [];
         for (const k of su.cases) {
             const mine = plan.filter(t => t.id.startsWith(k.id + "/"));
