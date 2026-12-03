@@ -30,23 +30,11 @@ For example, the R4 transaction case (`fhir-r4#transaction`, 18 tests) on six se
 | Medplum 5.2.17 | 9 | 8 | 1 |
 | sof-js (SQL on FHIR, no REST API) | 0 | 0 | 18 |
 
-## Generators: suite, case, server
+**Contents:** [1. Run tests](#1-run-tests) · [2. Write tests](#2-write-tests) · [3. Add a server](#3-add-a-server) ·
+[What is inside](#what-is-inside) · [Install](#install) · [Architecture](#architecture) ·
+[Use with coding agents](#use-with-coding-agents)
 
-Every piece starts from a generated file you then edit — no forms, no registration step:
-
-```sh
-fhirtone new suite my-ig --spec http://hl7.org/fhir/R4 --spec-version 4.0.1   # suites/my-ig/: package.json, cases/, README
-fhirtone new case my-ig patient-read                                          # suites/my-ig/cases/patient-read.ts, listed in package.json
-fhirtone new server my-fhir --title "My FHIR"                                 # servers/my-fhir/server.ts, attaches via MY_FHIR_URL
-MY_FHIR_URL=http://localhost:8080/fhir fhirtone run my-ig --server my-fhir
-```
-
-The new case has one read-only test and a commented example that writes data. Inside a test, `ctx.gen` builds
-test resources: `ctx.gen.patient({ birthDate: "2000-01-01" })` returns a valid Patient with unique names, your fields
-override the defaults (all generators: [docs/testsuite.md#generators](docs/testsuite.md#generators)). The new server
-is an attachable adapter; turn it into a managed one (Docker Compose) as described in [docs/server.md](docs/server.md).
-
-## First run
+## 1. Run tests
 
 Needs Docker and the `fhirtone` command — a single binary from
 [Releases](https://github.com/HealthSamurai/fhirtone/releases) (other ways in [Install](#install)):
@@ -91,11 +79,44 @@ sudo mv fhirtone /usr/local/bin/      # linux-x64, linux-arm64, darwin-x64 and w
 > HAPI_URL=http://localhost:8080/fhir fhirtone run fhir-r4#crud --server hapi
 > ```
 
-## Write a suite: a rule, a link, a test
+### Read results
 
-A suite is `package.json` (which spec or IG it tests) plus `cases/`, one file per case.
-`fhirtone new suite my-ig --spec http://hl7.org/fhir/R4 --spec-version 4.0.1` and `fhirtone new case my-ig basics`
-create both. Each test names the rule it checks and the server features it needs:
+Every run records test outcomes and available failure messages. Native tests retain up to 200 HTTP
+exchanges each, including fixture calls (known credential headers masked). Each result is tied to the suite's git sha and the server's name and version.
+
+- **UI** — `fhirtone ui`. Spec coverage across servers, a card per server (failures, unsupported
+  features, history), and a page per test with its code and HTTP evidence. It can also start runs;
+  keep it on loopback.
+- **Static report** — `fhirtone report <run-id|latest> --out report.html`: one HTML file, works
+  offline. Failure bodies are cut to 4 KB and known credentials masked, but clinical data is not
+  removed — review before sharing.
+- **Results site** (`web/`, new matrix UI) — `bun web/main.ts` serves it live at
+  http://127.0.0.1:4791 from the configured store; `bun run site` (`bun web/export.ts --out site`)
+  writes the same pages as static files: matrix, every expanded suite and case, every
+  suite × server page. Host the folder on any static server (GitHub Pages, S3); suite expansion
+  loads fragments over http, so not from `file://`. Same privacy note as the static report.
+- **Store** — `store` in `fhirtone.config.ts` or `--store`: `files` (default, `.fhirtone/reports/`),
+  `sqlite:<file>`, `postgres://…`, or a list. `fhirtone copy --from … --to …` moves history.
+
+From the command line: `fhirtone runs` (recent runs), `fhirtone results` (outcomes of the last run),
+`fhirtone show <suite#test> --server <id>` (one test with its HTTP evidence; `--previous` compares with the run
+before). To find tests first: `fhirtone suites [text | suite | suite#case]`.
+
+## 2. Write tests
+
+A suite is `package.json` (which spec or IG it tests) plus `cases/`, one file per case. Generate both, then edit:
+
+```sh
+fhirtone new suite my-ig --spec http://hl7.org/fhir/R4 --spec-version 4.0.1   # suites/my-ig/: package.json, cases/, README
+fhirtone new case my-ig basics                                                # suites/my-ig/cases/basics.ts, listed in package.json
+fhirtone plan my-ig                                                           # tests, features and fixtures — no server
+fhirtone run my-ig --server hapi,candle
+```
+
+`suites/my-ig/package.json` holds the npm name, version, description and keywords. Its `fhirtone` key holds the title, spec and case order. Each native `cases/<id>.ts` file exports a `defineCase` object with a title and tests. A case's optional `spec` string resolves against `fhirtone.spec.canonical`. For example:
+
+The new case has one read-only test and a commented example that writes data. Each test names the rule it checks
+and the server features it needs:
 
 ```ts
 // suites/my-ig/cases/basics.ts
@@ -117,19 +138,49 @@ export default defineCase({
 });
 ```
 
-```sh
-fhirtone plan my-ig                     # tests, features and fixtures — no server
-fhirtone run my-ig --server hapi,candle
-```
+**Test data.** Inside a test, `ctx.gen` builds resources: `ctx.gen.patient({ birthDate: "2000-01-01" })` returns a
+Patient with a unique name; the fields you pass replace the defaults. `observation`, `encounter`, `organization`,
+`practitioner`, `resource(type, fields)` and `transaction(resources)` work the same way — all of them with their
+defaults: [docs/testsuite.md#generators](docs/testsuite.md#generators).
 
-Suites outside this repo are listed in `sources` (`[".", "git+https://…"]`) or a [registry](registry/README.md).
-Details: [Writing a suite](#writing-a-suite), [package format](docs/suite-package.md),
-[tests and fixtures](docs/testsuite.md), [matchers](docs/match.md).
+Use `fhirtone plan fhir-r4#search` for a whole case or `fhirtone run fhir-r4#crud/read --server hapi` for one test. Results roll up to one cell per suite × server. See the [package format](docs/suite-package.md), [native test and fixture reference](docs/testsuite.md) and [matcher reference](docs/match.md).
 
-## Add a server
+Suites outside this repo are listed in `sources` (`[".", "git+https://…"]`), installed as npm packages or found
+through a [registry](registry/README.md) — see [Suites and servers in other repos](#suites-and-servers-in-other-repos).
+
+## 3. Add a server
 
 A server is `servers/<id>/server.ts`, a class with `start`, `stop` and `fetch` (plus optional fast `import` and
-`truncate`). See [Adding a server](#adding-a-server) and the [server reference](docs/server.md).
+`truncate`). Generate an adapter that attaches to a running server, then check it:
+
+```sh
+fhirtone new server my-fhir --title "My FHIR"     # servers/my-fhir/server.ts + README, base from MY_FHIR_URL
+export MY_FHIR_URL=http://localhost:8080/fhir
+fhirtone caps --against my-fhir                   # what its CapabilityStatement supports
+fhirtone repl --server my-fhir 'metadata Patient' 'search Patient'
+fhirtone run smoke --server my-fhir
+```
+
+The class looks like this; to make it **managed** (fhirtone starts and removes it), start Docker Compose in
+`start` on the given port:
+
+```ts
+import { FHIRServer, resolve, type StartOpts } from "fhirtone";
+
+export default class MyServer extends FHIRServer {
+  title = "My FHIR server";
+  base = process.env.MY_URL ?? "";
+  async start(o: StartOpts) { /* if no MY_URL: start Compose on o.port and set this.base */ }
+  async stop() { /* down -v only if this adapter started Compose */ }
+  fetch(input: RequestInfo | URL, init?: RequestInit) {
+    return fetch(resolve(this.base, input), init);         // add auth here
+  }
+  // Optional: override import(files) or truncate(types?) for faster setup.
+}
+```
+
+The [server reference](docs/server.md) covers the contract, attach vs managed lifecycle, auth, a complete
+walkthrough and an offline check with a mock server. See each adapter's README under [servers/](servers).
 
 ## What is inside
 
@@ -183,7 +234,6 @@ bun run build                # optional: dist/fhirtone, a binary for this machin
 Servers that fhirtone starts itself need Docker. To test a server that is already running, set its URL
 (`HAPI_URL`, `AIDBOX_URL`, …) instead.
 
-
 ## Architecture
 
 A run plans the selected tests **once, before any server starts**. Then it takes one server at a time.
@@ -217,78 +267,6 @@ cells from different runs as one run.
 | `frameworks/native.ts`, `caps.ts` | Check features, prepare fixtures, run native tests, classify results and clean up. |
 | `server.ts`, `http.ts` | FHIR interaction methods and fetch recording with bounded bodies and masked credential headers. |
 | `store/`, `ui/` | Store runs and cells; project them into UI pages and standalone HTML reports. |
-
-## Writing a suite
-
-Use `fhirtone new suite` to create the package and `fhirtone new case` to add its first case:
-
-```sh
-fhirtone new suite my-suite --title "My suite"
-fhirtone new case my-suite basics
-fhirtone plan my-suite#basics/metadata
-```
-
-`suites/my-suite/package.json` holds the npm name, version, description and keywords. Its `fhirtone` key holds the title, spec and case order. Each native `cases/<id>.ts` file exports a `defineCase` object with a title and tests. A case's optional `spec` string resolves against `fhirtone.spec.canonical`. For example:
-
-```ts
-// suites/my-suite/cases/basics.ts
-import { defineCase } from "fhirtone";
-
-export default defineCase({
-  title: "Server metadata",
-  tests: {
-    metadata: {
-      title: "returns a CapabilityStatement", readOnly: true,
-      async test(ctx) {
-        ctx.match(await ctx.server.fetch("metadata"), { status: 200, body: { resourceType: "CapabilityStatement" } });
-      },
-    },
-  },
-});
-```
-
-Use `fhirtone plan fhir-r4#search` for a whole case or `fhirtone run fhir-r4#crud/read --server hapi` for one test. Results roll up to one cell per suite × server. See the [package format](docs/suite-package.md), [native test and fixture reference](docs/testsuite.md) and [matcher reference](docs/match.md).
-
-## Adding a server
-
-A server is a class in `servers/<id>/server.ts`:
-
-```ts
-import { FHIRServer, resolve, type StartOpts } from "fhirtone";
-
-export default class MyServer extends FHIRServer {
-  title = "My FHIR server";
-  base = process.env.MY_URL ?? "";
-  async start(o: StartOpts) { /* if no MY_URL: start Compose on o.port and set this.base */ }
-  async stop() { /* down -v only if this adapter started Compose */ }
-  fetch(input: RequestInfo | URL, init?: RequestInit) {
-    return fetch(resolve(this.base, input), init);         // add auth here
-  }
-  // Optional: override import(files) or truncate(types?) for faster setup.
-}
-```
-
-The [server reference](docs/server.md) covers the contract, attach vs managed lifecycle, auth and a complete
-walkthrough. See each adapter's README under [servers/](servers) for its configuration.
-
-## Reports
-
-Every run records test outcomes and available failure messages. Native tests retain up to 200 HTTP
-exchanges each, including fixture calls (known credential headers masked). Each result is tied to the suite's git sha and the server's name and version.
-
-- **UI** — `fhirtone ui`. Spec coverage across servers, a card per server (failures, unsupported
-  features, history), and a page per test with its code and HTTP evidence. It can also start runs;
-  keep it on loopback.
-- **Static report** — `fhirtone report <run-id|latest> --out report.html`: one HTML file, works
-  offline. Failure bodies are cut to 4 KB and known credentials masked, but clinical data is not
-  removed — review before sharing.
-- **Results site** (`web/`, new matrix UI) — `bun web/main.ts` serves it live at
-  http://127.0.0.1:4791 from the configured store; `bun run site` (`bun web/export.ts --out site`)
-  writes the same pages as static files: matrix, every expanded suite and case, every
-  suite × server page. Host the folder on any static server (GitHub Pages, S3); suite expansion
-  loads fragments over http, so not from `file://`. Same privacy note as the static report.
-- **Store** — `store` in `fhirtone.config.ts` or `--store`: `files` (default, `.fhirtone/reports/`),
-  `sqlite:<file>`, `postgres://…`, or a list. `fhirtone copy --from … --to …` moves history.
 
 ## Suites and servers in other repos
 
