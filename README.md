@@ -10,6 +10,14 @@ running many independent suites against many FHIR servers.**
 - A **run** executes suites × servers and keeps every HTTP exchange, so the result is a matrix you can read rule by
   rule: which server breaks which rule, and the request and response that show it.
 
+**Code first.** Suites, tests, fixtures and server adapters are plain TypeScript files in git — no web forms, no
+database of test definitions. A suite is reviewed, versioned and published like any other package.
+
+**Agent native.** fhirtone is built to be driven by coding agents as well as people: the repo root is an agent
+skill ([SKILL.md](SKILL.md)), every command prints stable selectors you can paste into the next one, has `--json`
+output and meaningful exit codes, and the evidence (each HTTP exchange, the rule link) is there to check a
+failure without guessing. An agent can write a suite next to an IG, run it and explain the result.
+
 For example, the R4 transaction case (`fhir-r4#transaction`, 18 tests) on six servers, from
 [docs/server-runs.md](docs/server-runs.md#r4-transactions-and-batches):
 
