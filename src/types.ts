@@ -151,6 +151,8 @@ export interface PlannedTest {
   path: string[];        // describe titles
   title: string;
   anchors: string[];     // from "[exp-6]" in titles
+  /** Full URL of the rule: the test's (or its case's) spec resolved against the suite's spec.canonical. */
+  spec?: string;
   line?: number;
 }
 /** One cell of the matrix as the framework receives it. */
@@ -182,6 +184,8 @@ export interface Result {
   reason?: string;
   message?: string;
   anchors: string[];
+  /** Full URL of the rule the test checks (see PlannedTest.spec). */
+  spec?: string;
   ms: number;
   /** line of the test in its file (1-based) */
   line?: number;

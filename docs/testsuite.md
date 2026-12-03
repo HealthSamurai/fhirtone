@@ -36,7 +36,7 @@ export default defineCase({
 | Test field | Meaning |
 |---|---|
 | `title`, `test(ctx)` | Required description and sync/async check. Return normally to pass; a returned value is not passed to another test. |
-| `spec`, `tags` | Optional requirement reference (e.g. `http.html#trules`) and string labels. Report anchors come from **title**, not these fields: `[3.1.0.11.2]` or `[search-result]` (dotted number or hyphenated key). Multiple anchors are allowed. |
+| `spec`, `tags` | Optional requirement link (e.g. `http.html#trules`), resolved against `fhirtone.spec.canonical` (a case-level `spec` is the default); `fhirtone plan` prints it as `rule:` and every result stores the full URL as `spec`. `tags` are string labels. Report anchors come from **title**, not these fields: `[3.1.0.11.2]` or `[search-result]` (dotted number or hyphenated key); `[read]` is not an anchor. Multiple anchors are allowed. |
 | `features`, `fixtures` | Required capabilities and names of fixtures to prepare. Both optional. |
 | `data` | Shallow overlay on case `data`: a same-named test field replaces the whole case field. Fixture setup sees only case data. |
 | `after` | Array of local test keys from the same case to execute first, even if not selected for reporting. Order only: a predecessor's failure does not block the test. |

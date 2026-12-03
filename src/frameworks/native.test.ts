@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { nativeFramework } from './native';
+import { nativeFramework, specUrl } from './native';
+import { anchorsOf } from '../junit';
 import { FHIRServer } from '../server';
 
 class Stub extends FHIRServer {
@@ -143,4 +144,17 @@ test('native match failure reports every path, with the mismatch count', async (
   expect(result.message?.split('\n').slice(0, 3)).toEqual([
     'match: 2 mismatches', '  status: expected 200, got 201', '  body.id: expected is.Id, got 7',
   ]);
+});
+
+test('a rule link and a title anchor are separate: spec resolves against the canonical, anchors come from [..] in the title', () => {
+  const suite = { spec: { canonical: 'http://hl7.org/fhir/R4', version: '4.0.1' } };
+  expect(specUrl(suite, 'http.html#read')).toBe('http://hl7.org/fhir/R4/http.html#read');
+  expect(specUrl(suite, undefined, 'search.html')).toBe('http://hl7.org/fhir/R4/search.html');            // case-level spec
+  expect(specUrl(suite, 'https://build.fhir.org/ig/x/y/z.html#a')).toBe('https://build.fhir.org/ig/x/y/z.html#a');
+  expect(specUrl({}, 'http.html#read')).toBe('http.html#read');
+  expect(specUrl(suite)).toBeUndefined();
+  // Anchors are section numbers or hyphenated requirement ids; a bare word is a title, not an anchor.
+  expect(anchorsOf('[3.1.0.2] read of an unknown id returns 404')).toEqual(['3.1.0.2']);
+  expect(anchorsOf('[exp-6] export') ).toEqual(['exp-6']);
+  expect(anchorsOf('[read] unknown id')).toEqual([]);
 });

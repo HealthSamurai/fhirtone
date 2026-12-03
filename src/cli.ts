@@ -3,10 +3,9 @@
 //
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { COMPILED } from "./self";
 import { registerSdk } from "./sdk-module";
 
-if (COMPILED) registerSdk();
+registerSdk(); // "fhirtone" in suites and servers = this SDK, even before node_modules/fhirtone exists
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
@@ -145,6 +144,7 @@ if (cmd === "plan" || cmd === "caps") {
       const w = Math.max(...tests.map(t => t.id.length));
       for (const t of tests) {
         console.log(`${t.id.padEnd(w)}  ${t.title}${t.readOnly ? "  (read-only)" : ""}`);
+        if (t.spec) console.log(`${"".padEnd(w)}  rule: ${t.spec}`);
         if (t.features.length) console.log(`${"".padEnd(w)}  features: ${t.features.join(", ")}`);
         for (const f of t.fixtures) console.log(`${"".padEnd(w)}  fixture ${f.key} (${f.steps.join(", ") || "empty"})${f.features.length ? " features: " + f.features.join(", ") : ""}`);
       }

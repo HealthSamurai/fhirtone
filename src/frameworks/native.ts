@@ -49,6 +49,16 @@ function lineOf(text: string, id: string): number | undefined {
   return i >= 0 ? i + 1 : undefined;
 }
 
+/** Full URL of the rule a test checks: its spec (or its case's), resolved against the suite's spec.canonical.
+ *  "http.html#read" + "http://hl7.org/fhir/R4" → "http://hl7.org/fhir/R4/http.html#read"; full URLs stay as they are. */
+export function specUrl(suite: Pick<Suite, "spec">, test?: string, unit?: TestSuite["spec"]): string | undefined {
+  const own = test ?? (typeof unit === "string" ? unit : undefined);
+  if (!own) return undefined;
+  if (/^[a-z][\w+.-]*:/i.test(own)) return own;
+  const base = suite.spec?.canonical;
+  return base ? new URL(own, base.endsWith("/") ? base : base + "/").href : own;
+}
+
 /** Is this test selected by suite.only? "date" selects "date" and "date.eq-date"; "crud" selects "crud/read". */
 export const selected = (only: string[] | undefined, id: string) => !only?.length || only.some(o => id === o || id.startsWith(o + ".") || id.startsWith(o + "/"));
 
@@ -61,7 +71,7 @@ export const nativeFramework: Framework = {
     return (await load(suite)).flatMap(({ case: c, prefix, def, file, text }) => {
       const rel = relative(suite.dir, file);
       return flatten(def.tests).filter(f => selected(suite.only, prefix + f.id))
-        .map(f => ({ id: prefix + f.id, ...(c ? { case: c } : {}), file: rel, path: [], title: f.def.title, anchors: anchorsOf(f.def.title), line: lineOf(text, f.id) }));
+        .map(f => ({ id: prefix + f.id, ...(c ? { case: c } : {}), file: rel, path: [], title: f.def.title, anchors: anchorsOf(f.def.title), spec: specUrl(suite, f.def.spec, def.spec), line: lineOf(text, f.id) }));
     });
   },
 
@@ -237,7 +247,7 @@ async function runUnit(cell: Cell, { prefix, def, text }: Unit): Promise<Result[
         const r: Result = {
           suite: cell.suite.id, server: cell.server.id, test: prefix + id, status: out.status, reason: out.reason,
           message: [out.message, ...notes].filter(Boolean).join("\n") || undefined,
-          anchors: anchorsOf(t.def.title), ms: Math.round(performance.now() - t0), line: lineOf(text, id), exchanges: ex,
+          anchors: anchorsOf(t.def.title), spec: specUrl(cell.suite, t.def.spec, def.spec), ms: Math.round(performance.now() - t0), line: lineOf(text, id), exchanges: ex,
         };
         results.push(r);
         cell.onTest?.({ status: out.status, name: t.def.title, ms: r.ms });
