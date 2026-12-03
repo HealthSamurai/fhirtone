@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, existsSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { newCase, newSuite, suitesRoot } from "./new";
@@ -24,6 +24,7 @@ test("new suite writes a package.json with the fhirtone key; new case adds a fil
 });
 
 test("the generated case loads through the fhirtone sdk", async () => {
+  mkdirSync(join(import.meta.dir, "..", ".fhirtone"), { recursive: true });
   const repo = mkdtempSync(join(import.meta.dir, "..", ".fhirtone", "ft-new-tc-"));
   const dir = join(suitesRoot(repo), "s1");
   newSuite({ root: suitesRoot(repo), id: "s1" });
