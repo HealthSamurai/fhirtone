@@ -26,25 +26,23 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
         const d = a === null || b === null ? (a === b ? 0 : a === null ? -100 : 100) : a - b;
         if (!d) return "";
         const up = d > 0;
-        return ` <span title="previous run: ${b === null ? "n/s" : b + "%"}" class="ml-1 align-middle text-xs font-semibold ${up ? "text-success" : "text-error"}">${up ? "▲" : "▼"}${a === null || b === null ? "" : Math.abs(d)}</span>`;
+        return ` <span title="previous run: ${b === null ? "n/s" : b + "%"}" class="ml-1 ${up ? "text-success" : "text-error"}">${up ? "▲" : "▼"}${a === null || b === null ? "" : Math.abs(d)}</span>`;
     };
     const cell = (sv: string) => {
         const c = M.latest[su.id]?.[sv], k = tally(c);
-        const body = `<div class="text-base font-semibold">${k.rate === null ? (c ? "n/s" : "—") : k.rate + "%"}${trend(c, M.prev[su.id]?.[sv])}</div>
-      <div class="truncate whitespace-nowrap text-[11px] text-subtle">${c ? `${k.pass}✓ ${k.fail ? k.fail + "✗ " : ""}${k.na ? k.na + " n/s" : ""}` : "not run"}</div>`;
+        const body = `<div class="font-medium">${k.rate === null ? (c ? "n/s" : "—") : k.rate + "%"}${trend(c, M.prev[su.id]?.[sv])}</div>
+      <div class="truncate whitespace-nowrap text-subtle">${c ? `${k.pass}✓ ${k.fail ? k.fail + "✗ " : ""}${k.na ? k.na + " n/s" : ""}` : "not run"}</div>`;
         return `<td class="p-1">${c
-            ? `<a href="/cell/${encodeURIComponent(su.id)}/${encodeURIComponent(sv)}" class="flex h-12 flex-col justify-center rounded-md px-1 text-center hover:bg-base-200 ${tone(k.rate)}">${body}</a>`
-            : `<div class="flex h-12 flex-col justify-center px-1 text-center ${tone(null)}">${body}</div>`}</td>`;
+            ? `<a href="/cell/${encodeURIComponent(su.id)}/${encodeURIComponent(sv)}" class="flex h-14 flex-col justify-center px-1 text-center hover:underline ${tone(k.rate)}">${body}</a>`
+            : `<div class="flex h-14 flex-col justify-center px-1 text-center ${tone(null)}">${body}</div>`}</td>`;
     };
     const open = !!opts.open;
     const n = (x: number, w: string) => `${x} ${w}${x === 1 ? "" : "s"}`;
-    const row = `<tr class="border-t border-base-300">
-    <td class="py-2 pl-6 pr-3"><div class="flex items-start gap-2"><div class="min-w-0 flex-1">
-      <div class="flex items-baseline gap-1.5"><span class="font-semibold">${esc(su.title)}</span>${su.version ? `<span class="text-xs text-subtle">v${esc(su.version)}</span>` : ""}</div>
-      ${su.about ? `<div class="text-xs text-subtle">${esc(su.about)}</div>` : ""}
-      <div class="text-[11px] text-subtle">${n(su.tests, "test")} · ${esc(su.ran)}</div></div>
-      <button class="mt-0.5 grid size-7 shrink-0 cursor-pointer place-items-center rounded-md border border-base-300 text-subtle hover:bg-base-200 ${open ? "bg-base-200" : ""}" title="${open ? "Collapse" : "Expand"} tests"
-        hx-get="/matrix/${encodeURIComponent(su.id)}?open=${open ? 0 : 1}" hx-target="closest tbody" hx-swap="outerHTML"><svg class="size-4 transition ${open ? "rotate-180" : ""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button></div></td>
+    const row = `<tr class="border-t border-base-200">
+    <td class="py-0 pl-3 pr-3"><button class="flex h-14 w-full min-w-0 cursor-pointer items-center gap-2 text-left" title="${open ? "Collapse" : "Expand"} tests"
+      hx-get="/matrix/${encodeURIComponent(su.id)}?open=${open ? 0 : 1}" hx-target="closest tbody" hx-swap="outerHTML"><svg class="size-3.5 shrink-0 text-subtle transition ${open ? "" : "-rotate-90"}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+      <span class="min-w-0 flex-1"><span class="block truncate"><span class="font-medium">${esc(su.title)}</span>${su.version ? ` <span class="text-subtle">v${esc(su.version)}</span>` : ""}</span>
+      <span class="block truncate text-subtle" title="${esc(su.about ?? "")}">${n(su.tests, "test")} · ${esc(su.ran)}${su.about ? " · " + esc(su.about) : ""}</span></span></button></td>
     ${M.servers.map(s => cell(s.id)).join("")}</tr>`;
     return `<tbody data-suite="${esc(su.id)}">${row}${open ? await inside() : ""}</tbody>`;
 
@@ -71,12 +69,12 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
                 let any = false;
                 for (const t of mine) { const st = status[t.id]?.[s.id]; if (st) { any = true; counts[st] = (counts[st] ?? 0) + 1; } }
                 const k2 = ctx.fns.ft.tally({ counts: any ? counts : undefined });
-                return `<td class="p-1"><div class="truncate whitespace-nowrap px-1 text-center text-xs ${tone(any ? k2.rate : null)}">${!any ? "—" : k2.rate === null ? `<span class="font-semibold">n/s</span>` : `<span class="font-semibold">${k2.rate}%</span> <span class="text-subtle">${k2.pass}✓${k2.fail ? " " + k2.fail + "✗" : ""}</span>`}</div></td>`;
+                return `<td class="p-1"><div class="truncate whitespace-nowrap px-1 text-center ${tone(any ? k2.rate : null)}">${!any ? "—" : k2.rate === null ? `n/s` : `<span class="font-medium">${k2.rate}%</span> <span class="text-subtle">${k2.pass}✓${k2.fail ? " " + k2.fail + "✗" : ""}</span>`}</div></td>`;
             }).join("");
-            out.push(`<tr class="border-t border-base-200 bg-base-100">
-    <td class="py-1.5 pl-10 pr-3"><button class="flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 text-left" title="${isOpen ? "Hide" : "Show"} tests"
+            out.push(`<tr class="border-t border-base-200">
+    <td class="py-0 pl-10 pr-3"><button class="flex h-10 w-full min-w-0 cursor-pointer items-center gap-2 text-left" title="${isOpen ? "Hide" : "Show"} tests"
       hx-get="${href(next)}" hx-target="closest tbody" hx-swap="outerHTML"><svg class="size-3.5 shrink-0 text-subtle transition ${isOpen ? "" : "-rotate-90"}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
-      <span class="truncate font-medium" title="${esc(k.title)}">${esc(k.title)}</span><span class="shrink-0 font-mono text-[11px] text-subtle">${esc(k.id)}</span><span class="ml-auto shrink-0 text-[11px] text-subtle">${n(k.tests, "test")}</span></button></td>
+      <span class="truncate" title="${esc(k.title)}">${esc(k.title)}</span><span class="ml-auto shrink-0 text-subtle">${n(k.tests, "test")}</span></button></td>
     ${cells}</tr>`);
             if (isOpen) out.push(tests(mine, status, 58));
         }
@@ -85,9 +83,9 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
 
     function tests(plan: { id: string; title: string }[], status: Record<string, Record<string, string>>, indent: number): string {
         const mark: Record<string, string> = {
-            pass: `<span class="text-lg font-bold text-success" title="pass">✓</span>`,
-            fail: `<span class="text-lg font-bold text-error" title="fail">✗</span>`,
-            error: `<span class="font-bold text-error" title="error">!</span>`,
+            pass: `<span class="text-success" title="pass">✓</span>`,
+            fail: `<span class="text-error" title="fail">✗</span>`,
+            error: `<span class="text-error" title="error">!</span>`,
             unsupported: `<span class="text-subtle" title="not applicable">–</span>`,
             skip: `<span class="text-subtle" title="skipped">–</span>`,
         };
@@ -95,8 +93,8 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
             const m = /^((?:\[[^\]]+\]\s*)+)(.*)$/.exec(t.title);
             const section = m ? [...m[1]!.matchAll(/\[([^\]]+)\]/g)].map(x => x[1]).join(" ") : "";
             const title = m ? m[2] : t.title;
-            return `<tr class="border-t border-base-200 bg-base-100">
-    <td class="py-0 pr-3" style="padding-left:${indent}px"><div class="border-l-2 border-base-300 py-2 pl-4">${section ? `<span class="mr-1.5 font-mono text-xs text-subtle">${esc(section)}</span>` : ""}${esc(title)}</div></td>
+            return `<tr class="border-t border-base-200">
+    <td class="py-0 pr-3" style="padding-left:${indent}px"><div class="border-l-2 border-base-300 py-2 pl-4">${section ? `<span class="mr-1.5 text-subtle">${esc(section)}</span>` : ""}${esc(title)}</div></td>
     ${M.servers.map(s => {
         const st = status[t.id]?.[s.id];
         const inner = st ? mark[st] ?? esc(st) : `<span class="text-subtle">·</span>`;
