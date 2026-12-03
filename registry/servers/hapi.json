@@ -1,5 +1,5 @@
 {
-  "repo": "git+file:///Users/niquola/fhirtone",
+  "repo": "git+https://github.com/HealthSamurai/fhirtone",
   "ref": "main",
   "title": "HAPI FHIR JPA 8.8.0",
   "owner": "fhirtone",
