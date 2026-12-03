@@ -1,4 +1,6 @@
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
+
+setDefaultTimeout(30_000); // each test spawns the CLI several times
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -57,12 +59,24 @@ test("a failed command exits 1 and still stops; writes and unknown commands are 
   expect(r.log.at(-1)).toBe("stop");
 });
 
+test("interactive prompt: a failed command keeps the session going but the exit code is 1; plain EOF ends it", async () => {
+  for (const input of ["read Patient/missing\nread Patient/1\nexit\n", "read Patient/missing\n"]) {
+    writeFileSync(join(dir, "log"), "");
+    const p = Bun.spawn([process.execPath, join(import.meta.dir, "cli.ts"), "repl", "--server", "fake"], { cwd: dir, stdin: new Blob([input]), stdout: "pipe", stderr: "pipe" });
+    const [code, out] = await Promise.all([p.exited, new Response(p.stdout).text()]);
+    expect(code).toBe(1);
+    expect(out).toContain("GET /Patient/missing → 404");
+    if (input.includes("Patient/1")) expect(out).toContain("GET /Patient/1 → 200");
+    expect(log().filter(Boolean).at(-1)).toBe("stop");
+  }
+});
+
 test("interactive prompt reads commands from stdin until exit", async () => {
   writeFileSync(join(dir, "log"), "");
   const p = Bun.spawn([process.execPath, join(import.meta.dir, "cli.ts"), "repl", "--server", "fake"], { cwd: dir, stdin: new Blob(["read Patient/1\nexit\n"]), stdout: "pipe", stderr: "pipe" });
   const [code, out] = await Promise.all([p.exited, new Response(p.stdout).text()]);
   expect(code).toBe(0);
-  expect(out).toContain("fake> GET /Patient/1 → 200");
+  expect(out).toContain("GET /Patient/1 → 200");
   expect(log().filter(Boolean).at(-1)).toBe("stop");
 });
 

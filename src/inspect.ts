@@ -116,3 +116,41 @@ export const testText = (v: TestView) => [
     ...(e.resBody ? [`    response body:\n${indent(e.resBody)}`] : []),
   ]),
 ].join("\n");
+
+/**
+ * The same test on the same server in the newest finished run before `run` that has a result for it.
+ * Only what was recorded is compared: status, versions, message/reason and the HTTP lines — no old assertions are
+ * reconstructed. `null` = no earlier record.
+ */
+export async function previousDetail(store: Store, run: RunData & { id: string }, q: { suite: string; test: string; server: string }): Promise<TestView | null> {
+  const runs = await store.listRuns();
+  const at = runs.findIndex(r => r.id === run.id);
+  const startedAt = String(run.info.startedAt);
+  for (const r of runs.slice(at + 1)) {
+    if (r.info.status === "running" || String(r.info.startedAt) > startedAt) continue;
+    const data = await store.getRun(r.id);
+    if (!data?.results.some(x => x.suite === q.suite && x.server === q.server && x.test === q.test)) continue;
+    return testDetail({ ...data, id: r.id }, q);
+  }
+  return null;
+}
+
+const httpLine = (e: TestView["exchanges"][number]) => `${e.method} ${path(e.url)} → ${e.status ?? e.error ?? "no response"}`;
+const firstLine = (v: TestView) => (v.reason ?? v.message?.split("\n").filter(l => l.trim() && !/^\s+at /.test(l)).slice(0, 2).map(l => l.trim()).join(" · ")) || "—";
+
+/** Two records of one test side by side: what changed and what stayed. */
+export function compareText(now: TestView, prev: TestView | null): string {
+  if (!prev) return `previous: no earlier finished run has ${now.suite}#${now.test} on ${now.server}`;
+  const row = (k: string, a: string, b: string) => `  ${k.padEnd(8)} ${a === b ? `${a}  (same)` : `${b}  →  ${a}`}`;
+  // HTTP lines with ids/hosts as recorded; the same request in both runs usually has different generated ids
+  const http = (v: TestView) => v.exchanges.map(httpLine).map(l => l.replace(/\/[0-9a-f-]{8,}(?=[/?\s]|$)/gi, "/<id>"));
+  const a = http(now), b = http(prev);
+  return [`previous: run ${prev.run}   (changed fields read: before  →  now)`,
+    row("status", now.status, prev.status),
+    row("suite", `v${now.suiteVersion ?? "?"}`, `v${prev.suiteVersion ?? "?"}`),
+    row("server", now.serverVersion ?? "?", prev.serverVersion ?? "?"),
+    row("why", firstLine(now), firstLine(prev)),
+    `  http     ${a.join(" | ") === b.join(" | ") ? `same ${a.length} request${a.length === 1 ? "" : "s"}` : "changed"} (method, path, status only; ids masked; bodies and headers not compared)`,
+    ...(a.join(" | ") === b.join(" | ") ? [] : [...b.map(l => `    before  ${l}`), ...(a.length ? a.map(l => `    now     ${l}`) : ["    now     none (the test made no requests)"])]),
+  ].join("\n");
+}

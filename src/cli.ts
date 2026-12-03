@@ -57,16 +57,18 @@ const INSPECT_HELP = `read stored runs (no server is started, nothing is written
   fhirtone runs [--limit 20]                       saved runs, newest first: id, status, suites × servers, counts
   fhirtone results [run-id|latest] [--server a,b] [--status fail,error] [--suite s]
                                                    one line per test: status, server, suite#test, reason or message
-  fhirtone show <suite#test> --server <id> [--run <run-id|latest>] [--body]
+  fhirtone show <suite#test> --server <id> [--run <run-id|latest>] [--body] [--previous]
                                                    one test on one server: status, message/reason, rule, suite and
                                                    server version, every HTTP call (method path → status);
-                                                   --body adds request/response headers and bodies
+                                                   --body adds request/response headers and bodies;
+                                                   --previous compares with the newest earlier finished run that
+                                                   has this test on this server (status, versions, why, HTTP)
   latest = the newest finished run; every answer names the real run id — pass it on to read the same run.
   --json prints the same data as JSON. Exit 0 = answered (an empty selection too), 2 = unknown run, suite,
   server, status or test.`;
 if (cmd === "runs" || cmd === "results" || cmd === "show") {
   if (bool("help") || bool("h")) { console.log(INSPECT_HELP); process.exit(0); }
-  const json = bool("json"), body = bool("body");
+  const json = bool("json"), body = bool("body"), previous = bool("previous");
   const list = (n: string) => flag(n)?.split(",").map(x => x.trim()).filter(Boolean);
   const limit = Number(flag("limit") ?? 20), server = list("server"), status = list("status"), suite = list("suite"), runFlag = flag("run");
   const cfgPath = resolve(flag("config") ?? "fhirtone.config.ts"), sFlag = flag("store");
@@ -82,9 +84,11 @@ if (cmd === "runs" || cmd === "results" || cmd === "show") {
       const v = I.selectResults(await I.pickRun(store, args[0] ?? runFlag), { server, status, suite }); print(v, I.resultsText(v));
     } else {
       const [ref] = args, at = ref?.indexOf("#") ?? -1;
-      if (args.length !== 1 || at < 1 || !server || server.length !== 1) throw new I.NotFound(`usage: fhirtone show <suite#test> --server <id> [--run <run-id|latest>] [--body]`);
-      const v = I.testDetail(await I.pickRun(store, runFlag), { suite: ref.slice(0, at), test: ref.slice(at + 1), server: server[0], bodies: body });
-      print(v, I.testText(v));
+      if (args.length !== 1 || at < 1 || !server || server.length !== 1) throw new I.NotFound(`usage: fhirtone show <suite#test> --server <id> [--run <run-id|latest>] [--body] [--previous]`);
+      const run = await I.pickRun(store, runFlag), q = { suite: ref.slice(0, at), test: ref.slice(at + 1), server: server[0] };
+      const v = I.testDetail(run, { ...q, bodies: body });
+      if (!previous) print(v, I.testText(v));
+      else { const p = await I.previousDetail(store, run, q); print({ ...v, previous: p }, `${I.testText(v)}\n\n${I.compareText(v, p)}`); }
     }
   } catch (e) {
     if (!(e instanceof I.NotFound)) throw e;
@@ -111,6 +115,7 @@ if (!["run", "ls", "copy", "plan", "caps", "report", "repl", "suites"].includes(
   fhirtone plan <suite[#test,…]>                  tests with their features and fixtures, no server
   fhirtone caps --against <server>                print the server CapabilityStatement
   fhirtone caps <suite> [--against <server>]      the suite as a CapabilityStatement; or each feature vs a server
+                                                  (yes = the test will run, not that it passes; exit 0 either way)
   fhirtone caps <suite> --coverage <cs.json|url>  requirements of a CapabilityStatement covered by the suite
   fhirtone copy --from <store> --to <store>       copy all runs between stores (files, sqlite:<file>, postgres://…)
   fhirtone --version

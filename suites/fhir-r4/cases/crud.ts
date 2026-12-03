@@ -71,6 +71,7 @@ export default defineCase({
 
     read: {
       title: "[3.1.0.2] read returns 200 and the same content",
+      spec: "http.html#read",
       features: ["interaction:Patient.read"],
       readOnly: true,
       fixtures: ["patient"],

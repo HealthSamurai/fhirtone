@@ -75,7 +75,17 @@ fhirtone show fhir-r4#crud/read --server hapi --run <run-id>          # status, 
 fhirtone show fhir-r4#crud/read --server hapi --run <run-id> --body   # + request/response headers and bodies
 ```
 
-Pass the run id printed by `results` to `show --run` to stay on one run. Exit 2 = unknown run, server, status or
+Pass the run id printed by `results` to `show --run` to stay on one run. `show … --previous` adds the same test
+on the same server in the newest earlier finished run that has it: status, suite/server versions, the
+message/reason and each run's HTTP lines side by side, or says there is no earlier record.
+
+What `exchanges` cover: the test's own requests and its fixtures' setup. **Cleanup is not in them** — the
+DELETEs of tracked writes run after the case and appear only as a `cleanup: deleted N of M` line in the run
+output (and in `.fhirtone/reports/<run-id>/events.ndjson`). So a missing DELETE in `show` is not a leak; check
+it on the server (`fhirtone repl --server <id> 'search Patient _count=5'` before and after) or in the adapter.
+
+`caps <suite> --against <server>` predicts only from `/metadata`: `yes` means the test will run, not that it
+passes; its exit code is 0 either way. Pass/fail comes from `run` and is read with `results`/`show`. Exit 2 = unknown run, server, status or
 test. These read **saved** results; `fhirtone repl` (below) asks a server **now**.
 
 ## Ask a server now: `fhirtone repl`

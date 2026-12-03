@@ -1,4 +1,6 @@
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
+
+setDefaultTimeout(30_000); // each test spawns the CLI several times
 import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -62,4 +64,30 @@ test("show prints status, why, rule, versions and HTTP; bodies only on request; 
   const j = JSON.parse((await cli("show", "s#read", "--server", "a", "--run", "r1", "--json")).out);
   expect(Object.keys(j.exchanges[0]).sort()).toEqual(["method", "ms", "note", "status", "url"]);
   expect((await cli("show", "s#nope", "--server", "a", "--run", "r1")).code).toBe(2);
+});
+
+test("show --previous compares with the newest earlier finished run that has the same test and server", async () => {
+  run("r0", "2025-12-31T00:00:00Z", "done", [
+    { suite: "s", server: "a", test: "read", status: "pass", anchors: [], ms: 1, exchanges: [{ method: "POST", url: "http://h/fhir/Patient", status: 201, ms: 1, note: "fixture p" }, { method: "GET", url: "http://h/fhir/Patient/0", status: 200, ms: 1 }] },
+  ]);
+  const r = await cli("show", "s#read", "--server", "a", "--run", "r1", "--previous");
+  expect(r.code).toBe(0);
+  expect(r.out).toContain("previous: run r0");
+  expect(r.out).toContain("status   pass  →  fail");
+  expect(r.out).toContain("why      —  →  match: 1 mismatch · status: expected 200, got 500");
+  expect(r.out).toContain("before  GET /fhir/Patient/0 → 200");
+  expect(r.out).toContain("now     GET /fhir/Patient/1 → 500");
+  expect((await cli("show", "s#read", "--server", "a", "--run", "r0", "--previous")).out).toContain("previous: no earlier finished run has s#read on a");
+  expect(JSON.parse((await cli("show", "s#read", "--server", "a", "--run", "r1", "--previous", "--json")).out).previous).toMatchObject({ run: "r0", status: "pass" });
+}, 30_000);
+
+test("--previous: same method/path/status with different bodies is reported as same requests, labelled as not comparing bodies", async () => {
+  const ex = (body: string) => [{ method: "GET", url: "http://h/fhir/Patient/aaaaaaaa-1111", status: 200, ms: 1, resBody: body }];
+  run("p1", "2026-02-01T00:00:00Z", "done", [{ suite: "s", server: "a", test: "read", status: "pass", anchors: [], ms: 1, exchanges: ex('{"name":"Old"}') }]);
+  run("p2", "2026-02-02T00:00:00Z", "done", [{ suite: "s", server: "a", test: "read", status: "pass", anchors: [], ms: 1, exchanges: ex('{"name":"New"}') }]);
+  const r = await cli("show", "s#read", "--server", "a", "--run", "p2", "--previous");
+  expect(r.out).toContain("previous: run p1");
+  expect(r.out).toContain("http     same 1 request (method, path, status only; ids masked; bodies and headers not compared)");
+  expect(r.out).not.toContain("Old");
+  expect(r.out).not.toContain("New");
 });

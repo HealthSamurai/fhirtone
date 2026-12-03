@@ -14,7 +14,8 @@ fhirtone runs / results / show.
   get <relative path>               any GET below the base, e.g. get Patient/1/_history
   help, exit
 With commands as arguments each one runs once and the server is released; without, an interactive prompt.
---json prints the response body as JSON. Exit 1 if a command failed (HTTP ≥ 400 or a network error).`;
+--json prints the response body as JSON. Exit 1 if any command failed (HTTP ≥ 400, a network error or a
+refused command) — with arguments and in the interactive prompt alike; the prompt keeps going after a failure.`;
 
 const indent = (s: string) => s.split("\n").map(l => "  " + l).join("\n");
 const pathOf = (url: string) => { try { const u = new URL(url); return u.pathname + u.search; } catch { return url; } };
@@ -92,12 +93,13 @@ export async function repl(server: FHIRServer, dir: string, commands: string[], 
     if (commands.length) {
       for (const c of commands) { const r = await replCommand(server, c, opts); if (r.text) console.log(r.text); failed ||= !r.ok; if (r.quit) break; }
     } else {
-      process.stdout.write(`${server.id}> `);
+      if (process.stdin.isTTY) process.stdout.write(`${server.id}> `);   // no prompt noise when commands are piped in
       for await (const line of console) {
         const r = await replCommand(server, line, opts);
         if (r.text) console.log(r.text);
+        failed ||= !r.ok;   // the session goes on; the exit code still reports that a command failed
         if (r.quit) break;
-        process.stdout.write(`${server.id}> `);
+        if (process.stdin.isTTY) process.stdout.write(`${server.id}> `);
       }
     }
   } finally {
