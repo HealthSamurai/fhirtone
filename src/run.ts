@@ -1,5 +1,6 @@
 // The runner: sources → suites × servers → framework.run per cell. Run, plan, cells and results go to a Store;
 // live progress (events.ndjson), scratch (work/) and matrix.html stay in <outDir>/<runId>/.
+import { VERSION } from "./version";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { makeHttp } from "./http";
@@ -40,7 +41,7 @@ export async function run(o: RunOpts) {
     if ((e as NodeJS.ErrnoException).code === "EEXIST") throw new Error(`run directory already exists: ${dir}`);
     throw e;
   }
-  const info: RunInfo = { runId, status: "running", startedAt: new Date().toISOString(), fhirtone: "0.0.1", suites: [], servers: [] };
+  const info: RunInfo = { runId, status: "running", startedAt: new Date().toISOString(), fhirtone: VERSION, suites: [], servers: [] };
   // Live progress for UIs: run.json is rewritten on every step, events.ndjson gets one line per event.
   const eventsFile = join(dir, "events.ndjson");
   writeFileSync(eventsFile, "");

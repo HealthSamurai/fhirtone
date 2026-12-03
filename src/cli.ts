@@ -19,6 +19,10 @@ const flag = (n: string) => {
   return value;
 };
 
+if (cmd === "--version" || cmd === "-v" || cmd === "version") {
+  console.log((await import("./version")).VERSION);
+  process.exit(0);
+}
 if (cmd === "new") {
   const { newSuite, newCase, suitesRoot } = await import("./new");
   const title = flag("title"), description = flag("description"), scope = flag("scope");
@@ -52,6 +56,7 @@ if (!["run", "ls", "copy", "plan", "caps", "report"].includes(cmd ?? "")) {
   fhirtone caps <suite> [--against <server>]      the suite as a CapabilityStatement; or each feature vs a server
   fhirtone caps <suite> --coverage <cs.json|url>  requirements of a CapabilityStatement covered by the suite
   fhirtone copy --from <store> --to <store>       copy all runs between stores (files, sqlite:<file>, postgres://…)
+  fhirtone --version
 options: --config fhirtone.config.ts  --out dir  --store <spec>  --registry <git url or path>  --run-id <id>`);
   process.exit(!cmd || cmd === "--help" || cmd === "-h" || cmd === "help" ? 0 : 1);
 }
