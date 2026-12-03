@@ -57,7 +57,7 @@ bun run build                # optional: dist/fhirtone, a binary for this machin
 fhirtone ls                                   # suites and servers from the configured sources
 fhirtone suites transaction                   # find tests by text, suite or suite#case
 fhirtone plan fhir-r4#crud                    # tests, features and fixtures — no server needed
-fhirtone run smoke --server hapi,candle       # run suites × servers, results go to the store
+fhirtone run fhir-r4#crud --server hapi,candle # run suites × servers, results go to the store
 fhirtone results latest --status fail         # outcomes of the last run, one per line
 fhirtone show fhir-r4#crud/read --server hapi # one test with its HTTP exchanges (--previous: diff with the run before)
 fhirtone runs                                 # recent runs
@@ -74,24 +74,24 @@ Needs Docker for servers that fhirtone starts itself (or set a server's URL, see
 
    ```sh
    fhirtone init try-fhirtone && cd try-fhirtone
-   fhirtone suites                        # the available suites: smoke, fhir-r4, sql-on-fhir, …
-   fhirtone plan smoke                    # the tests of one suite, without any server
+   fhirtone suites                        # the available suites: fhir-r4, sql-on-fhir, …
+   fhirtone plan fhir-r4#crud             # the tests of one case, without any server
    ```
 
-   `smoke` is the smallest suite (3 tests): the server answers `/metadata` and keeps imported resources
-   readable by their ids. Use it to check that a server and the setup work; then run real suites like `fhir-r4`.
+   Commands take test selectors: `fhir-r4` is a suite (the tests of one spec), `fhir-r4#crud` one case in it,
+   `fhir-r4#crud/read` one test. `fhirtone suites fhir-r4` lists the cases.
 
 2. **Run a suite on a disposable server** — `fhirtone run <suite> --server <server>`. Here fhirtone starts HAPI in
-   Docker, runs the `smoke` suite on it, and removes it:
+   Docker, runs the CRUD case of `fhir-r4` on it, and removes it:
 
    ```sh
-   fhirtone run smoke --server hapi
+   fhirtone run fhir-r4#crud --server hapi
    ```
 
-3. **More suites, more servers.** `suite#case` takes one case of a suite; each server is a column in the result:
+3. **More tests, more servers.** Several selectors at once; each server is a column in the result:
 
    ```sh
-   fhirtone run smoke fhir-r4#transaction --server hapi,candle
+   fhirtone run fhir-r4#crud fhir-r4#transaction --server hapi,candle
    ```
 
 4. **Read the result** in `fhirtone ui` (see [Read results](#read-results)).
@@ -176,7 +176,7 @@ fhirtone new server my-fhir --title "My FHIR"     # servers/my-fhir/server.ts + 
 export MY_FHIR_URL=http://localhost:8080/fhir
 fhirtone caps --against my-fhir                   # what its CapabilityStatement supports
 fhirtone repl --server my-fhir 'metadata Patient' 'search Patient'
-fhirtone run smoke --server my-fhir
+fhirtone run fhir-r4#crud --server my-fhir
 ```
 
 The class looks like this; to make it **managed** (fhirtone starts and removes it), start Docker Compose in

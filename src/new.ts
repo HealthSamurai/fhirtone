@@ -185,7 +185,7 @@ export function initProject(o: InitOpts): string[] {
   if (!existsSync(join(o.dir, "README.md"))) files["README.md"] =
     `# FHIR tests\n\n` +
     "```sh\nfhirtone suites                      # suites from the sources\n" +
-    "fhirtone run smoke --server hapi     # needs Docker; or set HAPI_URL for a running server\n" +
+    "fhirtone run fhir-r4#crud --server hapi   # suite#case; needs Docker, or set HAPI_URL for a running server\n" +
     "fhirtone ui                          # results\n" +
     "fhirtone new suite my-ig            # your own suite in suites/my-ig\n" +
     "fhirtone new server my-fhir         # your own server adapter in servers/my-fhir\n```\n";

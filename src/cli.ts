@@ -39,7 +39,7 @@ if (cmd === "init") {
   const dir = resolve(args[0] ?? ".");
   try {
     for (const f of initProject({ dir, sources: from.length ? from : undefined })) console.log(f);
-    console.log(`\nnext:${args[0] ? ` cd ${args[0]} &&` : ""} fhirtone suites && fhirtone run smoke --server hapi`);
+    console.log(`\nnext:${args[0] ? ` cd ${args[0]} &&` : ""} fhirtone suites && fhirtone run fhir-r4#crud --server hapi`);
     process.exit(0);
   } catch (e) { console.error((e as Error).message); process.exit(1); }
 }
