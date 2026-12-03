@@ -1,6 +1,6 @@
 {
   "name": "fhirtone",
-  "version": "0.1.0",
+  "version": "0.0.1-alpha.0",
   "description": "Conformance testing toolkit for FHIR specs and IGs: suites \u00d7 servers \u2192 matrix",
   "keywords": [
     "fhir",
