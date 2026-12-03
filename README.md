@@ -15,9 +15,9 @@ running many independent suites against many FHIR servers.**
 **Code first.** Suites, tests, fixtures and server adapters are plain TypeScript files in git — no web forms, no
 database of test definitions. A suite is reviewed, versioned and published like any other package.
 
-**Agent native.** fhirtone is built to be driven by coding agents as well as people: the repo root is an agent
-skill ([SKILL.md](SKILL.md)), every command prints stable selectors you can paste into the next one, has `--json`
-output and meaningful exit codes, and the evidence (each HTTP exchange, the rule link) is there to check a
+**Agent native.** fhirtone is built to be driven by coding agents as well as people: it ships an agent skill
+(`npx skills add HealthSamurai/fhirtone`), every command prints stable selectors you can paste into the next one,
+has `--json` output and meaningful exit codes, and the evidence (each HTTP exchange, the rule link) is there to check a
 failure without guessing. An agent can write a suite next to an IG, run it and explain the result.
 
 **Contents:** [1. Install](#1-install) · [2. Run test suites](#2-run-test-suites) · [3. Write tests](#3-write-tests) ·
@@ -341,29 +341,27 @@ Modules and files: [docs/architecture.md](docs/architecture.md).
 
 ## Use with coding agents
 
-The repo root is an agent skill for Claude Code and Codex. Its entry point is [SKILL.md](SKILL.md).
-
-### Adding tests with the agent skill
-
-From the cloned repo, install the skill for the agent you use (one-time setup):
+fhirtone ships an agent skill, [skills/fhirtone/SKILL.md](skills/fhirtone/SKILL.md): how to run suites, read the
+evidence, write tests and add servers. It works on its own, without a checkout — the reference docs come from
+the CLI (`fhirtone docs <topic>`). Install it with one command:
 
 ```sh
-mkdir -p ~/.claude/skills && ln -s "$PWD" ~/.claude/skills/fhirtone   # Claude Code
-# or:
-mkdir -p ~/.codex/skills && ln -s "$PWD" ~/.codex/skills/fhirtone    # Codex
+npx skills add HealthSamurai/fhirtone            # Claude Code, Codex, Cursor and other agents; -g for all projects
 ```
 
-Open the repo with the agent and give it a spec question and a target, for example:
+In Claude Code you can also use the plugin marketplace:
+
+```
+/plugin marketplace add HealthSamurai/fhirtone
+/plugin install fhirtone@fhirtone
+```
+
+Then give the agent a spec question and a target, for example:
 
 - “Write a fhirtone suite for FHIR R4 conditional update. Cover zero, one and multiple matches.”
 - “Add a batch entry order test to the transaction case in fhir-r4. Compare HAPI and Aidbox against the R4 rule.”
 - “Check whether Patient family search is case-insensitive. Show the HTTP evidence from two servers.”
 
-The agent reads `SKILL.md`, writes `suites/<id>/cases/<case>.ts` with stable ids, spec anchors and feature gates,
-then runs `plan` and tests on at least two disposable servers. It checks differences against the spec and
-recorded exchanges: fix a wrong test; report a server deviation without weakening the assertion.
-Finish with `bun test src` and `bun run typecheck`.
-
-**Without an agent:** start from [the R4 CRUD case](suites/fhir-r4/cases/crud.ts) and the [suite reference](docs/testsuite.md).
-Run `fhirtone plan <id>`, then `fhirtone run <id> --server hapi,aidbox`. Inspect failures in
-`fhirtone ui` and run the same two development checks.
+The agent writes `suites/<id>/cases/<case>.ts` with stable ids, rule links and feature gates, runs `plan`, then
+the tests on at least two disposable servers, and checks each difference against the spec and the recorded
+exchanges: a wrong test is fixed; a server deviation is reported without weakening the assertion.

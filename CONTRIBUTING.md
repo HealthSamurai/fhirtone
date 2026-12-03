@@ -18,3 +18,14 @@ Build: `bun run build` compiles one executable, `dist/fhirtone` (~90 MB, Bun ins
 `import … from "fhirtone"` and the binary resolves it; bun:test suites run because the binary acts as Bun.
 Release: push a tag `v<version>` — [.github/workflows/release.yml](.github/workflows/release.yml) builds the
 binaries and attaches them to a GitHub release (tags with `-` are pre-releases).
+
+## The agent skill
+
+[skills/fhirtone/SKILL.md](skills/fhirtone/SKILL.md) is installed on its own (`npx skills add`, the Claude Code
+marketplace in [.claude-plugin/](.claude-plugin/marketplace.json)), so it must not link to files of the repo:
+point to `fhirtone docs <topic>` instead. Those topics embed `docs/*.md` into the CLI ([src/docs.ts](src/docs.ts)).
+To use the skill from a checkout while editing it:
+
+```sh
+ln -s "$PWD/skills/fhirtone" ~/.claude/skills/fhirtone   # Claude Code; Codex: ~/.agents/skills/fhirtone
+```
