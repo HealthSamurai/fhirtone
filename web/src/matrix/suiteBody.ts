@@ -30,19 +30,18 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
     };
     const cell = (sv: string) => {
         const c = M.latest[su.id]?.[sv], k = tally(c);
-        const body = `<div class="font-medium">${k.rate === null ? (c ? "n/s" : "—") : k.rate + "%"}${trend(c, M.prev[su.id]?.[sv])}</div>
-      <div class="truncate whitespace-nowrap text-subtle">${c ? `${k.pass}✓ ${k.fail ? k.fail + "✗ " : ""}${k.na ? k.na + " n/s" : ""}` : "not run"}</div>`;
+        const body = `<span class="font-medium" title="${c ? `${k.pass} pass, ${k.fail} fail, ${k.na} n/s` : "not run"}">${k.rate === null ? (c ? "n/s" : "—") : k.rate + "%"}</span>${trend(c, M.prev[su.id]?.[sv])}`;
         return `<td class="p-1">${c
-            ? `<a href="/cell/${encodeURIComponent(su.id)}/${encodeURIComponent(sv)}" class="flex h-14 flex-col justify-center px-1 text-center hover:underline ${tone(k.rate)}">${body}</a>`
-            : `<div class="flex h-14 flex-col justify-center px-1 text-center ${tone(null)}">${body}</div>`}</td>`;
+            ? `<a href="/cell/${encodeURIComponent(su.id)}/${encodeURIComponent(sv)}" class="block py-3 px-1 text-center hover:underline ${tone(k.rate)}">${body}</a>`
+            : `<div class="block py-3 px-1 text-center ${tone(null)}">${body}</div>`}</td>`;
     };
     const open = !!opts.open;
     const n = (x: number, w: string) => `${x} ${w}${x === 1 ? "" : "s"}`;
     const row = `<tr class="border-t border-base-200">
-    <td class="py-0 pl-3 pr-3"><button class="flex h-14 w-full min-w-0 cursor-pointer items-center gap-2 text-left" title="${open ? "Collapse" : "Expand"} tests"
-      hx-get="/matrix/${encodeURIComponent(su.id)}?open=${open ? 0 : 1}" hx-target="closest tbody" hx-swap="outerHTML"><svg class="size-3.5 shrink-0 text-subtle transition ${open ? "" : "-rotate-90"}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+    <td class="py-0 pl-3 pr-3"><button class="flex w-full min-w-0 cursor-pointer items-start gap-2 py-3 text-left" title="${open ? "Collapse" : "Expand"} tests"
+      hx-get="/matrix/${encodeURIComponent(su.id)}?open=${open ? 0 : 1}" hx-target="closest tbody" hx-swap="outerHTML"><svg class="mt-1 size-3.5 shrink-0 text-subtle transition ${open ? "" : "-rotate-90"}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
       <span class="min-w-0 flex-1"><span class="block truncate"><span class="font-medium">${esc(su.title)}</span>${su.version ? ` <span class="text-subtle">v${esc(su.version)}</span>` : ""}</span>
-      <span class="block truncate text-subtle" title="${esc(su.about ?? "")}">${n(su.tests, "test")} · ${esc(su.ran)}${su.about ? " · " + esc(su.about) : ""}</span></span></button></td>
+      <span class="block text-subtle">${n(su.tests, "test")} · ${esc(su.ran)}${su.about ? " · " + esc(su.about) : ""}</span></span></button></td>
     ${M.servers.map(s => cell(s.id)).join("")}</tr>`;
     return `<tbody data-suite="${esc(su.id)}">${row}${open ? await inside() : ""}</tbody>`;
 
@@ -69,7 +68,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
                 let any = false;
                 for (const t of mine) { const st = status[t.id]?.[s.id]; if (st) { any = true; counts[st] = (counts[st] ?? 0) + 1; } }
                 const k2 = ctx.fns.ft.tally({ counts: any ? counts : undefined });
-                return `<td class="p-1"><div class="truncate whitespace-nowrap px-1 text-center ${tone(any ? k2.rate : null)}">${!any ? "—" : k2.rate === null ? `n/s` : `<span class="font-medium">${k2.rate}%</span> <span class="text-subtle">${k2.pass}✓${k2.fail ? " " + k2.fail + "✗" : ""}</span>`}</div></td>`;
+                return `<td class="p-1"><div class="truncate whitespace-nowrap px-1 text-center ${tone(any ? k2.rate : null)}">${!any ? "—" : k2.rate === null ? `n/s` : `<span class="font-medium" title="${k2.pass} pass, ${k2.fail} fail">${k2.rate}%</span>`}</div></td>`;
             }).join("");
             out.push(`<tr class="border-t border-base-200">
     <td class="py-0 pl-10 pr-3"><button class="flex h-10 w-full min-w-0 cursor-pointer items-center gap-2 text-left" title="${isOpen ? "Hide" : "Show"} tests"
