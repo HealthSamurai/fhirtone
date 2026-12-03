@@ -102,9 +102,11 @@ export interface FixtureDef {
 
 export interface TestSuite<F = Fields, D extends Fields = Fields, Id extends string = string> {
   title: string;
-  /** Semantic version of the suite itself (bump when tests change). Shown next to results. */
+  /** Legacy suite.ts only: semantic version of the suite. A case takes it from the suite's package.json. */
   version?: string;
-  spec?: { canonical: string; version: string };
+  /** A case: the page it covers, relative to fhirtone.spec.canonical ("http.html") or a full URL.
+   *  Legacy suite.ts: { canonical, version }. */
+  spec?: string | { canonical: string; version: string };
   /** Data loaded INTO the server before the tests that need them (create / truncate / setup). */
   fixtures?: { [K in keyof F]: FixtureDef };
   /** Plain data shared by all tests (ctx.data): inputs, expected values, tables. Never sent to the server. */

@@ -11,7 +11,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
     const esc = (s: unknown) => ui.escape({ text: s });
     const M = await ctx.fns.ft.model({});
     const c = M.latest[opts.suite]?.[opts.server];
-    const su = M.groups.flatMap(g => g.suites).find(s => s.id === opts.suite);
+    const su = M.suites.find(s => s.id === opts.suite);
     const sv = M.servers.find(s => s.id === opts.server);
     if (!c || !su || !sv) return ui.page({ page: "cell", title: "Not found", lead: "No results for this suite and server.", main: "" });
     const run = await ctx.fns.ft.run({ id: c.runId });

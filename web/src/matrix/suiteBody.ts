@@ -1,17 +1,19 @@
 import type { CellRecord } from "../../../src/store";
 
 type Model = Awaited<ReturnType<Context["fns"]["ft"]["model"]>>;
-type Suite = Model["groups"][number]["suites"][number];
+type Suite = Model["suites"][number];
 
 /**
  * Render one suite of the matrix as its own `<tbody>`: the suite row (title, version, description,
- * size, chevron) with a heat-map cell per server, and — when open — one row per test with ✓ / ✗ / – per server.
- * The chevron re-fetches this tbody from GET /matrix/:suite?open=0|1.
+ * size, chevron) with a heat-map cell per server. Open, a suite package shows one row per case with
+ * per-server counts; an open case shows its tests with ✓ / ✗ / – per server. A suite without cases
+ * (older runs) shows its tests directly. Chevrons re-fetch this tbody from GET /matrix/:suite?open=1&cases=a,b.
  * @param opts.model Home-page model from ft.model.
  * @param opts.suite Suite row to render.
- * @param opts.open Show the test rows. @default false
+ * @param opts.open Show the case rows (or test rows). @default false
+ * @param opts.cases Case ids whose tests are shown. @default []
  */
-export default async function (ctx: Context, _session: Session | null, opts: { model: Model; suite: Suite; open?: boolean }): Promise<string> {
+export default async function (ctx: Context, _session: Session | null, opts: { model: Model; suite: Suite; open?: boolean; cases?: string[] }): Promise<string> {
     const esc = (s: unknown) => ctx.fns.procs.ui.escape({ text: s });
     const { model: M, suite: su } = opts;
     const tone = (r: number | null) => r === null ? "bg-base-200 text-subtle" : r >= 95 ? "bg-success/15 text-success" : r >= 70 ? "bg-amber-100 text-amber-700" : "bg-error/15 text-error";
@@ -43,9 +45,9 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
       <button class="mt-0.5 grid size-7 shrink-0 cursor-pointer place-items-center rounded-md border border-base-300 text-subtle hover:bg-base-200 ${open ? "bg-base-200" : ""}" title="${open ? "Collapse" : "Expand"} tests"
         hx-get="/matrix/${encodeURIComponent(su.id)}?open=${open ? 0 : 1}" hx-target="closest tbody" hx-swap="outerHTML"><svg class="size-4 transition ${open ? "rotate-180" : ""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button></div></td>
     ${M.servers.map(s => cell(s.id)).join("")}</tr>`;
-    return `<tbody data-suite="${esc(su.id)}">${row}${open ? await cases() : ""}</tbody>`;
+    return `<tbody data-suite="${esc(su.id)}">${row}${open ? await inside() : ""}</tbody>`;
 
-    async function cases(): Promise<string> {
+    async function inside(): Promise<string> {
         const { store } = await ctx.fns.ft.store({});
         const run = await ctx.fns.ft.run({ id: su.runId });
         const plan = run?.plan[su.id] ?? [];
@@ -55,6 +57,32 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
             if (!c) return;
             for (const r of await store.results(c.runId, su.id, s.id)) (status[r.test] ??= {})[s.id] = r.status;
         }));
+        if (!su.cases.length) return tests(plan, status, 34);
+        const shown = new Set(opts.cases ?? []);
+        const href = (ids: Set<string>) => `/matrix/${encodeURIComponent(su.id)}?open=1${ids.size ? "&cases=" + [...ids].map(encodeURIComponent).join(",") : ""}`;
+        const out: string[] = [];
+        for (const k of su.cases) {
+            const mine = plan.filter(t => t.id.startsWith(k.id + "/"));
+            const isOpen = shown.has(k.id);
+            const next = new Set(shown); isOpen ? next.delete(k.id) : next.add(k.id);
+            const cells = M.servers.map(s => {
+                const counts: Record<string, number> = {};
+                let any = false;
+                for (const t of mine) { const st = status[t.id]?.[s.id]; if (st) { any = true; counts[st] = (counts[st] ?? 0) + 1; } }
+                const k2 = ctx.fns.ft.tally({ counts: any ? counts : undefined });
+                return `<td class="p-1"><div class="rounded px-2 py-1 text-center text-xs ${tone(any ? k2.rate : null)}">${!any ? "—" : k2.rate === null ? `<span class="font-semibold">n/s</span>` : `<span class="font-semibold">${k2.rate}%</span> <span class="opacity-80">${k2.pass}✓${k2.fail ? " " + k2.fail + "✗" : ""}</span>`}</div></td>`;
+            }).join("");
+            out.push(`<tr class="border-t border-base-200 bg-base-100">
+    <td class="py-1.5 pl-10 pr-3"><button class="flex w-full cursor-pointer items-center gap-2 text-left" title="${isOpen ? "Hide" : "Show"} tests"
+      hx-get="${href(next)}" hx-target="closest tbody" hx-swap="outerHTML"><svg class="size-3.5 shrink-0 text-subtle transition ${isOpen ? "" : "-rotate-90"}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+      <span class="font-medium">${esc(k.title)}</span><span class="font-mono text-[11px] text-subtle">${esc(k.id)}</span><span class="ml-auto shrink-0 text-[11px] text-subtle">${n(k.tests, "test")}</span></button></td>
+    ${cells}</tr>`);
+            if (isOpen) out.push(tests(mine, status, 58));
+        }
+        return out.join("");
+    }
+
+    function tests(plan: { id: string; title: string }[], status: Record<string, Record<string, string>>, indent: number): string {
         const mark: Record<string, string> = {
             pass: `<span class="text-lg font-bold text-success" title="pass">✓</span>`,
             fail: `<span class="text-lg font-bold text-error" title="fail">✗</span>`,
@@ -67,7 +95,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
             const section = m ? [...m[1]!.matchAll(/\[([^\]]+)\]/g)].map(x => x[1]).join(" ") : "";
             const title = m ? m[2] : t.title;
             return `<tr class="border-t border-base-200 bg-base-100">
-    <td class="py-0 pl-[34px] pr-3"><div class="border-l-2 border-base-300 py-2 pl-4">${section ? `<span class="mr-1.5 font-mono text-xs text-subtle">${esc(section)}</span>` : ""}${esc(title)}</div></td>
+    <td class="py-0 pr-3" style="padding-left:${indent}px"><div class="border-l-2 border-base-300 py-2 pl-4">${section ? `<span class="mr-1.5 font-mono text-xs text-subtle">${esc(section)}</span>` : ""}${esc(title)}</div></td>
     ${M.servers.map(s => {
         const st = status[t.id]?.[s.id];
         const inner = st ? mark[st] ?? esc(st) : `<span class="text-subtle">·</span>`;

@@ -33,3 +33,23 @@ test("the generated case loads through the fhirtone sdk", async () => {
   expect(existsSync(join(dir, "README.md"))).toBe(true);
   await Bun.$`rm -rf ${repo}`;
 });
+
+test("the loader reads a generated suite and rejects typos, unlisted and missing cases", async () => {
+  const { loadSuitePackage } = await import("./suite-package");
+  const { writeFileSync, unlinkSync } = await import("node:fs");
+  const root = suitesRoot(mkdtempSync(join(tmpdir(), "ft-load-")));
+  newSuite({ root, id: "s", scope: "acme", title: "S", spec: { canonical: "http://x", version: "1" } });
+  const dir = join(root, "s");
+  newCase({ suiteDir: dir, id: "b" });
+  newCase({ suiteDir: dir, id: "a" });
+  expect(loadSuitePackage(dir, "s")).toMatchObject({ id: "s", title: "S", version: "0.1.0", cases: ["b", "a"], framework: "native" });
+  expect(() => loadSuitePackage(dir, "other")).toThrow('does not match the folder');
+  writeFileSync(join(dir, "cases/c.ts"), "export default {}");
+  expect(() => loadSuitePackage(dir, "s")).toThrow("not listed");
+  unlinkSync(join(dir, "cases/c.ts")); unlinkSync(join(dir, "cases/a.ts"));
+  expect(() => loadSuitePackage(dir, "s")).toThrow('case "a" is listed');
+  const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+  pkg.fhirtone.titel = "x";
+  writeFileSync(join(dir, "package.json"), JSON.stringify(pkg));
+  expect(() => loadSuitePackage(dir, "s")).toThrow("unknown key fhirtone.titel");
+});

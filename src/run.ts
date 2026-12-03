@@ -9,7 +9,7 @@ import { carryFields } from "./server";
 import { discover, resolveSource } from "./sources";
 import { renderMatrix } from "./report";
 import { bunFramework } from "./frameworks/bun";
-import { nativeFramework } from "./frameworks/native";
+import { load as loadUnits, nativeFramework } from "./frameworks/native";
 import { FHIRServer } from "./server";
 import { openStore, type CellRecord, type Store } from "./store";
 import type { Capabilities, Framework, PlannedTest, Result, RunInfo, SourceInfo } from "./types";
@@ -69,7 +69,7 @@ export async function run(o: RunOpts) {
     dir: server.dir, runId, log: m => log(`[${server.id}] ${m}`),
     http: () => { if (!urls.has(server.id)) throw new Error(`${server.id}: http() before start`); return makeHttp(urls.get(server.id)!, server.def.headers); },
   }));
-  // "fhir-crud#read,vread" → suite fhir-crud, only tests read and vread (docs/design.md §18)
+  // "fhir-r4#crud/read,crud/vread" → suite fhir-r4, only those tests; "fhir-r4#search" → one case (docs/design.md §18)
   const only = new Map<string, string[]>();
   for (const s of o.suites ?? []) { const [id, tests] = s.split("#"); if (tests) only.set(id, [...(only.get(id) ?? []), ...tests.split(",")]); }
   const wanted = (o.suites ?? []).map(s => s.split("#")[0]);
@@ -89,7 +89,9 @@ export async function run(o: RunOpts) {
     if (!fw) throw new Error(`suite ${s.id}: unknown framework "${s.framework}"`);
     plans[s.id] = await fw.plan(s, join(dir, "work", "plan", s.id));
     for (const o of s.only ?? []) if (!plans[s.id].some(t => t.id === o || t.id.startsWith(o + "."))) throw new Error(`suite ${s.id}: no test "${o}"`);
-    info.suites.push({ id: s.id, title: s.title, version: s.version, framework: s.framework, source: s.source, spec: s.spec, tests: plans[s.id].length });
+    const titles = s.framework === "native" && s.cases ? new Map((await loadUnits(s)).map(u => [u.case, u.def.title])) : undefined;
+    const caseList = s.cases?.map(c => ({ id: c, title: titles?.get(c) ?? c, tests: plans[s.id].filter(t => t.case === c).length }));
+    info.suites.push({ id: s.id, title: s.title, version: s.version, description: s.description, framework: s.framework, source: s.source, spec: s.spec, tests: plans[s.id].length, ...(caseList ? { cases: caseList } : {}) });
     log(`plan ${s.id}: ${plans[s.id].length} tests`);
   }
   await store.savePlan(runId, plans);

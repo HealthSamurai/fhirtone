@@ -1,26 +1,30 @@
 // What a suite needs, without running it (docs/design.md §16, §18):
-//   fhirtone plan fhir-crud#vread                 tests with their features and fixtures
-//   fhirtone caps fhir-crud                       the suite as a CapabilityStatement (kind = requirements)
-//   fhirtone caps fhir-crud --against hapi        each feature: yes / no / not declared on that server
-//   fhirtone caps fhir-crud --coverage <cs.json|url>   SHALL/SHOULD of a CapabilityStatement covered by which tests
+//   fhirtone plan fhir-r4#crud/vread               tests with their features and fixtures
+//   fhirtone caps fhir-r4                        the suite as a CapabilityStatement (kind = requirements)
+//   fhirtone caps fhir-r4 --against hapi      each feature: yes / no / not declared on that server
+//   fhirtone caps fhir-r4 --coverage <cs.json|url>   SHALL/SHOULD of a CapabilityStatement covered by which tests
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkFeature, parseCaps, parseFeature, type Feature } from "./caps";
-import { selected } from "./frameworks/native";
+import { load, selected } from "./frameworks/native";
 import type { TestSuite } from "./suite";
 import type { Capabilities, Resource, Suite } from "./types";
 import { objects, strings, string, serverRests, type JsonObject } from "./caps-json";
 
 export interface PlannedNative { id: string; title: string; features: string[]; fixtures: { key: string; features: string[]; steps: string[] }[]; readOnly?: boolean }
 
-export async function loadNative(suite: Suite): Promise<TestSuite> {
+/** The case files of a native suite (one unit for a legacy suite.ts). */
+export async function loadNative(suite: Suite) {
   if (suite.framework !== "native") throw new Error(`suite ${suite.id}: plan/caps work only for native suites (framework ${suite.framework})`);
-  return (await import(join(suite.dir, "suite.ts"))).default as TestSuite;
+  return load(suite);
 }
 
 /** Tests of a suite with features and fixtures (fixtures of fixtures included), filtered by suite.only. */
 export async function planOf(suite: Suite): Promise<PlannedNative[]> {
-  const def = await loadNative(suite);
+  return (await loadNative(suite)).flatMap(u => planUnit(suite, u.prefix, u.def));
+}
+
+function planUnit(suite: Suite, prefix: string, def: TestSuite): PlannedNative[] {
   const fx = def.fixtures ?? {};
   const fixtureChain = (keys: string[], seen = new Set<string>()): PlannedNative["fixtures"] => keys.flatMap(k => {
     if (seen.has(k)) return [];
@@ -30,8 +34,8 @@ export async function planOf(suite: Suite): Promise<PlannedNative[]> {
     const steps = [f.truncate?.length && "truncate", f.resources && "resources", f.setup && "setup"].filter(Boolean) as string[];
     return [...fixtureChain(f.fixtures ?? [], seen), { key: k, features: f.features ?? [], steps }];
   });
-  return Object.entries(def.tests).filter(([id]) => selected(suite.only, id))
-    .map(([id, t]) => ({ id, title: t.title, features: t.features ?? [], fixtures: fixtureChain(t.fixtures ?? []), readOnly: t.readOnly }));
+  return Object.entries(def.tests).filter(([id]) => selected(suite.only, prefix + id))
+    .map(([id, t]) => ({ id: prefix + id, title: t.title, features: t.features ?? [], fixtures: fixtureChain(t.fixtures ?? []), readOnly: t.readOnly }));
 }
 
 /** All features a test needs: its own plus those of its fixtures. */
@@ -71,12 +75,11 @@ export async function suiteCapabilityStatement(suite: Suite): Promise<Resource> 
   }
   // drop empty arrays so the result reads like a real CapabilityStatement
   const clean = (o: JsonObject) => Object.fromEntries(Object.entries(o).filter(([, v]) => !Array.isArray(v) || v.length));
-  const def = await loadNative(suite);
   return {
     resourceType: "CapabilityStatement",
     url: `https://fhirtone.dev/suites/${suite.id}`,
     name: suite.id.replace(/[^A-Za-z0-9]/g, "_"),
-    title: def.title,
+    title: suite.title ?? (await loadNative(suite))[0]?.def.title,
     status: "draft",
     kind: "requirements",
     date: new Date().toISOString().slice(0, 10),

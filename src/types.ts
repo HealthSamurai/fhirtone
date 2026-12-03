@@ -12,11 +12,17 @@ export interface SourceInfo {
 
 // ---------- Suite ----------
 
-/** Contents of fhirtone/suites/<id>/suite.ts */
+/** A suite as fhirtone sees it: package.json of fhirtone/suites/<id>/ (docs/suite-package.md),
+ *  or the default export of a legacy single-file suite.ts. */
 export interface SuiteDef {
   title?: string;
-  version?: string;      // semantic version of the suite itself
+  version?: string;      // semantic version of the suite itself (package.json "version")
+  description?: string;  // package.json "description"
   spec?: { canonical: string; version: string };
+  /** Case ids in order (files cases/<id>.ts or cases/<id>.test.ts). Absent for a legacy suite.ts. */
+  cases?: string[];
+  /** Default test timeout for every case, ms. */
+  timeoutMs?: number;
   framework?: string;    // "native" when suite.ts exports { tests: {…} } (src/suite.ts); otherwise "bun" (bun:test files)
   tests?: string[];      // paths passed to bun test, default ["."] (the suite folder)
 }
@@ -25,7 +31,8 @@ export interface Suite extends SuiteDef {
   dir: string;
   framework: string;
   source: SourceInfo;
-  /** Run only these test ids (from "suite#id,id"); an id also selects "<id>.*" (a cases() table). */
+  /** Run only these test ids (from "suite#id,id"); an id also selects "<id>.*" (a cases() table)
+   *  and "<id>/*" (every test of a case). */
   only?: string[];
 }
 
@@ -137,7 +144,9 @@ export interface LegacyServer extends Http {
 // ---------- Framework ----------
 
 export interface PlannedTest {
-  id: string;            // "<file> > describe > … > title"
+  id: string;            // native: "<case>/<test>"; bun: "<file> > describe > … > title"
+  /** The case (file in cases/) the test belongs to. */
+  case?: string;
   file: string;
   path: string[];        // describe titles
   title: string;
@@ -202,6 +211,6 @@ export interface RunInfo {
   startedAt: string;
   finishedAt?: string;
   fhirtone: string;
-  suites: { id: string; title?: string; version?: string; framework: string; source: SourceInfo; spec?: SuiteDef["spec"]; tests: number }[];
+  suites: { id: string; title?: string; version?: string; description?: string; framework: string; source: SourceInfo; spec?: SuiteDef["spec"]; tests: number; cases?: { id: string; title?: string; tests: number }[] }[];
   servers: { id: string; title?: string; source: SourceInfo; baseUrl?: string; software?: Capabilities["software"]; fhirVersion?: string; error?: string }[];
 }

@@ -1,6 +1,7 @@
 // `fhirtone new suite|case`: scaffold a suite package and its case files (docs/suite-package.md).
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readSuitePackage, type SuiteManifest } from "./suite-package";
 
 const ID = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -21,15 +22,6 @@ export interface NewCaseOpts {
   suiteDir: string;
   id: string;
   title?: string;
-}
-
-/** The fhirtone key of a suite package.json. */
-export interface SuiteManifest {
-  title?: string;
-  spec?: { canonical: string; version: string };
-  cases?: string[];
-  packages?: string[];
-  timeoutMs?: number;
 }
 
 function checkId(kind: string, id: string) {
@@ -68,15 +60,6 @@ export function newSuite(o: NewSuiteOpts): string[] {
   };
   for (const [f, text] of Object.entries(files)) writeFileSync(join(dir, f), text);
   return Object.keys(files).map(f => join(dir, f));
-}
-
-/** Read and parse `<suiteDir>/package.json`; throws when it has no "fhirtone" key. */
-export function readSuitePackage(suiteDir: string): { name?: string; version?: string; fhirtone: SuiteManifest; [k: string]: unknown } {
-  const f = join(suiteDir, "package.json");
-  if (!existsSync(f)) throw new Error(`${f} not found — create the suite first: fhirtone new suite <id>`);
-  const pkg = JSON.parse(readFileSync(f, "utf8"));
-  if (!pkg.fhirtone || typeof pkg.fhirtone !== "object") throw new Error(`${f}: no "fhirtone" key — not a suite package`);
-  return pkg;
 }
 
 const caseTemplate = (title: string) => `import { defineCase } from "fhirtone";

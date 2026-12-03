@@ -1,4 +1,5 @@
-// Framework "native": suite.ts exports a TestSuite object (src/suite.ts). Runs in the runner's process:
+// Framework "native": each cases/<id>.ts of a suite package exports a TestSuite object made by defineCase
+// (a legacy suite.ts exports one for the whole suite). Runs in the runner's process:
 // for each test, test(ctx) is called with the server instance — no bun test, no preload, no JUnit.
 import { expect } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -25,9 +26,17 @@ function flatten(tests: TestSuite["tests"]): Flat[] {
   });
 }
 
-async function load(suite: Suite): Promise<{ def: TestSuite; file: string; text: string }> {
-  const file = join(suite.dir, "suite.ts");
-  return { def: (await import(file)).default as TestSuite, file, text: readFileSync(file, "utf8") };
+/** One file of tests: a case of a suite package (prefix "<case>/") or a legacy suite.ts (no prefix). */
+export interface Unit { case?: string; prefix: string; def: TestSuite; file: string; text: string }
+
+export async function load(suite: Suite): Promise<Unit[]> {
+  const files = suite.cases ? suite.cases.map(c => ({ case: c, prefix: `${c}/`, file: join(suite.dir, "cases", `${c}.ts`) }))
+    : [{ case: undefined, prefix: "", file: join(suite.dir, "suite.ts") }];
+  return Promise.all(files.map(async f => {
+    const def = (await import(f.file)).default as TestSuite;
+    if (!def || typeof def.tests !== "object") throw new Error(`${relative(suite.dir, f.file)}: default export must be defineCase({ title, tests })`);
+    return { ...f, def, text: readFileSync(f.file, "utf8") };
+  }));
 }
 
 /** Line of `id:` / `"id":` in the file — where the test is defined. */
@@ -40,8 +49,8 @@ function lineOf(text: string, id: string): number | undefined {
   return i >= 0 ? i + 1 : undefined;
 }
 
-/** Is this test selected by suite.only? "date" selects "date" and "date.eq-date". */
-export const selected = (only: string[] | undefined, id: string) => !only?.length || only.some(o => id === o || id.startsWith(o + "."));
+/** Is this test selected by suite.only? "date" selects "date" and "date.eq-date"; "crud" selects "crud/read". */
+export const selected = (only: string[] | undefined, id: string) => !only?.length || only.some(o => id === o || id.startsWith(o + ".") || id.startsWith(o + "/"));
 
 export const isNativeSuite = (def: unknown) => !!def && typeof (def as TestSuite).tests === "object" && !Array.isArray((def as TestSuite).tests);
 
@@ -49,15 +58,24 @@ export const nativeFramework: Framework = {
   id: "native",
 
   async plan(suite) {
-    const { def, file, text } = await load(suite);
-    const rel = relative(suite.dir, file);
-    return flatten(def.tests).filter(f => selected(suite.only, f.id)).map(f => ({ id: f.id, file: rel, path: [], title: f.def.title, anchors: anchorsOf(f.def.title), line: lineOf(text, f.id) }));
+    return (await load(suite)).flatMap(({ case: c, prefix, def, file, text }) => {
+      const rel = relative(suite.dir, file);
+      return flatten(def.tests).filter(f => selected(suite.only, prefix + f.id))
+        .map(f => ({ id: prefix + f.id, ...(c ? { case: c } : {}), file: rel, path: [], title: f.def.title, anchors: anchorsOf(f.def.title), line: lineOf(text, f.id) }));
+    });
   },
 
   async run(cell: Cell) {
-    const server = cell.inst;
-    if (!server) throw new Error("native suites need a server instance");
-    const { def, text } = await load(cell.suite);
+    if (!cell.inst) throw new Error("native suites need a server instance");
+    const out: Result[] = [];
+    for (const u of await load(cell.suite)) if (flatten(u.def.tests).some(f => selected(cell.suite.only, u.prefix + f.id))) out.push(...await runUnit(cell, u));
+    return out;
+  },
+};
+
+/** Run one file of tests on one server: its own fixtures, data and cleanup. */
+async function runUnit(cell: Cell, { prefix, def, text }: Unit): Promise<Result[]> {
+    const server = cell.inst!;
     const flat = flatten(def.tests);
     const byId = new Map(flat.map(f => [f.id, f]));
     const fixtures = def.fixtures ?? {};
@@ -188,7 +206,7 @@ export const nativeFramework: Framework = {
       if (have) return have;
       if (stack.includes(id)) throw new SetupError(`"after" cycle: ${[...stack, id].join(" → ")}`);
       const t = byId.get(id);
-      if (!t) throw new SetupError(`after: no test "${id}" in this suite`);
+      if (!t) throw new SetupError(`after: no test "${id}" in this ${prefix ? "case" : "suite"}`);
       for (const a of t.def.after ?? []) await runOne(a, [...stack, id]);
       const t0 = performance.now();
       const ex: Exchange[] = [];
@@ -205,7 +223,7 @@ export const nativeFramework: Framework = {
         else {
           const got = await fixturesFor(t.def.fixtures ?? [], [], ex);
           out = "blocked" in got ? got.blocked
-            : { status: "pass", value: await call(ctx => t.def.test(ctx), got.values, ex, notes, t.def.timeoutMs ?? 30_000, { ...def.data, ...t.def.data }, t.def.readOnly ? audit : undefined) };
+            : { status: "pass", value: await call(ctx => t.def.test(ctx), got.values, ex, notes, t.def.timeoutMs ?? cell.suite.timeoutMs ?? 30_000, { ...def.data, ...t.def.data }, t.def.readOnly ? audit : undefined) };
         }
       } catch (e) {
         const err = e as Error;
@@ -217,7 +235,7 @@ export const nativeFramework: Framework = {
       done.set(id, out);
       {
         const r: Result = {
-          suite: cell.suite.id, server: cell.server.id, test: id, status: out.status, reason: out.reason,
+          suite: cell.suite.id, server: cell.server.id, test: prefix + id, status: out.status, reason: out.reason,
           message: [out.message, ...notes].filter(Boolean).join("\n") || undefined,
           anchors: anchorsOf(t.def.title), ms: Math.round(performance.now() - t0), line: lineOf(text, id), exchanges: ex,
         };
@@ -227,7 +245,7 @@ export const nativeFramework: Framework = {
       return out;
     };
 
-    for (const f of flat) if (selected(cell.suite.only, f.id)) await runOne(f.id);
+    for (const f of flat) if (selected(cell.suite.only, prefix + f.id)) await runOne(f.id);
 
     if (def.cleanup !== false && !process.env.FHIRTONE_KEEP && created.length) {
       let failed = 0;
@@ -239,9 +257,8 @@ export const nativeFramework: Framework = {
       cell.log?.(`cleanup: deleted ${targets.size - failed} of ${targets.size} created/imported resources${failed ? ` (${failed} could not be deleted)` : ""}`);
     }
     // keep file order in the report
-    return flat.filter(f => selected(cell.suite.only, f.id)).map(f => results.find(r => r.test === f.id)!).filter(Boolean);
-  },
-};
+    return flat.filter(f => selected(cell.suite.only, prefix + f.id)).map(f => results.find(r => r.test === prefix + f.id)!).filter(Boolean);
+}
 
 /** Parse fixture files at the IO boundary; JSON values have no implicit schema. */
 function suiteFileReader(dir: string): TestCtx["file"] {

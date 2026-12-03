@@ -1,11 +1,12 @@
 import type { CellRecord, Counts } from "../../../src/store";
 
 export type ServerCol = { id: string; title: string; version: string };
-export type SuiteRow = { id: string; title: string; about: string; version?: string; tests: number; ran: string; runId: string; spec?: { canonical: string; version: string } };
-export type Group = { id: string; title: string; spec: string; suites: SuiteRow[] };
+export type CaseRow = { id: string; title: string; tests: number };
+export type SuiteRow = { id: string; title: string; about: string; version?: string; tests: number; ran: string; runId: string; spec?: { canonical: string; version: string }; specLabel: string; cases: CaseRow[] };
 export type Model = {
     servers: ServerCol[];
-    groups: Group[];
+    /** Suite packages, FHIR Core first and fhirtone's own checks last. */
+    suites: SuiteRow[];
     latest: Record<string, Record<string, CellRecord>>;   // suite → server → newest cell
     prev: Record<string, Record<string, CellRecord>>;     // suite → server → the cell before it
     lastAt: string | null;
@@ -15,15 +16,9 @@ export type Model = {
 
 const fmt = (iso?: string) => iso ? new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "";
 
-// Suites are grouped by the spec they test: FHIR core pages, an IG, or fhirtone's own checks (no spec).
-function groupOf(spec?: { canonical: string; version: string }): { id: string; title: string; spec: string } {
-    if (!spec) return { id: "fhirtone", title: "fhirtone checks", spec: "smoke" };
-    const m = /hl7\.org\/fhir\/(R4B?|R5|R6)\//i.exec(spec.canonical);
-    if (m) return { id: `core-${m[1]!.toLowerCase()}`, title: "FHIR Core", spec: `${m[1]} ${spec.version}` };
-    if (/sql-on-fhir/i.test(spec.canonical)) return { id: "sof", title: "SQL on FHIR", spec: `v2 ${spec.version}` };
-    const name = spec.canonical.replace(/^https?:\/\//, "").replace(/\/$/, "");
-    return { id: name, title: name, spec: spec.version };
-}
+// Sort key of a suite: FHIR Core first, then other specs, fhirtone's own checks (no spec) last.
+const rank = (spec?: { canonical: string }) => !spec ? 2 : /hl7\.org\/fhir\/R\d/i.test(spec.canonical) ? 0 : 1;
+const isCore = (spec?: { canonical: string }) => rank(spec) === 0;
 
 // "HAPI FHIR JPA 8.8.0" / "Aidbox (edge)" + software version → short name and a version line.
 function serverCol(id: string, title: string | undefined, cell: CellRecord): ServerCol {
@@ -53,7 +48,9 @@ export default async function (ctx: Context, _session: Session | null, _opts: {}
     const suites: SuiteRow[] = [];
     let results = 0, lastAt: string | null = null, fhirtone: string | undefined;
     const serverTitles: Record<string, string | undefined> = {};
+    const current = await ctx.fns.ft.suiteIds({});
     for (const [suite, byServer] of Object.entries(latest)) {
+        if (current && !current.has(suite)) continue;                 // renamed or removed suite: kept in the store, not shown
         const cells = Object.values(byServer);
         const newest = cells.reduce((a, b) => ((a.finishedAt ?? a.startedAt) >= (b.finishedAt ?? b.startedAt) ? a : b));
         const info = infos.get(newest.runId);
@@ -67,20 +64,14 @@ export default async function (ctx: Context, _session: Session | null, _opts: {}
             if (!lastAt || at > lastAt) { lastAt = at; fhirtone = i?.fhirtone; }
         }
         const [title, about] = (meta.title ?? suite).split(/\s+—\s+/);
-        suites.push({ id: suite, title: title!, about: about ?? "", version: meta.version ?? newest.suiteVersion, tests: meta.tests, ran: fmt(newest.finishedAt ?? newest.startedAt), runId: newest.runId, spec: meta.spec });
+        const cases = (meta.cases ?? []).map(c => ({ id: c.id, title: c.title ?? c.id, tests: c.tests }));
+        suites.push({ id: suite, title: title!, about: meta.description ?? about ?? "", version: meta.version ?? newest.suiteVersion, tests: meta.tests, ran: fmt(newest.finishedAt ?? newest.startedAt), runId: newest.runId, spec: meta.spec, specLabel: meta.spec ? `spec ${meta.spec.version}` : "", cases });
     }
-    const groups: Group[] = [];
-    for (const s of suites.sort((a, b) => a.id.localeCompare(b.id))) {
-        const g = groupOf(s.spec);
-        let grp = groups.find(x => x.id === g.id);
-        if (!grp) groups.push(grp = { ...g, suites: [] });
-        grp.suites.push(s);
-    }
-    groups.sort((a, b) => (a.id === "fhirtone" ? 1 : 0) - (b.id === "fhirtone" ? 1 : 0) || a.id.localeCompare(b.id));
+    suites.sort((a, b) => rank(a.spec) - rank(b.spec) || a.id.localeCompare(b.id));
     // Columns: every server with a cell, ranked by passes in FHIR Core suites, then overall.
     const ids = [...new Set(all.map(c => c.server))];
-    const score = (sv: string, core: boolean) => suites.reduce((n, s) => n + (core && !groupOf(s.spec).id.startsWith("core") ? 0 : sum(latest[s.id]?.[sv]?.counts).pass), 0);
+    const score = (sv: string, core: boolean) => suites.reduce((n, s) => n + (core && !isCore(s.spec) ? 0 : sum(latest[s.id]?.[sv]?.counts).pass), 0);
     ids.sort((a, b) => score(b, true) - score(a, true) || score(b, false) - score(a, false) || a.localeCompare(b));
     const servers = ids.map(id => serverCol(id, serverTitles[id], all.find(c => c.server === id)!));
-    return { servers, groups, latest, prev, lastAt: lastAt ? fmt(lastAt) : null, results, fhirtone };
+    return { servers, suites, latest, prev, lastAt: lastAt ? fmt(lastAt) : null, results, fhirtone };
 }

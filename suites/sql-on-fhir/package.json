@@ -1,0 +1,31 @@
+{
+  "name": "@fhirtone/sql-on-fhir",
+  "version": "1.0.0",
+  "description": "SQL on FHIR v2: $sql-run, $sql-export and the shared ViewDefinition engine tests",
+  "keywords": [
+    "fhirtone-suite",
+    "sql-on-fhir",
+    "analytics"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HealthSamurai/fhirtone.git",
+    "directory": "suites/sql-on-fhir"
+  },
+  "type": "module",
+  "peerDependencies": {
+    "fhirtone": "*"
+  },
+  "fhirtone": {
+    "title": "SQL on FHIR v2",
+    "spec": {
+      "canonical": "http://hl7.org/fhir/uv/sql-on-fhir",
+      "version": "3.0.0-ballot"
+    },
+    "cases": [
+      "api",
+      "engine"
+    ]
+  }
+}

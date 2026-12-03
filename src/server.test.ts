@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { FHIRServer } from './server';
-import crud from '../suites/fhir-crud/suite';
+import crud from '../suites/fhir-r4/cases/crud';
 
 class Stub extends FHIRServer {
   calls: string[] = [];

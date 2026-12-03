@@ -1,0 +1,26 @@
+{
+  "name": "@fhirtone/smoke",
+  "version": "1.0.0",
+  "description": "fhirtone's own checks: a server answers /metadata, an NDJSON import keeps ids and references",
+  "keywords": [
+    "fhirtone-suite",
+    "smoke"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HealthSamurai/fhirtone.git",
+    "directory": "suites/smoke"
+  },
+  "type": "module",
+  "peerDependencies": {
+    "fhirtone": "*"
+  },
+  "fhirtone": {
+    "title": "fhirtone smoke",
+    "cases": [
+      "hello",
+      "import"
+    ]
+  }
+}

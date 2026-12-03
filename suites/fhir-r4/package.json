@@ -1,0 +1,33 @@
+{
+  "name": "@fhirtone/fhir-r4",
+  "version": "1.0.0",
+  "description": "FHIR R4 RESTful API: create / read / update / delete / history, search, transaction and batch",
+  "keywords": [
+    "fhirtone-suite",
+    "core",
+    "rest",
+    "search"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HealthSamurai/fhirtone.git",
+    "directory": "suites/fhir-r4"
+  },
+  "type": "module",
+  "peerDependencies": {
+    "fhirtone": "*"
+  },
+  "fhirtone": {
+    "title": "FHIR Core R4",
+    "spec": {
+      "canonical": "http://hl7.org/fhir/R4",
+      "version": "4.0.1"
+    },
+    "cases": [
+      "crud",
+      "search",
+      "transaction"
+    ]
+  }
+}

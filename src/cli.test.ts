@@ -4,7 +4,7 @@ import { join } from 'node:path';
 test('an incomplete --server option is an error and never expands to all servers', async () => {
   for (const tail of [[], ['--out', 'unused']]) {
     // Use plan: even a parser regression cannot launch real servers in this test.
-    const child = Bun.spawn([process.execPath, join(import.meta.dir, 'cli.ts'), 'plan', 'hello', '--server', ...tail], { stdout: 'pipe', stderr: 'pipe' });
+    const child = Bun.spawn([process.execPath, join(import.meta.dir, 'cli.ts'), 'plan', 'smoke', '--server', ...tail], { stdout: 'pipe', stderr: 'pipe' });
     const [exit, error] = await Promise.all([child.exited, new Response(child.stderr).text()]);
     expect(exit).not.toBe(0);
     expect(error).toContain('--server requires a value');

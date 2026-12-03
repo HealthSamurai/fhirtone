@@ -1,8 +1,0 @@
-{
-  "repo": "git+file:///Users/niquola/fhirtone",
-  "ref": "main",
-  "title": "FHIR R4 search — parameter types, modifiers, prefixes, paging, includes",
-  "owner": "fhirtone",
-  "spec": { "canonical": "http://hl7.org/fhir/R4/search.html", "version": "4.0.1" },
-  "tags": ["core", "search"]
-}

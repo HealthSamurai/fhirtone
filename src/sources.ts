@@ -1,5 +1,5 @@
 // Resolve sources (local path or git URL) and discover suites and servers by convention:
-//   <source>/fhirtone/suites/<id>/suite.ts
+//   <source>/fhirtone/suites/<id>/package.json with a "fhirtone" key + cases/  (docs/suite-package.md)
 //   <source>/fhirtone/servers/<id>/server.ts
 //   or <source>/suites/<id>, <source>/servers/<id> (this monorepo)
 import { isServerClass } from "./server";
@@ -7,6 +7,7 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, symlinkSync } from "node
 import { join, resolve } from "node:path";
 import { $ } from "bun";
 import type { Server, ServerDef, ServerEnv, SourceInfo, Suite, SuiteDef } from "./types";
+import { loadSuitePackage } from "./suite-package";
 
 const FHIRTONE_ROOT = resolve(import.meta.dir, "..");
 
@@ -59,9 +60,11 @@ export async function discover(sources: SourceInfo[], env: (server: Server) => S
     // fhirtone/suites/<id> in any repo; suites/<id> at the root of the fhirtone monorepo
     for (const [root, id] of layout(src.dir, "suites")) {
       const dir = join(root, id);
+      claim("suite", id, src);
+      if (existsSync(join(dir, "package.json"))) { suites.push({ ...loadSuitePackage(dir, id), source: src }); continue; }
+      // Legacy single-file suite: suite.ts with a test map (native) or bun:test files around it.
       const f = join(dir, "suite.ts");
       const def: SuiteDef = existsSync(f) ? (await import(f)).default ?? {} : {};
-      claim("suite", id, src);
       suites.push({ ...def, id, dir, framework: def.framework ?? ((def as any).tests && typeof (def as any).tests === "object" && !Array.isArray((def as any).tests) ? "native" : "bun"), source: src });
     }
     for (const [root, id] of layout(src.dir, "servers")) {

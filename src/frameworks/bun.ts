@@ -54,7 +54,13 @@ async function bunTest(suite: Suite, workDir: string, cellJson: object, extra: s
   return { cases: parseJUnit(readFileSync(junit, "utf8"), suite.dir), log: out + err, exOf };
 }
 
-const idOf = (c: Pick<JCase, "file" | "path" | "title">) => [c.file, ...c.path, c.title].join(" > ");
+/** "cases/crud.test.ts" → "crud": the case of a suite package; undefined for other files. */
+const caseOf = (file: string) => /^cases\/([a-z0-9][a-z0-9-]*)\.test\.tsx?$/.exec(file)?.[1];
+/** "<case>/describe > … > title" in a suite package, "<file> > describe > … > title" otherwise. */
+const idOf = (c: Pick<JCase, "file" | "path" | "title">) => {
+  const k = caseOf(c.file);
+  return k ? `${k}/${[...c.path, c.title].join(" > ")}` : [c.file, ...c.path, c.title].join(" > ");
+};
 
 export const bunFramework: Framework = {
   id: "bun",
@@ -64,7 +70,7 @@ export const bunFramework: Framework = {
   async plan(suite, workDir) {
     const sidecar = join(workDir, "notes.json");
     const { cases } = await bunTest(suite, workDir, { plan: true, sidecar }, ["-t", NO_MATCH]);
-    return cases.map((c): PlannedTest => ({ id: idOf(c), file: c.file, path: c.path, title: c.title, anchors: anchorsOf(c.title), line: c.line }));
+    return cases.map((c): PlannedTest => ({ id: idOf(c), ...(caseOf(c.file) ? { case: caseOf(c.file) } : {}), file: c.file, path: c.path, title: c.title, anchors: anchorsOf(c.title), line: c.line }));
   },
 
   async run(cell: Cell) {
