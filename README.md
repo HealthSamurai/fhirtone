@@ -267,6 +267,17 @@ Suites and servers can live in any git repo under `fhirtone/suites/<id>/` and `f
 (for example, next to an IG) and be added through `sources` in the config or a registry —
 a git repo of small JSON entries, see [registry/README.md](registry/README.md).
 
+A suite package can also be installed from npm. Every direct dependency of your `package.json` that has a
+`fhirtone` key is a suite; its id is the package name without the scope, and both names work:
+
+```sh
+npm install @fhirtone/smoke               # or bun add; fhirtone itself never downloads during a run
+fhirtone run smoke --server hapi          # same as: fhirtone run @fhirtone/smoke --server hapi
+```
+
+Servers still come from `sources` (or `servers/` in your project). Suite ids must be unique across sources and
+installed packages: a local `suites/smoke` next to an installed `@fhirtone/smoke` is an error that names both.
+
 ## Repo layout
 
 ```

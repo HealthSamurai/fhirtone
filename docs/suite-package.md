@@ -116,6 +116,15 @@ export default defineCase({
 - A matrix cell is suite × server: the sum over all its cases.
 - Expanding a suite shows one row per case; expanding a case shows its tests.
 
+## Installed from npm
+
+`npm install <suite-package>` (scoped or not) makes it a suite of the project: fhirtone reads the direct
+`dependencies` and `devDependencies` of `<project>/package.json` and takes each installed one whose
+`package.json` has a `fhirtone` key. The suite id is the name without the scope (`@acme/us-core-tests` →
+`us-core-tests`); `fhirtone run` and `plan` accept either. Nothing is downloaded at run time; a dependency that is
+declared but not installed is named in the "no suite" error. Transitive dependencies are not suites. Two suites with
+one id (a local folder and a package, or two scopes) stop the run with both locations in the message.
+
 ## Generating a suite: `fhirtone new`
 
 ```sh
