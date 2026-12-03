@@ -14,7 +14,11 @@ The catalogue of available tests (configured sources + installed npm suite packa
   fhirtone suites fhir-r4             one suite (id or npm package name): its cases
   fhirtone suites fhir-r4#crud        one case: test ids with title, rule link and required features
   fhirtone suites conditional create  search suite/case/test ids and titles, descriptions, rule links, anchors
-                                      (all words, any order; "-" and "_" count as spaces)
+                                      A test matches when EVERY word occurs somewhere in its id, title or
+                                      rule URL (any order, case-insensitive; "-", "_", "/", "#" = spaces).
+                                      Rule URLs contain words like "fhir" and "r4", so generic words match
+                                      broadly: search with the distinctive words, or drill down with
+                                      fhirtone suites <suite>#<case>.
 Each match shows a selector: paste it into fhirtone plan <selector> (fixtures, features) or
 fhirtone run <selector> --server <id>. Exit 0 with matches or a full list, 1 when a search finds nothing,
 2 for an unknown suite or case. Saved results are a different thing: fhirtone runs / results / show.`;
