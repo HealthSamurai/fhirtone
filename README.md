@@ -356,6 +356,11 @@ In Claude Code you can also use the plugin marketplace:
 /plugin install fhirtone@fhirtone
 ```
 
+**In Hyper.** [integrations/hyper](integrations/hyper) is a Hyper plugin: agents call `fhirtone.suites`,
+`fhirtone.run` (a background job that reports back when the run ends), `fhirtone.results` and `fhirtone.show`,
+and the canvas shows a run as a suite × server matrix and each test with its HTTP requests and responses. Link the
+folder into the plugin directory: `ln -s "$PWD/integrations/hyper" ~/.hyper/user/fhirtone`.
+
 Then give the agent a spec question and a target, for example:
 
 - “Write a fhirtone suite for FHIR R4 conditional update. Cover zero, one and multiple matches.”

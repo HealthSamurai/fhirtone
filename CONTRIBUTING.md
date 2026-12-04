@@ -7,6 +7,7 @@ src/        runner, CLI, FHIRServer base class, matcher, stores, UI and reports
 suites/     suite packages (package.json + cases/)
 servers/    server wrappers (server.ts + docker-compose + README)
 lib/        code shared by suites
+integrations/hyper/   Hyper plugin: agent functions and canvas pages over the CLI (--json)
 registry/   registry entries for suites and servers
 docs/       design, server interface, measured server runs, report UI
 ```
@@ -29,3 +30,9 @@ To use the skill from a checkout while editing it:
 ```sh
 ln -s "$PWD/skills/fhirtone" ~/.claude/skills/fhirtone   # Claude Code; Codex: ~/.agents/skills/fhirtone
 ```
+
+## The Hyper plugin
+
+[integrations/hyper](integrations/hyper) is a Hyper plugin (`package.json` with a `procs` block, one function per
+file under `src/fhirtone/`). It calls the CLI with `--json` and never imports fhirtone's code, so a change in the CLI's
+JSON answers (`runs`, `results`, `show`, `suites`) must keep the plugin working: its tests run with `bun test src`.

@@ -1,0 +1,8 @@
+{
+  "label": "fhirtone",
+  "href": "/rpc/fhirtone.page",
+  "hint": "page · FHIR conformance suites, runs and HTTP evidence",
+  "icon": "ph-test-tube",
+  "group": "Plugins",
+  "order": 40
+}

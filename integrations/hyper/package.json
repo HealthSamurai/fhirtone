@@ -1,0 +1,16 @@
+{
+  "name": "fhirtone",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Hyper plugin for fhirtone: run FHIR conformance suites and read their results and HTTP evidence from Hyper agents and canvas pages",
+  "license": "Apache-2.0",
+  "repository": { "type": "git", "url": "git+https://github.com/HealthSamurai/fhirtone.git", "directory": "integrations/hyper" },
+  "procs": {
+    "src": "src",
+    "label": "fhirtone",
+    "icon": "ph-test-tube",
+    "optional": true,
+    "description": "Run fhirtone FHIR conformance suites against FHIR servers and show runs, results matrices and each test's HTTP evidence as canvas pages."
+  }
+}
