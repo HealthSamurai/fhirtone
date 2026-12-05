@@ -5,7 +5,8 @@ import { expect } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve, join, relative } from "node:path";
 import { anchorsOf } from "../junit";
-import { recordFetch } from "../http";
+import { cut, recordFetch, redactHeaders } from "../http";
+import { openReceiver, type Receiver, type ReceiverOpts } from "../receiver";
 import { checkFeature, FeatureError, unmet } from "../caps";
 import { makeGen } from "../gen";
 import { is } from "../is";
@@ -124,7 +125,7 @@ async function runUnit(cell: Cell, { prefix, def, text }: Unit): Promise<Result[
     // A cell has one generator: fixtures and tests must not restart its counter.
     const gen = makeGen(crypto.randomUUID());
     /** ctx for one test or fixture; its server records calls into `ex`. */
-    const makeCtx = (ex: Exchange[], fixtures: Record<string, unknown>, signal: AbortSignal, notes: string[], data: Record<string, unknown>, audit?: (method: string, url: string) => void): TestCtx => {
+    const makeCtx = (ex: Exchange[], fixtures: Record<string, unknown>, signal: AbortSignal, notes: string[], data: Record<string, unknown>, opened: Receiver[], audit?: (method: string, url: string) => void): TestCtx => {
       const s = Object.create(server) as FHIRServer;
       const raw = fhirDefaults(recordFetch((input, init) => {
         audit?.((init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase(), input instanceof Request ? input.url : String(input));
@@ -156,6 +157,14 @@ async function runUnit(cell: Cell, { prefix, def, text }: Unit): Promise<Result[
             catch (e) { if (Date.now() > until || signal.aborted) throw e; await Bun.sleep(o.everyMs ?? 500); }
           }
         },
+        async receiver(o: ReceiverOpts = {}) {
+          // what the server sends is evidence too: an "incoming" exchange next to the test's own calls
+          const r = openReceiver({ ...o, signal, onIncoming: x => {
+            if (ex.length < 200) ex.push({ method: x.method, url: new URL(x.path, r.url).href, reqHeaders: redactHeaders(x.headers), reqBody: x.text ? cut(x.text) : undefined, status: o.status ?? 200, ms: 0, note: "incoming" });
+          } });
+          opened.push(r);
+          return r;
+        },
         data,
         file: suiteFileReader(cell.suite.dir),
         log(msg: string, value?: unknown) { notes.push(value === undefined ? msg : `${msg} ${JSON.stringify(value)}`); },
@@ -167,10 +176,11 @@ async function runUnit(cell: Cell, { prefix, def, text }: Unit): Promise<Result[
     /** Call fn(ctx) with a timeout; ctx records HTTP calls into ex. */
     const call = async (fn: (ctx: TestCtx) => unknown, fx: Record<string, unknown>, ex: Exchange[], notes: string[], ms: number, data: Record<string, unknown> = def.data ?? {}, audit?: (method: string, url: string) => void) => {
       const ac = new AbortController();
+      const opened: Receiver[] = [];
       let timer: Timer | undefined;
       const timeout = new Promise<never>((_, rej) => { timer = setTimeout(() => { ac.abort(); rej(new Error(`timeout after ${ms} ms`)); }, ms); });
-      try { return await Promise.race([Promise.resolve(fn(makeCtx(ex, fx, ac.signal, notes, data, audit))), timeout]); }
-      finally { clearTimeout(timer); }
+      try { return await Promise.race([Promise.resolve(fn(makeCtx(ex, fx, ac.signal, notes, data, opened, audit))), timeout]); }
+      finally { clearTimeout(timer); for (const r of opened) r.close(); }
     };
 
     /** Set up the listed fixtures (each once per server). Returns their values, or why a test cannot run. */

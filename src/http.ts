@@ -1,7 +1,7 @@
 import type { CallOpts, Exchange, Http, Res } from "./types";
 
 const CAP = 20_000;
-const cut = (s: string) => s.length > CAP ? s.slice(0, CAP) + `\n… (${s.length - CAP} more chars)` : s;
+export const cut = (s: string) => s.length > CAP ? s.slice(0, CAP) + `\n… (${s.length - CAP} more chars)` : s;
 export const redactHeaders = (h: Record<string, string>) => Object.fromEntries(Object.entries(h).map(([k, v]) => [k, /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key)$/i.test(k) ? "***" : v]));
 
 /** Raw FHIR HTTP client: no retries, redirects are not followed, the response is returned as is. */

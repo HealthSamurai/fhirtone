@@ -1,4 +1,4 @@
-import { FHIRServer, resolve, type StartOpts } from "fhirtone";
+import { FHIRError, FHIRServer, resolve, type StartOpts } from "fhirtone";
 import { $ } from "bun";
 
 // Aidbox under test.
@@ -39,6 +39,31 @@ export default class Aidbox extends FHIRServer {
     if (new URL(req.url).origin === new URL(this.base).origin && !req.headers.has("authorization"))
       req.headers.set("authorization", "Basic " + btoa(`${this.clientId}:${this.secret}`));
     return fetch(req);
+  }
+
+  /** A Subscriptions Backport topic that fires on writes of `resource`: the backport package, an AidboxSubscriptionTopic
+   *  and an AidboxTopicDestination of kind fhir-native-topic-based-subscription that publishes it under a FHIR
+   *  SubscriptionTopic URL (docs: tutorials/subscriptions-tutorials/fhir-subscription-r4-backport). */
+  async subscriptionTopic({ resource }: { resource: string }): Promise<string> {
+    const pkg = await this.request("POST", "$fhir-package-install", { resourceType: "Parameters", parameter: [{ name: "package", valueString: "hl7.fhir.uv.subscriptions-backport.r4@1.1.0" }] });
+    if (pkg.status !== 200) throw new FHIRError("install hl7.fhir.uv.subscriptions-backport.r4", pkg);
+    const key = `${resource}-${crypto.randomUUID()}`;
+    const internal = `http://fhirtone.test/AidboxSubscriptionTopic/${key}`, url = `http://fhirtone.test/SubscriptionTopic/${key}`;
+    const topic = await this.create({ resourceType: "AidboxSubscriptionTopic", url: internal, status: "active", trigger: [{ resource }] });
+    if (topic.status !== 201) throw new FHIRError("create AidboxSubscriptionTopic", topic);
+    const dest = await this.create({
+      resourceType: "AidboxTopicDestination",
+      meta: { profile: ["http://health-samurai.io/fhir/core/StructureDefinition/aidboxtopicdestination-fhirNativeTopicBasedSubscriptionProfile"] },
+      kind: "fhir-native-topic-based-subscription", topic: internal, status: "active", content: "full-resource",
+      parameter: [
+        { name: "subscription-specification-version", valueString: "R4-backported" },
+        { name: "fhir-topic", valueCanonical: url },
+        { name: "number-of-deliverer", valueUnsignedInt: 2 },
+        { name: "keep-events-for-period", valueUnsignedInt: 3600 },
+      ],
+    });
+    if (dest.status !== 201) throw new FHIRError("create AidboxTopicDestination", dest);
+    return url;
   }
 
   /** Fast path: TRUNCATE the tables of the types (and their history) through Aidbox $sql. */

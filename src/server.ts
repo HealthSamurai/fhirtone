@@ -119,6 +119,11 @@ export abstract class FHIRServer {
   /** Runner hook, called only after a fixture write commits (including updates to existing ids). */
   onImportWrite?(type: string, id: string): void;
 
+  /** Optional, for subscription suites: make a SubscriptionTopic that fires (at least) when a resource of this type
+   *  is created, and return its canonical URL. FHIR R4 has no standard way to define a topic, so the adapter knows
+   *  how; suites gate on the feature "subscriptionTopic". Create through this.fetch so the run records and deletes it. */
+  subscriptionTopic?(opts: { resource: string }): Promise<string>;
+
   /** Remove one tracked fixture or created resource. Adapters without DELETE can use their store. */
   async cleanupResource(type: string, id: string): Promise<void> {
     const r = await this.delete(type, id);

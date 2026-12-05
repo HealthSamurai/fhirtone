@@ -109,6 +109,7 @@ The runner audits requests through the test's `ctx.server.fetch`, including help
 | `ok(response)` | Require 2xx **and** non-null parsed body for preparation; otherwise throw `SetupError`. Don't use for a valid empty DELETE response. |
 | `unsupported(reason)` | End the test as unsupported; use when a prerequisite cannot be determined from metadata. |
 | `eventually(fn, { timeoutMs?, everyMs? }?)` | Retry a throwing async check, by default for 10 s at 500 ms intervals; return its value on success or rethrow the last error. Returning `false` is not a retry. The overall test deadline still applies. |
+| `receiver({ status? }?)` | A fresh HTTP endpoint for calls from the server under test (subscription notifications): give the server `url`, read with `next()`, `wait(fn)`, `none({ forMs })`; `received` lists all. Open until the test ends; each incoming request is recorded as evidence. The server reaches it as `host.docker.internal`; `FHIRTONE_RECEIVER_URL` (a tunnel) and `FHIRTONE_RECEIVER_PORT` override. |
 | `gen` | Test data builders, see [Generators](#generators). |
 | `fixtures`, `resources`, `data` | Requested fixture results by name; newly created map **in fixture setup only**; plain case/test inputs, respectively. |
 | `file(path)` | Read relative to the suite: `.ndjson` → array of nonblank parsed lines, `.json` → parsed value, else text. No import or HTTP write. |

@@ -25,6 +25,7 @@ export default class Sandbox extends FHIRServer {
 | `start?(opts: StartOpts)`, `stop?()`, `restart?()` | Async lifecycle hooks. `start` sets fields; it does not return a URL. An adapter that attaches should never tear down someone else's service. `restart` is optional, not part of a normal run. |
 | `ready({timeoutMs?}?)` | Default polls `fetch('metadata')` until HTTP 200, at roughly one-second intervals, with a five-minute deadline. Override if readiness requires more. |
 | `capabilities(opts?)`, `version()` | `capabilities` returns a `FHIRResponse` for `GET metadata`. `version` defaults to another metadata read; returns `{ name, version }` from `software` with fallbacks to `id` and `''`. The run's FHIR version comes from the statement's `fhirVersion`. |
+| `subscriptionTopic?({ resource })` | Optional: create a SubscriptionTopic that fires when a resource of that type is created and return its canonical URL (R4 has no standard way). Gate: feature `subscriptionTopic`; used by `subscriptions-backport`. |
 | `import(files)`, `truncate(types?)`, `cleanupResource(type,id)` | Async setup and cleanup with REST defaults; see [Data](#3-data). **No class `reset()` hook** is called; use `truncate` for explicit destructive setup. |
 
 ### Lifecycle of a run

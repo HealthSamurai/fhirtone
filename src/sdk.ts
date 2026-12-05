@@ -21,6 +21,7 @@ export type * from "./types";
 export { Unsupported, SetupError, cases, defineSuite, defineCase } from "./suite";
 export type { TestSuite, TestDef, FixtureDef, TestCtx } from "./suite";
 export type { Gen } from "./gen";
+export type { Receiver, ReceiverOpts, Incoming } from "./receiver";
 export { match } from "./match";
 export { is } from "./is";
 

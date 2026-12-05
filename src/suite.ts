@@ -16,6 +16,7 @@ import type { FHIRResponse, FHIRServer } from "./server";
 import type { Resource, Stored, SuiteDef } from "./types";
 import type { Gen } from "./gen";
 import type { Is } from "./is";
+import type { Receiver, ReceiverOpts } from "./receiver";
 
 type Fields = Record<string, unknown>;
 type Resources = Record<string, Resource>;
@@ -40,6 +41,10 @@ export interface TestCtx<F = Fields, D = Fields> {
   unsupported(why: string): never;
   /** Retry fn until it does not throw (default 10 s, every 500 ms); then rethrow the last error. */
   eventually<T>(fn: () => Promise<T>, o?: { timeoutMs?: number; everyMs?: number }): Promise<T>;
+  /** A fresh HTTP endpoint for calls from the server under test (subscription notifications, …), open until the
+   *  test or fixture ends. Give the server `url`; read what arrives with next() / wait(). Each incoming request
+   *  is recorded as evidence. Reachable from Docker as host.docker.internal; FHIRTONE_RECEIVER_URL replaces it. */
+  receiver(opts?: ReceiverOpts): Promise<Receiver>;
   /** Plain data for the test, never sent to the server: suite `data` merged with the test's own `data`. */
   data: D;
   /** Read a file of the suite folder: .ndjson → array, .json → value, anything else → text. */

@@ -1,0 +1,29 @@
+{
+  "name": "@fhirtone/subscriptions-backport",
+  "version": "1.0.0",
+  "description": "Subscriptions R5 Backport IG (FHIR R4): rest-hook handshake, notifications, payload content, $status and $events",
+  "keywords": [
+    "fhirtone-suite",
+    "subscriptions"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HealthSamurai/fhirtone.git",
+    "directory": "suites/subscriptions-backport"
+  },
+  "type": "module",
+  "peerDependencies": {
+    "fhirtone": "*"
+  },
+  "fhirtone": {
+    "title": "Subscriptions Backport R4",
+    "spec": {
+      "canonical": "http://hl7.org/fhir/uv/subscriptions-backport",
+      "version": "1.1.0"
+    },
+    "cases": [
+      "rest-hook"
+    ]
+  }
+}
