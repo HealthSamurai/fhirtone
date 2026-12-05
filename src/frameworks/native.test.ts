@@ -118,6 +118,20 @@ test('a 200 transaction envelope does not hide a failed or missing import entry'
   }
 });
 
+test('ctx.test is the running test as declared: id, meta and its own data without the suite data', async () => {
+  const source = `export default { data: { shared: 1 }, tests: {
+    'view.basic': { title: 'basic view', spec: 'view.html#basic', features: [], tags: ['engine'], readOnly: true,
+      data: { view: { resource: 'Patient' }, expect: [{ id: 'pt1' }] },
+      test: ctx => { ctx.log(JSON.stringify(ctx.test)); ctx.log(JSON.stringify(ctx.data)); ctx.log(String(Object.isFrozen(ctx.test))); } },
+  } }`;
+  const [r] = await runNative(source);
+  expect(r.status).toBe('pass');
+  const [info, data, frozen] = r.message!.split('\n');
+  expect(JSON.parse(info!)).toEqual({ id: 'view.basic', title: 'basic view', spec: 'view.html#basic', features: [], tags: ['engine'], fixtures: [], readOnly: true, after: [], data: { view: { resource: 'Patient' }, expect: [{ id: 'pt1' }] } });
+  expect(JSON.parse(data!)).toEqual({ shared: 1, view: { resource: 'Patient' }, expect: [{ id: 'pt1' }] });
+  expect(frozen).toBe('true');
+});
+
 test('ok never hands a null body to a typed suite', async () => {
   const server = new Stub();
   server.fetch = async () => new Response(null, { status: 204 });

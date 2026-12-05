@@ -61,6 +61,22 @@ export interface TestCtx<F = Fields, D = Fields> {
   fixtures: F;
 }
 
+/** ctx.test — the running test as it is declared, read-only. Only tests have it; fixture setup does not. */
+export interface TestInfo<TD = Fields> {
+  /** Id in the suite, as in reports: "crud/read", "engine/basic.basic-attribute". */
+  readonly id: string;
+  readonly title: string;
+  readonly spec?: string;
+  readonly features: readonly string[];
+  readonly tags: readonly string[];
+  readonly fixtures: readonly string[];
+  readonly readOnly: boolean;
+  readonly after: readonly string[];
+  readonly timeoutMs?: number;
+  /** The test's own `data` (without the suite's): its inputs and expected values. */
+  readonly data: TD;
+}
+
 export interface TestDef<F = Fields, D = Fields, Id extends string = string> {
   title: string;
   /** Capabilities the server must declare (checked against /metadata before the run):
@@ -76,13 +92,14 @@ export interface TestDef<F = Fields, D = Fields, Id extends string = string> {
    *  The runner checks it — a write in such a test is a fail — and may run read-only tests in parallel
    *  and on shared servers. Fixtures may still write. Default: not declared. */
   readOnly?: boolean;
-  /** Plain data for this test (ctx.data), merged over the suite's `data`. Not loaded into the server. */
+  /** Inputs and expected values of this test, plain JSON (no functions, RegExp, Date): ctx.test.data, and ctx.data
+   *  merged over the suite's `data`. The web page shows each key as a labelled block. Not loaded into the server. */
   data?: Record<string, unknown>;
   /** Ids of tests that must run first, whatever their result (order only, nothing is passed). */
   after?: Id[];
   /** Default 30 s. */
   timeoutMs?: number;
-  test(ctx: TestCtx<F, D>): unknown;
+  test(ctx: TestCtx<F, D> & { test: TestInfo }): unknown;
 }
 
 /** Setup shared by tests: runs once per server, on first use. Failure → the tests that need it are "error".
@@ -140,6 +157,7 @@ type FixtureValue<Setup, R> = Setup extends (...args: never[]) => infer V
   ? ResultOrCreated<Awaited<V>, R> : Created<R>;
 type Selected<R, S, Keys> = { [K in Extract<Keys, keyof R>]: FixtureValue<At<S, K>, R[K]> };
 type Merged<S, T> = Omit<S, keyof T> & (unknown extends T ? {} : T);
+type Own<T> = unknown extends T ? {} : T;
 
 // Infer each column separately: TS can reverse-map resources and dependency lists before it
 // contextualizes callbacks, then infer a setup's return before contextualizing tests. Do not
@@ -164,7 +182,7 @@ type NativeTests<R, S, TD, Deps, D> = {
     data?: TD[K] & Fields;
     fixtures?: (keyof R & string)[];
     after?: NoInfer<keyof TD & string>[];
-    test(ctx: TestCtx<Selected<R, S, At<Deps, K>>, Merged<D, TD[K]>>): unknown;
+    test(ctx: TestCtx<Selected<R, S, At<Deps, K>>, Merged<D, TD[K]>> & { test: TestInfo<Own<TD[K]>> }): unknown;
   }
 } & { [K in keyof Deps]: { fixtures?: Deps[K][] } };
 
@@ -178,36 +196,6 @@ export function defineSuite(def: unknown) { return def; }
 /** Define one case of a suite package: cases/<id>.ts (docs/suite-package.md). Same fields as a native suite;
  *  version, description and spec of the whole suite live in its package.json. */
 export { defineSuite as defineCase };
-
-type CaseData<R, D> = Omit<D, "row"> & { row: R };
-type CaseDef<F extends string, R, A extends string, D> = TestDef<Record<F, unknown>, CaseData<R, D>, A> & { data: CaseData<R, D> };
-
-/** A table of rows → flat tests "<prefix>.<row.id>" (docs/design.md §17). Ids come from the row, not its index,
- *  so they stay stable when rows are added. Fields may be values or functions of the row.
- *
- *    tests: { ...cases("date", rows, { title: r => `Patient?${r.q}`, test: r => async ctx => { … } }) } */
-export function cases<const Prefix extends string, const R extends { id: string }, F extends string = never, A extends string = never, D extends Fields = {}>(
-  prefix: Prefix,
-  rows: readonly R[],
-  t: { [K in keyof Omit<TestDef, "test" | "fixtures" | "after" | "data">]?: TestDef[K] | ((row: R) => TestDef[K]) } & {
-    title: string | ((row: R) => string);
-    fixtures?: F[] | ((row: R) => F[]);
-    after?: A[] | ((row: R) => A[]);
-    data?: D | ((row: R) => D);
-    test: (row: R) => TestDef<Record<F, unknown>, CaseData<R, D>>["test"];
-  },
-): Record<`${Prefix}.${R["id"]}`, CaseDef<F, R, A, D>> {
-  const out: Record<string, CaseDef<F, R, A, D>> = {};
-  for (const row of rows) {
-    const id = `${prefix}.${row.id}`;
-    if (!row.id || out[id]) throw new Error(`cases("${prefix}"): ${row.id ? `duplicate id "${row.id}"` : "a row without id"}`);
-    const def: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(t)) def[k] = k === "test" ? (v as (r: R) => unknown)(row) : typeof v === "function" ? (v as (r: R) => unknown)(row) : v;
-    def.data = { ...(def.data as object ?? {}), row };
-    out[id] = def as unknown as CaseDef<F, R, A, D>;
-  }
-  return out;
-}
 
 /** Thrown (or via ctx.unsupported) → "unsupported". */
 export class Unsupported extends Error { name = "Unsupported"; }

@@ -33,7 +33,7 @@ export interface Suite extends SuiteDef {
   dir: string;
   framework: string;
   source: SourceInfo;
-  /** Run only these test ids (from "suite#id,id"); an id also selects "<id>.*" (a cases() table)
+  /** Run only these test ids (from "suite#id,id"); an id also selects "<id>.*" (engine/basic → every engine/basic.* test)
    *  and "<id>/*" (every test of a case). */
   only?: string[];
 }

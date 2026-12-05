@@ -13,7 +13,7 @@ import { is } from "../is";
 import { match, explain } from "../match";
 
 class MatchError extends Error { name = "MatchError"; }
-import { SetupError, Unsupported, type FixtureDef, type TestCtx, type TestDef, type TestSuite } from "../suite";
+import { SetupError, Unsupported, type FixtureDef, type TestCtx, type TestDef, type TestInfo, type TestSuite } from "../suite";
 import type { FHIRServer, FHIRResponse } from "../server";
 import type { Cell, Exchange, Framework, PlannedTest, Result, Resource, Stored, Suite } from "../types";
 
@@ -26,6 +26,12 @@ function flatten(tests: TestSuite["tests"]): Flat[] {
     return { id, features: t.features ?? [], def: t };
   });
 }
+
+/** ctx.test: what the test declares, read-only. */
+const infoOf = (id: string, t: TestDef): TestInfo => Object.freeze({
+  id, title: t.title, spec: t.spec, features: t.features ?? [], tags: t.tags ?? [], fixtures: t.fixtures ?? [],
+  readOnly: t.readOnly === true, after: t.after ?? [], timeoutMs: t.timeoutMs, data: t.data ?? {},
+});
 
 /** One file of tests: a case of a suite package (prefix "<case>/") or a legacy suite.ts (no prefix). */
 export interface Unit { case?: string; prefix: string; def: TestSuite; file: string; text: string }
@@ -44,9 +50,7 @@ export async function load(suite: Suite): Promise<Unit[]> {
 function lineOf(text: string, id: string): number | undefined {
   const re = new RegExp(`^\\s*(?:"${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"|${/^[A-Za-z_$][\w$]*$/.test(id) ? id : "\\0"})\\s*:`);
   const lines = text.split("\n");
-  let i = lines.findIndex(l => re.test(l));
-  // a test made by cases("prefix", …): the line of that call
-  for (let p = id; i < 0 && p.includes("."); ) { p = p.slice(0, p.lastIndexOf(".")); const q = p; i = lines.findIndex(l => l.includes(`cases("${q}"`)); }
+  const i = lines.findIndex(l => re.test(l));
   return i >= 0 ? i + 1 : undefined;
 }
 
@@ -249,7 +253,7 @@ async function runUnit(cell: Cell, { prefix, def, text }: Unit): Promise<Result[
         else {
           const got = await fixturesFor(t.def.fixtures ?? [], [], ex);
           out = "blocked" in got ? got.blocked
-            : { status: "pass", value: await call(ctx => t.def.test(ctx), got.values, ex, notes, t.def.timeoutMs ?? cell.suite.timeoutMs ?? 30_000, { ...def.data, ...t.def.data }, t.def.readOnly ? audit : undefined) };
+            : { status: "pass", value: await call(ctx => t.def.test(Object.assign(ctx, { test: infoOf(prefix + t.id, t.def) })), got.values, ex, notes, t.def.timeoutMs ?? cell.suite.timeoutMs ?? 30_000, { ...def.data, ...t.def.data }, t.def.readOnly ? audit : undefined) };
         }
       } catch (e) {
         const err = e as Error;

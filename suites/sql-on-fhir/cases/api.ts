@@ -4,7 +4,7 @@
 // Anchors in titles are the spec's own requirement ids: [run-4], [com-10], [exp-6], [cap-2] …
 // Data: data/sof.ndjson — 3 patients, 4 observations, a Group, two ViewDefinitions and two SQLQuery Libraries,
 // all ids starting "ftsof-", so the views only see our rows even on a server full of other data.
-import { cases, defineCase } from "fhirtone";
+import { defineCase } from "fhirtone";
 import { ids, json, list, ndjson, object, rows, string } from "../json";
 import { U, VD, P, run, runPost, canon, subject, outputPart, exportJob } from "../lib";
 
@@ -193,19 +193,35 @@ export default defineCase({
         ctx.expect(ndjson(r.text)).toHaveLength(3);
       },
     },
-    ...cases("format", [
-      { id: "json", ct: /application\/json/, check: (t: string) => rows(json(t)).length === 3 },
-      { id: "ndjson", ct: /application\/x-ndjson/, check: (t: string) => ndjson(t).length === 3 },
-      { id: "csv", ct: /text\/csv/, check: (t: string) => t.trim().split(/\r?\n/).length === 4 && /^id,gender,birth_date$/.test(t.split(/\r?\n/)[0]) },
-    ], {
-      title: r => `[com-1] _format=${r.id} returns ${r.id} with its media type`,
+    "format.json": {
+      title: "[com-1] _format=json returns json with its media type",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
-      test: r => async ctx => {
-        const res = await run(ctx, [["subjectReference", VD], ["_format", r.id]]);
-        ctx.match(res, { status: 200, headers: { "content-type": r.ct } });
-        ctx.expect(r.check(res.text), `body:\n${res.text.slice(0, 500)}`).toBe(true);
+      test: async ctx => {
+        const res = await run(ctx, [["subjectReference", VD], ["_format", "json"]]);
+        ctx.match(res, { status: 200, headers: { "content-type": /application\/json/ } });
+        ctx.expect(rows(json(res.text)), `body:\n${res.text.slice(0, 500)}`).toHaveLength(3);
       },
-    }),
+    },
+    "format.ndjson": {
+      title: "[com-1] _format=ndjson returns ndjson with its media type",
+      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      test: async ctx => {
+        const res = await run(ctx, [["subjectReference", VD], ["_format", "ndjson"]]);
+        ctx.match(res, { status: 200, headers: { "content-type": /application\/x-ndjson/ } });
+        ctx.expect(ndjson(res.text), `body:\n${res.text.slice(0, 500)}`).toHaveLength(3);
+      },
+    },
+    "format.csv": {
+      title: "[com-1] _format=csv returns csv with its media type",
+      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      test: async ctx => {
+        const res = await run(ctx, [["subjectReference", VD], ["_format", "csv"]]);
+        ctx.match(res, { status: 200, headers: { "content-type": /text\/csv/ } });
+        const lines = res.text.trim().split(/\r?\n/);
+        ctx.expect(lines, `body:\n${res.text.slice(0, 500)}`).toHaveLength(4);
+        ctx.expect(lines[0]).toBe("id,gender,birth_date");
+      },
+    },
     "format-csv-no-header": {
       title: "header=false drops the CSV header row",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,

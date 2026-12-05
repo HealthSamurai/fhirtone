@@ -1,19 +1,7 @@
 import { expect, test } from "bun:test";
-import { cases, defineSuite, type FHIRResponse, type TestCtx, type TestSuite } from "./sdk";
+import { defineSuite, type FHIRResponse, type TestCtx, type TestSuite } from "./sdk";
 
 // The compiler checks all callbacks; the runner never needs a live FHIR server for this contract.
-const rows = cases("mode", [{ id: "simple", weight: 2 }, { id: "advanced", weight: 3 }], {
-  title: row => row.id,
-  fixtures: ["patient"],
-  data: row => ({ label: row.id.toUpperCase() }),
-  test: row => ctx => {
-    ctx.data.label.toLowerCase();
-    ctx.data.row.weight.toFixed();
-    ctx.expect(row.weight).toBe(ctx.data.row.weight);
-    // @ts-expect-error a cases callback only receives the fixture keys it requested
-    ctx.fixtures.other;
-  },
-});
 const native = defineSuite({
   title: "type contracts",
   data: { endpoint: "/Patient", limit: 3 },
@@ -36,7 +24,23 @@ const native = defineSuite({
     untouched: { resources: { pt: { resourceType: "Patient", active: true } }, setup: async () => {} },
   },
   tests: {
-    ...rows,
+    "mode.simple": {
+      title: "simple", fixtures: ["patient"],
+      data: { label: "SIMPLE", weight: 2 },
+      test: ctx => {
+        ctx.test.data.label.toLowerCase();
+        ctx.test.data.weight.toFixed();
+        ctx.data.endpoint.toUpperCase();
+        ctx.test.id.toUpperCase();
+        ctx.test.features.includes("x");
+        // @ts-expect-error ctx.test.data is the test's own data, without the suite's
+        ctx.test.data.endpoint;
+        // @ts-expect-error ctx.test is read-only
+        ctx.test.title = "changed";
+        // @ts-expect-error a test only receives the fixture keys it requested
+        ctx.fixtures.other;
+      },
+    },
     read: {
       title: "read", fixtures: ["derived", "patient", "untouched"], after: ["mode.simple"],
       data: { limit: "overridden" },
@@ -71,20 +75,16 @@ const native = defineSuite({
 // Negative calls kept on a single line so overload diagnostics stay attached to the directive.
 // @ts-expect-error no fixtures declared in the suite
  defineSuite({ title: "x", tests: { t: { title: "t", fixtures: ["oops"], test() {} } } });
-// @ts-expect-error test.after must name another declared test even with no cases spread
+// @ts-expect-error test.after must name another declared test
  defineSuite({ title: "x", tests: { t: { title: "t", after: ["oops"], test() {} } } });
 // @ts-expect-error unknown fixture in a test
 defineSuite({ title: "x", fixtures: { a: {} }, tests: { t: { title: "t", fixtures: ["b"], test() {} } } });
 // @ts-expect-error unknown fixture in setup dependencies
 defineSuite({ title: "x", fixtures: { a: { fixtures: ["b"] } }, tests: {} });
-// @ts-expect-error typo in a dependency on a generated test id
-defineSuite({ title: "x", fixtures: { patient: {} }, tests: { ...rows, t: { title: "t", after: ["mode.typo"], test() {} } } });
-// @ts-expect-error cases declaring a missing fixture cannot be spread into this suite
-defineSuite({ title: "x", fixtures: { unrelated: {} }, tests: { ...rows } });
+// @ts-expect-error typo in a dependency on a dotted test id
+defineSuite({ title: "x", tests: { "mode.simple": { title: "m", test() {} }, t: { title: "t", after: ["mode.typo"], test() {} } } });
 // @ts-expect-error resources need a resourceType
 defineSuite({ title: "x", fixtures: { a: { resources: { pt: { active: true } } } }, tests: {} });
-// @ts-expect-error the helper retains literal row ids
-rows["mode.unseen"];
 
 const standalone = {
   title: "standalone", tests: { smoke: { title: "smoke", test: ctx => ctx.match(ctx.data, {}) } },
@@ -115,8 +115,8 @@ void checkIo;
 
 test("definition helpers retain plain native suite objects and legacy metadata", () => {
   expect(explicit.tests.smoke.title).toBe(standalone.tests.smoke.title);
-  expect(Object.keys(native.tests)).toEqual(["mode.simple", "mode.advanced", "read", "noFixtures"]);
-  expect(rows["mode.simple"].data.row.weight).toBe(2);
+  expect(Object.keys(native.tests)).toEqual(["mode.simple", "read", "noFixtures"]);
+  expect(native.tests["mode.simple"].data?.weight).toBe(2);
   const metadata = { title: "legacy", framework: "bun", tests: ["a.test.ts"], revision: 1 };
   expect(defineSuite(metadata)).toBe(metadata);
   expect(defineSuite(metadata).revision).toBe(1);

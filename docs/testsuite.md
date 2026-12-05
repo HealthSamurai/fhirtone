@@ -84,21 +84,37 @@ versioned: {
 
 Cleanup is best effort, **not rollback**. The runner tracks `201` + `Location`, created entries with locations in recorded POST bundle responses, and committed import writes. At case end it calls `cleanupResource` once per distinct id in reverse write order. An import that updated an existing id can therefore **delete** that resource; it cannot restore its original contents. `cleanup: false` disables this pass; `FHIRTONE_KEEP=1` also keeps managed servers. Neither prevents an explicit truncate.
 
-## Read-only and table-driven tests
+## Read-only tests
 
 The runner audits requests through the test's `ctx.server.fetch`, including helpers built on it. GET, HEAD, OPTIONS and POST to a pathname ending in `/_search` are safe. Other POSTs need a matching `config.safe` expression on the URL (e.g. [SQL on FHIR](../suites/sql-on-fhir/cases/api.ts): `safe: [/\/\$sql-run(\?|$)/]`). A write is **not prevented**: the first attempted write turns an otherwise passing `readOnly: true` test into a failure. Fixture requests are outside this audit. It is not a sandbox or a switch for parallel execution.
 
-`cases(prefix, rows, template)` generates `<prefix>.<row.id>` tests. Each row needs a unique nonempty id. Fields can be constants or row functions; `test` is a factory. The generated test also sees the row as `ctx.data.row`.
+## Test data and `ctx.test`
+
+A test keeps its inputs and expected values in its own `data`, as plain JSON (no functions, RegExp or Date). The test
+reads it as `ctx.test.data`; `ctx.data` is the same data merged over the suite's `data`. The web page shows each key of a
+test's `data`: short values next to the test's metadata, larger ones (a view, resources, expected rows) as labelled JSON
+blocks above the code. Write every test out in full: no tables of rows, no loops that make tests. When many tests differ
+only in data, generate the test file (e.g. `suites/sql-on-fhir/engine/generate.ts`).
 
 ```ts
-// Inside tests, adapted from the R4 CRUD case. Select the table with #crud/read-unknown.
-...cases("read-unknown", [{ id: "patient", type: "Patient" }, { id: "observation", type: "Observation" }], {
-  title: r => `[3.1.0.2] unknown ${r.type} id is 404`, readOnly: true,
-  features: r => [`interaction:${r.type}.read`],
-  test: r => async ctx => ctx.match(await ctx.server.read(r.type, ctx.gen.uid("does-not-exist-")),
-    { status: 404, body: { resourceType: "OperationOutcome" } }),
-}),
+"basic.basic-attribute": {
+  title: "basic: basic attribute",
+  features: ["op:sql-run or viewRun"], readOnly: true,
+  data: {
+    view: { resourceType: "ViewDefinition", status: "active", resource: "Patient", select: [{ column: [{ name: "id", path: "id" }] }] },
+    resources: [{ resourceType: "Patient", id: "pt1" }],
+    expect: [{ id: "pt1" }],
+  },
+  test: async ctx => {
+    const { view, resources } = ctx.test.data;
+    const res = await runView(ctx, view, resources, "json");
+    ctx.expect(canon(rows(json(res.text)))).toEqual(canon(ctx.test.data.expect));
+  },
+},
 ```
+
+`ctx.test` is the running test as declared, read-only: `id` (as in reports, `engine/basic.basic-attribute`), `title`,
+`spec`, `features`, `tags`, `fixtures`, `readOnly`, `after`, `timeoutMs` and `data`. Fixture setup has no `ctx.test`.
 
 ## The context
 
@@ -112,6 +128,7 @@ The runner audits requests through the test's `ctx.server.fetch`, including help
 | `receiver({ status? }?)` | A fresh HTTP endpoint for calls from the server under test (subscription notifications): give the server `url`, read with `next()`, `wait(fn)`, `none({ forMs })`; `received` lists all. Open until the test ends; each incoming request is recorded as evidence. The server reaches it as `host.docker.internal`; `FHIRTONE_RECEIVER_URL` (a tunnel) and `FHIRTONE_RECEIVER_PORT` override. |
 | `gen` | Test data builders, see [Generators](#generators). |
 | `fixtures`, `resources`, `data` | Requested fixture results by name; newly created map **in fixture setup only**; plain case/test inputs, respectively. |
+| `test` | The running test as declared, read-only: `id`, `title`, `spec`, `features`, `tags`, `fixtures`, `readOnly`, `after`, `timeoutMs`, and its own `data`. Tests only. |
 | `file(path)` | Read relative to the suite: `.ndjson` → array of nonblank parsed lines, `.json` → parsed value, else text. No import or HTTP write. |
 | `log(message, value?)`, `signal` | Add a test report note (optional value is JSON-stringified); deadline abort signal, combined with explicit signals for test requests. JS itself is not killed: pass `signal` to other cancellable work. |
 

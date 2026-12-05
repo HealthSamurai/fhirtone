@@ -1,6 +1,7 @@
 /**
  * The body of one test row on the case page: the test's metadata (id, spec, features, fixtures that open their code
- * in a popup, read-only, tags, order, its cases() row), the highlighted body of its test function, and only the
+ * in a popup, read-only, tags, order, scalar values of its `data`), each object or array of its `data` as a labelled JSON block,
+ * the highlighted body of its test function, and only the
  * servers where it failed, each with its message and a link to the HTTP evidence (the row already marks the rest).
  * @param opts.suite Suite id.
  * @param opts.test Test id.
@@ -22,6 +23,10 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
     ]);
     const label = (text: string) => `<div class="mb-1 text-[11px] font-medium text-ink-subtle">${text}</div>`;
     const chips = (xs: string[]) => `<span class="flex flex-wrap gap-1">${xs.map(x => kit.chip({ text: x, mono: true })).join("")}</span>`;
+    // The test's data: scalars go into the props, objects and arrays become labelled JSON blocks, in key order.
+    const data = Object.entries(def?.data ?? {});
+    const short = (v: unknown) => v === null || typeof v !== "object";
+    const inline = (v: unknown) => typeof v === "string" ? esc(v) : `<span class="font-mono text-[12px]">${esc(JSON.stringify(v))}</span>`;
 
     // A fixture opens its code in a native popover: no script, closes on a click outside or Esc.
     const uid = t.id.replace(/[^\w-]/g, "_");
@@ -42,8 +47,10 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
         ...(def?.tags.length ? [{ label: "Tags", value: chips(def.tags) }] : []),
         ...(def?.after.length ? [{ label: "Runs after", value: chips(def.after) }] : []),
         ...(def?.timeoutMs ? [{ label: "Timeout", value: `${def.timeoutMs / 1000} s` }] : []),
+        ...data.filter(([, v]) => short(v)).map(([k, v]) => ({ label: k, value: inline(v) })),
     ] });
-    const row = def?.row === undefined ? "" : `<div class="mt-3">${label("Row of the cases() table")}<div class="kit-code kit-body max-h-64 overflow-auto rounded-lg border border-hairline">${await kit.highlight({ code: JSON.stringify(def.row, null, 2), lang: "json" })}</div></div>`;
+    const blocks = (await Promise.all(data.filter(([, v]) => !short(v)).map(async ([k, v]) =>
+        `<div class="mt-3">${label(esc(k))}<div class="kit-code kit-body max-h-64 overflow-auto rounded-lg border border-hairline">${await kit.highlight({ code: JSON.stringify(v, null, 2), lang: "json" })}</div></div>`))).join("");
     const code = src ? await kit.code({ code: src.code, from: src.from, file: t.file })
         : `<div class="text-[12px] text-ink-subtle">Source not found in <span class="font-mono">${esc(t.file)}</span></div>`;
 
@@ -57,5 +64,5 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
         const evidence = `<a class="ml-auto shrink-0 text-[12px] text-ink-subtle hover:text-accent" href="/cell/${encodeURIComponent(su.id)}/${encodeURIComponent(s.id)}#${encodeURIComponent(t.id)}">Evidence →</a>`;
         return `<div class="py-1"><div class="flex min-h-6 items-center gap-2.5">${kit.status({ status: r.status })}<span class="shrink-0 text-ink">${esc(s.title)}</span><span class="min-w-0 flex-1 truncate text-[12px] text-ink-subtle">${esc(r.reason ?? "")}</span>${evidence}</div>${msg && msg !== r.reason ? `<pre class="ml-6 mt-1 overflow-auto whitespace-pre-wrap rounded-md bg-fail/5 px-2.5 py-1.5 text-[11.5px] leading-[17px] text-fail">${esc(msg)}</pre>` : ""}</div>`;
     }).join("");
-    return `${props}${row}<div class="mt-3">${code}</div>${failures ? `<div class="mt-3">${label(`Failed on ${failed.length} of ${ran.length} servers`)}${failures}</div>` : ""}`;
+    return `${props}${blocks}<div class="mt-3">${code}</div>${failures ? `<div class="mt-3">${label(`Failed on ${failed.length} of ${ran.length} servers`)}${failures}</div>` : ""}`;
 }

@@ -136,7 +136,7 @@ server-specific setup out of suites.
 `fhirtone docs <topic>` prints the reference of the installed version:
 
 - `suite-package` — `package.json`, the `fhirtone` key, case files, suites as npm packages
-- `testsuite` — test fields, feature gates, fixtures and cleanup, `ctx`, generators, table-driven tests
+- `testsuite` — test fields, feature gates, fixtures and cleanup, `ctx`, generators, test data and `ctx.test`
 - `match` — `ctx.match` patterns and `ctx.is` predicates
 - `server` — the `FHIRServer` contract, attach vs managed, auth, import, truncate, an offline mock check
 

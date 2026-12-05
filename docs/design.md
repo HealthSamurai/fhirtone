@@ -511,33 +511,28 @@ Built from the per-test `features`, so it always matches what the suite really c
 `--coverage` takes a file or URL; the level comes from the `capabilitystatement-expectation` extension.
 Code: `src/requirements.ts`, `src/caps.ts` (tests: `src/caps.test.ts`).
 
-## 17. Many tests from a table
+## 17. Test data in the test
 
 ```ts
-import { cases, defineCase } from "fhirtone";
-
-const rows = [{ id: "patient", type: "Patient" }, { id: "observation", type: "Observation" }];
-
-export default defineCase({
-  title: "Read unknown resources",
-  tests: {
-    ...cases("read-unknown", rows, {
-      title: r => `[http-read] unknown ${r.type} id returns 404`,
-      features: r => [`interaction:${r.type}.read`],
-      readOnly: true,
-      test: r => async ctx => {
-        const res = await ctx.server.read(r.type, ctx.gen.uid("absent-"));
-        ctx.match(res, { status: 404, body: { resourceType: "OperationOutcome" } });
-      },
-    }),
+"basic.basic-attribute": {
+  title: "basic: basic attribute",
+  data: {
+    view: { resourceType: "ViewDefinition", status: "active", resource: "Patient", select: [{ column: [{ name: "id", path: "id" }] }] },
+    resources: [{ resourceType: "Patient", id: "pt1" }],
+    expect: [{ id: "pt1" }],
   },
-});
+  test: async ctx => {
+    const res = await runView(ctx, ctx.test.data.view, ctx.test.data.resources, "json");
+    ctx.expect(canon(rows(json(res.text)))).toEqual(canon(ctx.test.data.expect));
+  },
+},
 ```
 
-`cases` returns ordinary flat tests with ids `read-unknown.patient`, `read-unknown.observation`, … — taken from the row, not
-its index, so ids stay stable when rows are added. Every field may be a value or a function of the row (`features: r => [...]`);
-the row is also in `ctx.data.row`. Working example: `read-unknown` in `suites/fhir-r4/cases/crud.ts`.
-`fhirtone run fhir-r4#crud/read-unknown` runs all rows of the table.
+Every test is written out in full, with its own data: no tables of rows that make tests. When many tests differ only in
+data, a generator writes the file (`suites/sql-on-fhir/engine/generate.ts` writes the 144 engine tests from JSON).
+`data` is plain JSON, so the web page shows it without running the test: each key as a labelled block. `ctx.test` is the
+running test's declaration (id, title, spec, features, tags, fixtures, readOnly, after, timeoutMs, data), read-only.
+`fhirtone run sql-on-fhir#engine/basic` runs every `engine/basic.*` test: an id also selects its dotted children.
 
 ## 18. One test at a time
 
