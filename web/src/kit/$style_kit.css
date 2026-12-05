@@ -33,3 +33,11 @@ details.kit-disclosure[open] > summary .kit-chevron { transform: rotate(90deg); 
 .kit-popover > .kit-code { border: 0; }
 /* procs paints every span with --shiki-light-bg (white): keep the block's own background behind the text */
 .kit .shiki { --shiki-light-bg: transparent !important; }
+/* kit.data: one switch shows every value of the group as YAML or JSON; long lines wrap, an open value is never a scroll box */
+.kit-data:has(input[value="json"]:checked) .kit-yaml, .kit-data:has(input[value="yaml"]:checked) .kit-json { display: none; }
+.kit-data pre.shiki { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: visible; }
+.kit-fmt { display: inline-flex; gap: 2px; font-size: 11px; line-height: 18px; }
+.kit-fmt label { cursor: pointer; padding: 0 6px; border-radius: 4px; color: var(--color-ink-subtle); }
+.kit-fmt label:hover { color: var(--color-ink); }
+.kit-fmt label:has(input:checked) { background: var(--color-surface-2); color: var(--color-ink); }
+.kit-fmt input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }

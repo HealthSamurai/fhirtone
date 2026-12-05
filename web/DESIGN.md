@@ -52,6 +52,8 @@ it on **white**. Nothing on a page is decorative; colour means something.
 6. **Machines write mono.** Ids, file paths, URLs, HTTP methods, JSON and code use the mono font.
 7. **Progressive disclosure.** Lists stay one line per item; details (code, evidence) open in place, loaded by htmx
    when first opened.
+8. **One scroll.** The page scrolls, its parts do not: an open block shows all of its content, never a box with its
+   own vertical scroll inside the page (only a popover floating over the page may scroll).
 
 ## Colour
 
@@ -119,6 +121,7 @@ HTML string. Tokens and the few component rules Tailwind cannot express live in 
 | `kit.section({ title, count?, right?, body })` | A labelled group of rows |
 | `kit.row({ lead?, title, meta?, trail?, href? })` | One dense 32px list row; hover `surface-1` |
 | `kit.disclosure({ summary, body?, src?, open? })` | A row that opens in place; `src` loads the body with htmx on first open |
+| `kit.data({ entries, id, label? })` | Accordion of structured values (a test's `data`): a row per key, YAML (default) or JSON switch, no inner scroll |
 | `kit.code({ code, lang?, from?, file?, links? })` | Shiki (github-light) on white in a hairline frame, line numbers starting at `from`, optional file header |
 | `kit.exchange({ exchange })` | One HTTP call: method chip, URL, status, time; request and response bodies open on demand |
 | `kit.props({ items })` | Key → value list (labels left, values right) |

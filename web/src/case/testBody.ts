@@ -1,6 +1,6 @@
 /**
  * The body of one test row on the case page: the test's metadata (id, spec, features, fixtures that open their code
- * in a popup, read-only, tags, order, scalar values of its `data`), each object or array of its `data` as a labelled JSON block,
+ * in a popup, read-only, tags, order, scalar values of its `data`), the objects and arrays of its `data` as an accordion (YAML or JSON),
  * the highlighted body of its test function, and only the
  * servers where it failed, each with its message and a link to the HTTP evidence (the row already marks the rest).
  * @param opts.suite Suite id.
@@ -23,7 +23,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
     ]);
     const label = (text: string) => `<div class="mb-1 text-[11px] font-medium text-ink-subtle">${text}</div>`;
     const chips = (xs: string[]) => `<span class="flex flex-wrap gap-1">${xs.map(x => kit.chip({ text: x, mono: true })).join("")}</span>`;
-    // The test's data: scalars go into the props, objects and arrays become labelled JSON blocks, in key order.
+    // The test's data: scalars go into the props, objects and arrays into an accordion (kit.data), in key order.
     const data = Object.entries(def?.data ?? {});
     const short = (v: unknown) => v === null || typeof v !== "object";
     const inline = (v: unknown) => typeof v === "string" ? esc(v) : `<span class="font-mono text-[12px]">${esc(JSON.stringify(v))}</span>`;
@@ -49,8 +49,8 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
         ...(def?.timeoutMs ? [{ label: "Timeout", value: `${def.timeoutMs / 1000} s` }] : []),
         ...data.filter(([, v]) => short(v)).map(([k, v]) => ({ label: k, value: inline(v) })),
     ] });
-    const blocks = (await Promise.all(data.filter(([, v]) => !short(v)).map(async ([k, v]) =>
-        `<div class="mt-3">${label(esc(k))}<div class="kit-code kit-body max-h-64 overflow-auto rounded-lg border border-hairline">${await kit.highlight({ code: JSON.stringify(v, null, 2), lang: "json" })}</div></div>`))).join("");
+    const large = data.filter(([, v]) => !short(v));
+    const blocks = large.length ? `<div class="mt-3">${await kit.data({ entries: large, id: uid })}</div>` : "";
     const code = src ? await kit.code({ code: src.code, from: src.from, file: t.file })
         : `<div class="text-[12px] text-ink-subtle">Source not found in <span class="font-mono">${esc(t.file)}</span></div>`;
 

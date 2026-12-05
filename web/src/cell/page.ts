@@ -22,7 +22,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
     results.sort((a: any, b: any) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
     const tone: Record<string, string> = { pass: "text-success", fail: "text-error", error: "text-error", unsupported: "text-subtle", skip: "text-subtle" };
     const mark: Record<string, string> = { pass: "✓", fail: "✗", error: "!", unsupported: "–", skip: "–" };
-    const body = (label: string, s?: string) => s ? `<details class="mt-1"><summary class="cursor-pointer text-xs text-subtle">${label}</summary><pre class="mt-1 max-h-64 overflow-auto rounded bg-base-200 p-2 text-[11px] whitespace-pre-wrap">${esc(pretty(s))}</pre></details>` : "";
+    const body = (label: string, s?: string) => s ? `<details class="mt-1"><summary class="cursor-pointer text-xs text-subtle">${label}</summary><pre class="mt-1 rounded bg-base-200 p-2 text-[11px] whitespace-pre-wrap">${esc(pretty(s))}</pre></details>` : "";
     const exchange = (x: any) => `<div class="border-t border-base-200 py-2">
       <div class="font-mono text-xs"><span class="font-semibold">${esc(x.method)}</span> ${esc(x.url)} → <span class="${(x.status ?? 0) >= 400 || x.error ? "text-error" : "text-success"} font-semibold">${esc(x.status ?? x.error ?? "?")}</span> <span class="text-subtle">${esc(x.ms)} ms${x.note ? " · " + esc(x.note) : ""}</span></div>
       <div class="flex gap-4">${body("request body", x.reqBody)}${body("response body", x.resBody)}</div></div>`;
