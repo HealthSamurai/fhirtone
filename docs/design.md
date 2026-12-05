@@ -530,7 +530,7 @@ Code: `src/requirements.ts`, `src/caps.ts` (tests: `src/caps.test.ts`).
 
 Every test is written out in full, with its own data: no tables of rows that make tests. When many tests differ only in
 data, a generator writes the file (`suites/sql-on-fhir/engine/generate.ts` writes the 144 engine tests from JSON).
-`data` is plain JSON, so the web page shows it without running the test: each key as a labelled block. `ctx.test` is the
+`data` is plain JSON, so the web page shows it without running the test: a row per key that opens to YAML or JSON. `ctx.test` is the
 running test's declaration (id, title, spec, features, tags, fixtures, readOnly, after, timeoutMs, data), read-only.
 `fhirtone run sql-on-fhir#engine/basic` runs every `engine/basic.*` test: an id also selects its dotted children.
 

@@ -88,8 +88,10 @@ export default defineCase({
    before choosing an assertion.
 2. **One test, one rule.** Stable id, a `spec` link and a `[3.1.0.2]` or `[req-id]` anchor in the title (only a
    dotted section number or a hyphenated id counts). Declare `features` against `/metadata`: a missing required
-   interaction is `unsupported`; an omitted optional flag lets the test run. Bump `version` in `package.json`
-   when tests change.
+   interaction is `unsupported`; an omitted optional flag lets the test run; `"a or b"` is met by either. Write
+   every test out in full: no tables of rows, no loops that make tests. Inputs and expected values go into the
+   test's `data` (plain JSON, shown on the web page) and are read as `ctx.test.data`; when many tests differ only
+   in data, generate the case file. Bump `version` in `package.json` when tests change.
 3. **Isolate data.** Disposable servers, lazy fixtures for shared setup, fresh `ctx.gen` data for tests that write
    (`ctx.gen.patient({ birthDate: "1950-01-01" })` — overrides replace whole fields; nothing is validated).
    Mark `readOnly: true` only when the test's own requests are safe. Fixture imports can overwrite ids; cleanup
@@ -128,8 +130,9 @@ export default class MyFhir extends FHIRServer {
 ```
 
 For a managed server extend `ComposeServer`, put `docker-compose.yaml` next to `server.ts` and call
-`this.up(opts, base, ports)` in `start`. Optional `import(files)` and `truncate(types)` speed up fixtures. Keep
-server-specific setup out of suites.
+`this.up(opts, base, ports)` in `start`. Optional `import(files)` and `truncate(types)` speed up fixtures;
+optional `viewRun()` runs the sql-on-fhir engine tests on a server without `$sql-run`. Keep server-specific setup
+out of suites.
 
 ## Reference
 

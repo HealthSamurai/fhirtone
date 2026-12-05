@@ -58,7 +58,7 @@ Each string in `features` is a requirement, not an assertion. REST checks use `r
 | `instantiates:<canonical>` | Top-level `instantiates` or `implementationGuide`. |
 | `feature:<canonical>=true` | HL7 `…/StructureDefinition/feature` extension anywhere in the statement: match its `definition` canonical/URI and `value` sub-extension. Default wanted value is `true`. |
 
-A definite **no** gives `unsupported`. An omitted optional flag, common result parameter (e.g. `_count`), or application feature is **undeclared**: the test runs; a test-level gate adds a note. Invalid kinds, interaction codes or flag values are setup errors. A bare name like `restart` or `sof.sql` checks that the adapter member exists, not `/metadata`.
+A definite **no** gives `unsupported`. An omitted optional flag, common result parameter (e.g. `_count`), or application feature is **undeclared**: the test runs; a test-level gate adds a note. Invalid kinds, interaction codes or flag values are setup errors. A bare name like `restart` or `sof.sql` checks that the adapter member exists, not `/metadata`. A need with alternatives, `"a or b"`, is met when any one of them is: `op:sql-run or viewRun` runs on a server that declares `$sql-run` or whose adapter has `viewRun`.
 
 ## Fixtures and cleanup
 
@@ -92,8 +92,8 @@ The runner audits requests through the test's `ctx.server.fetch`, including help
 
 A test keeps its inputs and expected values in its own `data`, as plain JSON (no functions, RegExp or Date). The test
 reads it as `ctx.test.data`; `ctx.data` is the same data merged over the suite's `data`. The web page shows each key of a
-test's `data`: short values next to the test's metadata, larger ones (a view, resources, expected rows) as labelled JSON
-blocks above the code. Write every test out in full: no tables of rows, no loops that make tests. When many tests differ
+test's `data`: short values next to the test's metadata, larger ones (a view, resources, expected rows) as rows above
+the code, each opening in place to its value in YAML or JSON. Write every test out in full: no tables of rows, no loops that make tests. When many tests differ
 only in data, generate the test file (e.g. `suites/sql-on-fhir/engine/generate.ts`).
 
 ```ts
