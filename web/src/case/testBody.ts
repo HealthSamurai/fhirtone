@@ -1,6 +1,7 @@
 /**
- * The body of one test row on the case page: the test's highlighted source (file:line, spec link) and its newest
- * outcome on every server, with the failure message and a link to the HTTP evidence.
+ * The body of one test row on the case page: the test's metadata (id, spec, features, fixtures that open their code
+ * in a popup, read-only, tags, order, its cases() row), the highlighted body of its test function, and only the
+ * servers where it failed, each with its message and a link to the HTTP evidence (the row already marks the rest).
  * @param opts.suite Suite id.
  * @param opts.test Test id.
  */
@@ -13,15 +14,48 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
     const run = await ctx.fns.ft.run({ id: su.runId });
     const t = run?.plan[su.id]?.find(p => p.id === opts.test);
     if (!t) return kit.empty({ title: "This test is not in the latest run" });
-    const src = await ctx.fns.ft.testSource({ suite: su.id, file: t.file, line: t.line });
-    const spec = t.spec ? `<a class="hover:text-accent" href="${esc(t.spec)}" target="_blank" rel="noopener">${esc(t.anchors?.[0] ?? "Spec")} ↗</a>` : "";
-    const code = src ? await kit.code({ code: src.code, from: src.from, file: t.file, links: spec }) : `<div class="text-[12px] text-ink-subtle">Source not found: <span class="font-mono">${esc(t.file)}</span></div>`;
-    const res = await ctx.fns.ft.statuses({ model: M, suite: su.id });
-    const outcomes = M.servers.filter(s => M.latest[su.id]?.[s.id]).map(s => {
+    const name = t.id.slice(t.id.indexOf("/") + 1);
+    const [src, def, res] = await Promise.all([
+        ctx.fns.ft.testSource({ suite: su.id, file: t.file, line: t.line, name }),
+        ctx.fns.ft.testDef({ suite: su.id, file: t.file, name }),
+        ctx.fns.ft.statuses({ model: M, suite: su.id }),
+    ]);
+    const label = (text: string) => `<div class="mb-1 text-[11px] font-medium text-ink-subtle">${text}</div>`;
+    const chips = (xs: string[]) => `<span class="flex flex-wrap gap-1">${xs.map(x => kit.chip({ text: x, mono: true })).join("")}</span>`;
+
+    // A fixture opens its code in a native popover: no script, closes on a click outside or Esc.
+    const uid = t.id.replace(/[^\w-]/g, "_");
+    const fixtures = await Promise.all((def?.fixtures ?? []).map(async f => {
+        const fx = await ctx.fns.ft.fixtureSource({ suite: su.id, file: t.file, name: f });
+        if (!fx) return kit.chip({ text: f, mono: true });
+        const id = `fx-${uid}-${f.replace(/[^\w-]/g, "_")}`;
+        const close = `<button type="button" popovertarget="${id}" popovertargetaction="hide" class="text-ink-subtle hover:text-ink" aria-label="Close">✕</button>`;
+        return `<button type="button" popovertarget="${id}" class="inline-flex h-5 items-center rounded bg-accent/10 px-1.5 font-mono text-[11px] font-medium text-accent hover:bg-accent/15" title="Show the fixture">${esc(f)}</button>`
+            + `<div popover id="${id}" class="kit-popover">${await kit.code({ code: fx.code, from: fx.from, file: t.file, links: close })}</div>`;
+    }));
+    const props = kit.props({ items: [
+        { label: "Id", value: `<span class="font-mono text-[12px] text-ink-muted">${esc(`${su.id}#${t.id}`)}</span>` },
+        ...(t.spec ? [{ label: "Spec", value: `<a class="text-accent hover:underline" href="${esc(t.spec)}" target="_blank" rel="noopener">${esc(t.anchors?.length ? t.anchors.join(" ") : t.spec)} ↗</a>` }] : []),
+        ...(def?.features.length ? [{ label: "Features", value: chips(def.features) }] : []),
+        ...(fixtures.length ? [{ label: "Fixtures", value: `<span class="flex flex-wrap gap-1">${fixtures.join("")}</span>` }] : []),
+        ...(def?.readOnly ? [{ label: "Read-only", value: "yes" }] : []),
+        ...(def?.tags.length ? [{ label: "Tags", value: chips(def.tags) }] : []),
+        ...(def?.after.length ? [{ label: "Runs after", value: chips(def.after) }] : []),
+        ...(def?.timeoutMs ? [{ label: "Timeout", value: `${def.timeoutMs / 1000} s` }] : []),
+    ] });
+    const row = def?.row === undefined ? "" : `<div class="mt-3">${label("Row of the cases() table")}<div class="kit-code kit-body max-h-64 overflow-auto rounded-lg border border-hairline">${await kit.highlight({ code: JSON.stringify(def.row, null, 2), lang: "json" })}</div></div>`;
+    const code = src ? await kit.code({ code: src.code, from: src.from, file: t.file })
+        : `<div class="text-[12px] text-ink-subtle">Source not found in <span class="font-mono">${esc(t.file)}</span></div>`;
+
+    const ran = M.servers.filter(s => M.latest[su.id]?.[s.id]);
+    const failed = ran.flatMap(s => {
         const r = res[t.id]?.[s.id];
-        const msg = r?.message?.split(/\n\s+at /)[0]?.trim();
-        const evidence = r ? `<a class="shrink-0 text-[12px] text-ink-subtle hover:text-accent" href="/cell/${encodeURIComponent(su.id)}/${encodeURIComponent(s.id)}#${encodeURIComponent(t.id)}">Evidence →</a>` : "";
-        return `<div class="border-b border-hairline py-1.5 last:border-0"><div class="flex min-h-6 items-center gap-2.5">${kit.status({ status: r?.status })}<span class="w-32 shrink-0 truncate text-ink">${esc(s.title)}</span><span class="min-w-0 flex-1 truncate text-[12px] text-ink-subtle">${esc(r?.status === "pass" ? "" : r?.reason ?? (r ? "" : "not run"))}</span>${evidence}</div>${msg && msg !== r?.reason ? `<pre class="ml-6 mt-1 overflow-auto whitespace-pre-wrap rounded-md bg-fail/5 px-2.5 py-1.5 text-[11.5px] leading-[17px] text-fail">${esc(msg)}</pre>` : ""}</div>`;
+        return r && (r.status === "fail" || r.status === "error") ? [{ s, r }] : [];
+    });
+    const failures = failed.map(({ s, r }) => {
+        const msg = r.message?.split(/\n\s+at /)[0]?.trim();
+        const evidence = `<a class="ml-auto shrink-0 text-[12px] text-ink-subtle hover:text-accent" href="/cell/${encodeURIComponent(su.id)}/${encodeURIComponent(s.id)}#${encodeURIComponent(t.id)}">Evidence →</a>`;
+        return `<div class="py-1"><div class="flex min-h-6 items-center gap-2.5">${kit.status({ status: r.status })}<span class="shrink-0 text-ink">${esc(s.title)}</span><span class="min-w-0 flex-1 truncate text-[12px] text-ink-subtle">${esc(r.reason ?? "")}</span>${evidence}</div>${msg && msg !== r.reason ? `<pre class="ml-6 mt-1 overflow-auto whitespace-pre-wrap rounded-md bg-fail/5 px-2.5 py-1.5 text-[11.5px] leading-[17px] text-fail">${esc(msg)}</pre>` : ""}</div>`;
     }).join("");
-    return `${code}<div class="mt-3"><div class="mb-1 text-[11px] font-medium text-ink-subtle">Outcomes</div>${outcomes}</div>`;
+    return `${props}${row}<div class="mt-3">${code}</div>${failures ? `<div class="mt-3">${label(`Failed on ${failed.length} of ${ran.length} servers`)}${failures}</div>` : ""}`;
 }

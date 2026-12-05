@@ -5,7 +5,7 @@ inspiration: "https://linear.app (app UI, light theme)"
 colors:
   canvas: "#ffffff"          # every page background, panels too
   surface-1: "#fafafb"       # row hover
-  surface-2: "#f4f4f6"       # code blocks, selected row, pressed button
+  surface-2: "#f4f4f6"       # selected row, pressed button
   hairline: "#ebebef"        # row separators, panel borders
   hairline-strong: "#dcdce2" # inputs, secondary buttons
   ink: "#1c1d21"             # primary text
@@ -41,7 +41,7 @@ it on **white**. Nothing on a page is decorative; colour means something.
 ## Principles
 
 1. **White canvas.** Page, panels, tables and menus are `canvas` white. Grey is only for state: hover
-   (`surface-1`), selected and code (`surface-2`).
+   (`surface-1`), selected (`surface-2`). Code is on white too.
 2. **Hairlines, not boxes.** Separate rows with a 1px `hairline`; group with whitespace and a label. No shadows except
    on things that float (menus, tooltips).
 3. **One accent.** `accent` marks focus, the current tab, the selected row and the one primary action on a screen.
@@ -59,7 +59,7 @@ it on **white**. Nothing on a page is decorative; colour means something.
 |---|---|---|
 | `canvas` | `#ffffff` | Every background |
 | `surface-1` | `#fafafb` | Hover of rows and ghost buttons |
-| `surface-2` | `#f4f4f6` | Code blocks, selected row, pressed state |
+| `surface-2` | `#f4f4f6` | Selected row, pressed state |
 | `hairline` / `hairline-strong` | `#ebebef` / `#dcdce2` | Separators and panel borders / inputs and secondary buttons |
 | `ink` → `ink-faint` | `#1c1d21` `#4b4e57` `#80838d` `#b0b3ba` | Text: primary, secondary, meta, placeholder |
 | `accent` | `#5e6ad2` | Focus ring, active tab, selection, primary button, links on hover |
@@ -119,7 +119,7 @@ HTML string. Tokens and the few component rules Tailwind cannot express live in 
 | `kit.section({ title, count?, right?, body })` | A labelled group of rows |
 | `kit.row({ lead?, title, meta?, trail?, href? })` | One dense 32px list row; hover `surface-1` |
 | `kit.disclosure({ summary, body?, src?, open? })` | A row that opens in place; `src` loads the body with htmx on first open |
-| `kit.code({ code, lang?, from?, file?, href? })` | Shiki (github-light) on `surface-2`, line numbers starting at `from`, optional file header |
+| `kit.code({ code, lang?, from?, file?, links? })` | Shiki (github-light) on white in a hairline frame, line numbers starting at `from`, optional file header |
 | `kit.exchange({ exchange })` | One HTTP call: method chip, URL, status, time; request and response bodies open on demand |
 | `kit.props({ items })` | Key → value list (labels left, values right) |
 | `kit.empty({ title, hint? })` | Quiet empty state |
@@ -137,9 +137,12 @@ HTML string. Tokens and the few component rules Tailwind cannot express live in 
 
 | Do | Don't |
 |---|---|
-| White everywhere; grey only for hover, selection, code | Grey page backgrounds, cards on grey |
+| White everywhere, code too; grey only for hover and selection | Grey page backgrounds, cards on grey |
+| A test shows the body of its `test` function; its metadata as props | The whole definition object as code |
+| Show the servers where a test failed, message open | A row per server that passed |
+| A fixture opens its code in a native `popover` | A script, or a page jump for a few lines |
 | Hairline separators and whitespace | Shadows, thick borders, boxed sections inside boxes |
 | One accent per screen, for focus and the main action | Accent as a highlight colour, gradients, tinted panels |
 | Status marks and toned text | Red/green cell backgrounds, emoji |
 | Mono for ids, URLs, code | Mono for prose |
-| Open details in place | Modals for reading |
+| Open details in place; a popover only for a short look-up | Modals for reading |

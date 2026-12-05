@@ -1,5 +1,5 @@
 /**
- * Highlighted code (kit.highlight: Shiki, github-light) on surface-2 with line numbers from `from`, under an optional file header.
+ * Highlighted code (kit.highlight: Shiki, github-light) on white in a hairline frame with line numbers from `from`, under an optional file header.
  * @param opts.code Source text.
  * @param opts.lang Language. @default "typescript"
  * @param opts.from Number of the first line. @default 1

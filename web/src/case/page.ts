@@ -1,6 +1,6 @@
 /**
  * Render one case of a suite: a header (trail, title, file, spec, tests) and a row per test with a status mark per
- * server; a row opens in place and loads the test's highlighted source and every server's outcome with htmx.
+ * server; a row opens in place and loads with htmx the test's metadata, the body of its test function and the servers it failed on.
  * @param opts.suite Suite id.
  * @param opts.case Case id.
  * @param opts.open Test id to show open, its body rendered on the server (links from the matrix).

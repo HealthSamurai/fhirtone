@@ -22,8 +22,14 @@ details.kit-disclosure > summary { list-style: none; }
 details.kit-disclosure > summary::-webkit-details-marker { display: none; }
 details.kit-disclosure[open] > summary .kit-chevron { transform: rotate(90deg); }
 .kit-code .ui-code { border: 0; border-radius: 0; }
-.kit-code pre.shiki { margin: 0; padding: 10px 0; background: var(--color-surface-2) !important; font-size: 12px; line-height: 18px; overflow-x: auto; }
+.kit-code pre.shiki { margin: 0; padding: 10px 0; background: #fff !important; font-size: 12px; line-height: 18px; overflow-x: auto; }
 .kit-code pre.shiki code { counter-reset: ln var(--from, 0); }
 .kit-code:not(.kit-body) .line::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3em; margin-right: 1.25em; text-align: right; color: var(--color-ink-faint); user-select: none; }
 .kit-body pre.shiki { padding: 10px 12px; font-size: 11.5px; line-height: 17px; }
 .kit .shiki span { color: var(--shiki-light); }
+/* A native popover (a fixture's code): centred over a light backdrop, closes on a click outside or Esc, no script. */
+.kit-popover { width: min(760px, 92vw); max-height: 80vh; overflow: auto; margin: auto; padding: 0; border: 0; border-radius: 8px; background: #fff; box-shadow: 0 16px 48px rgb(28 29 33 / 0.18), 0 0 0 1px var(--color-hairline); }
+.kit-popover::backdrop { background: rgb(28 29 33 / 0.12); }
+.kit-popover > .kit-code { border: 0; }
+/* procs paints every span with --shiki-light-bg (white): keep the block's own background behind the text */
+.kit .shiki { --shiki-light-bg: transparent !important; }
