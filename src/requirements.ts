@@ -5,7 +5,7 @@
 //   fhirtone caps fhir-r4 --coverage <cs.json|url>   SHALL/SHOULD of a CapabilityStatement covered by which tests
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkFeature, parseCaps, parseFeature, type Feature } from "./caps";
+import { alternatives, checkFeature, parseCaps, parseFeature, type Feature } from "./caps";
 import { load, selected, specUrl } from "./frameworks/native";
 import type { TestSuite } from "./suite";
 import type { Capabilities, Resource, Suite } from "./types";
@@ -38,8 +38,8 @@ function planUnit(suite: Suite, prefix: string, def: TestSuite): PlannedNative[]
     .map(([id, t]) => ({ id: prefix + id, title: t.title, features: t.features ?? [], fixtures: fixtureChain(t.fixtures ?? []), readOnly: t.readOnly, spec: specUrl(suite, t.spec, def.spec) }));
 }
 
-/** All features a test needs: its own plus those of its fixtures. */
-const allFeatures = (t: PlannedNative) => [...new Set([...t.fixtures.flatMap(f => f.features), ...t.features])];
+/** All features a test needs: its own plus those of its fixtures; "a or b" counts as both a and b. */
+const allFeatures = (t: PlannedNative) => [...new Set([...t.fixtures.flatMap(f => f.features), ...t.features].flatMap(alternatives))];
 
 /** The suite as a CapabilityStatement (kind = requirements), built from the features of its tests. */
 export async function suiteCapabilityStatement(suite: Suite): Promise<Resource> {

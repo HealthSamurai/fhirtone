@@ -1,4 +1,4 @@
-import { FHIRError, FHIRServer, resolve, type StartOpts } from "fhirtone";
+import { FHIRError, FHIRServer, resolve, type Resource, type StartOpts } from "fhirtone";
 import { $ } from "bun";
 
 // Aidbox under test.
@@ -64,6 +64,20 @@ export default class Aidbox extends FHIRServer {
     });
     if (dest.status !== 201) throw new FHIRError("create AidboxTopicDestination", dest);
     return url;
+  }
+
+  /** SQL on FHIR engine tests: Aidbox has no $sql-run yet, only the pre-ballot ViewDefinition/$run
+   *  (viewResource + resource + _format), which runs a ViewDefinition over inline resources. */
+  async viewRun({ view, resources, format }: { view: Resource; resources: Resource[]; format: "json" | "ndjson" | "csv" }) {
+    const accept = { json: "application/json", ndjson: "application/x-ndjson", csv: "text/csv" }[format];
+    return this.fetch("ViewDefinition/$run", {
+      method: "POST", headers: { "content-type": "application/fhir+json", accept },
+      body: JSON.stringify({ resourceType: "Parameters", parameter: [
+        { name: "viewResource", resource: view },
+        ...resources.map(resource => ({ name: "resource", resource })),
+        { name: "_format", valueCode: format },
+      ] }),
+    });
   }
 
   /** Fast path: TRUNCATE the tables of the types (and their history) through Aidbox $sql. */

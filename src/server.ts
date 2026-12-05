@@ -124,6 +124,12 @@ export abstract class FHIRServer {
    *  how; suites gate on the feature "subscriptionTopic". Create through this.fetch so the run records and deletes it. */
   subscriptionTopic?(opts: { resource: string }): Promise<string>;
 
+  /** Optional, for the SQL on FHIR engine tests on a server without $sql-run: run a ViewDefinition over the given
+   *  resources the server's own way (Aidbox: the pre-ballot ViewDefinition/$run) and return the raw response, rows in
+   *  `format`. Suites gate on "op:sql-run or viewRun"; define it only when the server has no $sql-run. Call through
+   *  this.fetch so the run records it. */
+  viewRun?(opts: { view: Resource; resources: Resource[]; format: "json" | "ndjson" | "csv" }): Promise<Response>;
+
   /** Remove one tracked fixture or created resource. Adapters without DELETE can use their store. */
   async cleanupResource(type: string, id: string): Promise<void> {
     const r = await this.delete(type, id);

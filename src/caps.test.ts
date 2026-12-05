@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { checkFeature, FeatureError, parseCaps, parseFeature, unmet } from "./caps";
+import { alternatives, checkFeature, FeatureError, parseCaps, parseFeature, unmet } from "./caps";
 
 const cs = {
   resourceType: "CapabilityStatement",
@@ -96,4 +96,12 @@ test("unmet keeps the old API", () => {
   expect(unmet("caps:Patient.conditionalUpdate", caps, {})).toBeNull();
   expect(unmet("restart", caps, {}, {}, { restart() {} })).toBeNull();
   expect(unmet("admin.load", caps, {})).toBe("server has no admin.load");
+});
+
+test("a need with alternatives is met by any one of them", () => {
+  const caps = parseCaps({ resourceType: "CapabilityStatement", rest: [{ mode: "server", operation: [{ name: "sql-run", definition: "x" }] }] });
+  expect(unmet("op:sql-run or viewRun", caps, {})).toBeNull();
+  expect(unmet("op:sql-export or viewRun", caps, {}, {}, { viewRun() {} })).toBeNull();
+  expect(unmet("op:sql-export or viewRun", caps, {}, {}, {})).toBe("CapabilityStatement: no operation sql-export; server has no viewRun");
+  expect(alternatives("op:a or  b")).toEqual(["op:a", "b"]);
 });

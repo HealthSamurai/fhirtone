@@ -7,7 +7,7 @@ import { resolve, join, relative } from "node:path";
 import { anchorsOf } from "../junit";
 import { cut, recordFetch, redactHeaders } from "../http";
 import { openReceiver, type Receiver, type ReceiverOpts } from "../receiver";
-import { checkFeature, FeatureError, unmet } from "../caps";
+import { alternatives, checkFeature, FeatureError, unmet } from "../caps";
 import { makeGen } from "../gen";
 import { is } from "../is";
 import { match, explain } from "../match";
@@ -97,7 +97,7 @@ async function runUnit(cell: Cell, { prefix, def, text }: Unit): Promise<Result[
     /** Features → why not met (unsupported), or null. Undeclared optional flags go to notes and the test runs.
      *  A mistake in a feature (unknown kind, code, flag) throws SetupError → the test is an error. */
     const missing = (features: string[], notes: string[] = []) => {
-      const why = features.map(f => {
+      const one = (f: string): string | null => {
         if (!f.includes(":")) return unmet(f, caps, {}, {}, server);   // "restart", "sof.sql": a method of the server class
         try {
           const a = checkFeature(f, caps);
@@ -107,6 +107,12 @@ async function runUnit(cell: Cell, { prefix, def, text }: Unit): Promise<Result[
           if (e instanceof FeatureError) throw new SetupError(e.message);
           throw e;
         }
+      };
+      const why = features.map(f => {
+        const alts = alternatives(f);                                    // "op:sql-run or viewRun": any one will do
+        if (alts.length < 2) return one(f);
+        const ws = alts.map(one);
+        return ws.includes(null) ? null : ws.join("; ");
       }).filter(Boolean);
       return why.length ? why.join("; ") : null;
     };

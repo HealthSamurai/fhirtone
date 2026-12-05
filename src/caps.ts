@@ -179,9 +179,18 @@ export function checkFeature(text: string, caps: Capabilities): Answer {
   throw new FeatureError(`unknown feature "${text}"`);
 }
 
+/** "op:sql-run or viewRun" → ["op:sql-run", "viewRun"]: a need met by any one of its alternatives. */
+export const alternatives = (need: string) => need.split(/\s+or\s+/).map(s => s.trim()).filter(Boolean);
+
 /** Why a need is not met, or null if it is (or it is only undeclared). Used by the bun preload and the native framework.
- *  Besides the CapabilityStatement kinds: "restart", "sof.sql" (a method or field of a class server), "admin.x", "ext.x". */
+ *  Besides the CapabilityStatement kinds: "restart", "sof.sql" (a method or field of a class server), "admin.x", "ext.x".
+ *  "a or b": met when any alternative is. */
 export function unmet(need: string, caps: Capabilities, admin: object, ext: Record<string, unknown> = {}, server?: object): string | null {
+  const alts = alternatives(need);
+  if (alts.length > 1) {
+    const why = alts.map(a => unmet(a, caps, admin, ext, server));
+    return why.includes(null) ? null : why.join("; ");
+  }
   const kind = need.split(":")[0];
   if (!need.includes(":")) {
     if (kind.startsWith("admin.")) return typeof Reflect.get(admin, kind.slice(6)) === "function" ? null : `server has no ${kind}`;
