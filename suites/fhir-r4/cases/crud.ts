@@ -8,7 +8,7 @@
 //   fixtures: ["patient"] → ctx.fixtures.patient — data prepared once per server (fixtures below).
 //                           Tests never pass data to each other; a broken fixture makes its tests "error".
 //   ctx.ok(r)   — non-null body of a 2xx response, otherwise "error" (setup broke, not the checked behaviour)
-import { cases, defineCase } from "fhirtone";
+import { defineCase } from "fhirtone";
 
 const representation = { headers: { Prefer: "return=representation" } };
 
@@ -156,16 +156,24 @@ export default defineCase({
       },
     },
 
-    // one test per row: ids read-unknown.patient, read-unknown.observation
-    ...cases("read-unknown", [{ id: "patient", type: "Patient" }, { id: "observation", type: "Observation" }], {
-      title: r => `[3.1.0.2] [3.1.0.1.5] read of an unknown ${r.type} id is 404 with OperationOutcome`,
-      features: r => [`interaction:${r.type}.read`],
+    "read-unknown.patient": {
+      title: "[3.1.0.2] [3.1.0.1.5] read of an unknown Patient id is 404 with OperationOutcome",
+      features: ["interaction:Patient.read"],
       readOnly: true,
-      test: r => async ctx => {
-        const res = await ctx.server.read(r.type, ctx.gen.uid("does-not-exist-"));
+      test: async ctx => {
+        const res = await ctx.server.read("Patient", ctx.gen.uid("does-not-exist-"));
         ctx.match(res, { status: 404, body: { resourceType: "OperationOutcome" } });
       },
-    }),
+    },
+    "read-unknown.observation": {
+      title: "[3.1.0.2] [3.1.0.1.5] read of an unknown Observation id is 404 with OperationOutcome",
+      features: ["interaction:Observation.read"],
+      readOnly: true,
+      test: async ctx => {
+        const res = await ctx.server.read("Observation", ctx.gen.uid("does-not-exist-"));
+        ctx.match(res, { status: 404, body: { resourceType: "OperationOutcome" } });
+      },
+    },
 
     "create-wrong-type": {
       title: "[3.1.0.8] create with a wrong resourceType in body is 400",

@@ -11,8 +11,9 @@ Two cases:
 
 - [api](cases/api.ts) — `$sql-run` and `$sql-export` (44 tests). Helpers are in [lib.ts](lib.ts).
 - [engine](cases/engine.ts) — the shared JSON test suite in `engine/`, copied from
-  [sql-on-fhir.js/tests](https://github.com/FHIR/sql-on-fhir.js/tree/b38530d/tests) (MIT), one test per JSON case:
-  `engine/<file>.<title>` (144 tests). A server without `$sql-run` can still run them through its own
+  [sql-on-fhir.js/tests](https://github.com/FHIR/sql-on-fhir.js/tree/b38530d/tests) (MIT), one explicit test per JSON
+  case with its view, resources and expected rows inline: `engine/<file>.<title>` (144 tests). The file is generated:
+  edit the JSON and run `bun suites/sql-on-fhir/engine/generate.ts`. A server without `$sql-run` can still run them through its own
   `viewRun()` adapter hook (feature `op:sql-run or viewRun`); Aidbox maps it to its pre-ballot `ViewDefinition/$run`.
 
 ```
