@@ -71,17 +71,18 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
                 return `<td class="p-1"><div class="truncate whitespace-nowrap px-1 text-center ${tone(any ? k2.rate : null)}">${!any ? "—" : k2.rate === null ? `n/s` : `<span class="font-medium" title="${k2.pass} pass, ${k2.fail} fail">${k2.rate}%</span>`}</div></td>`;
             }).join("");
             out.push(`<tr class="border-t border-base-200">
-    <td class="py-0 pl-10 pr-3"><div class="flex items-center gap-2"><button class="flex h-10 min-w-0 flex-1 cursor-pointer items-center gap-2 text-left" title="${isOpen ? "Hide" : "Show"} tests"
-      hx-get="${href(next)}" hx-target="closest tbody" hx-swap="outerHTML"><svg class="size-3.5 shrink-0 text-subtle transition ${isOpen ? "" : "-rotate-90"}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
-      <span class="truncate" title="${esc(k.title)}">${esc(k.title)}</span><span class="ml-auto shrink-0 text-subtle">${n(k.tests, "test")}</span></button>
-      <a href="/case/${encodeURIComponent(su.id)}/${encodeURIComponent(k.id)}" class="shrink-0 rounded px-1.5 py-0.5 text-[12px] text-ink-subtle hover:bg-surface-2 hover:text-accent" title="Open the case: tests with code">Code →</a></div></td>
+    <td class="py-0 pl-10 pr-3"><div class="flex h-10 min-w-0 items-center gap-2"><button class="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded hover:bg-surface-2" title="${isOpen ? "Hide" : "Show"} tests"
+      hx-get="${href(next)}" hx-target="closest tbody" hx-swap="outerHTML"><svg class="size-3.5 text-subtle transition ${isOpen ? "" : "-rotate-90"}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+      <a href="/case/${encodeURIComponent(su.id)}/${encodeURIComponent(k.id)}" class="truncate hover:text-accent hover:underline" title="Open ${esc(k.title)}: tests with their code">${esc(k.title)}</a>
+      <a href="/case/${encodeURIComponent(su.id)}/${encodeURIComponent(k.id)}" class="flex h-6 shrink-0 items-center gap-1 rounded px-1.5 text-[12px] text-subtle hover:bg-surface-2 hover:text-accent" title="Tests with their code"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></svg>Code</a>
+      <span class="ml-auto shrink-0 text-subtle">${n(k.tests, "test")}</span></div></td>
     ${cells}</tr>`);
-            if (isOpen) out.push(tests(mine, status, 58));
+            if (isOpen) out.push(tests(mine, status, 58, k.id));
         }
         return out.join("");
     }
 
-    function tests(plan: { id: string; title: string }[], status: Record<string, Record<string, string>>, indent: number): string {
+    function tests(plan: { id: string; title: string }[], status: Record<string, Record<string, string>>, indent: number, caseId?: string): string {
         const mark: Record<string, string> = {
             pass: `<span class="text-pass" title="pass">✓</span>`,
             fail: `<span class="text-fail" title="fail">✗</span>`,
@@ -94,7 +95,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
             const section = m ? [...m[1]!.matchAll(/\[([^\]]+)\]/g)].map(x => x[1]).join(" ") : "";
             const title = m ? m[2] : t.title;
             return `<tr class="border-t border-base-200">
-    <td class="py-0 pr-3" style="padding-left:${indent}px"><div class="border-l-2 border-base-300 py-2 pl-4">${section ? `<span class="mr-1.5 text-subtle">${esc(section)}</span>` : ""}${esc(title)}</div></td>
+    <td class="py-0 pr-3" style="padding-left:${indent}px"><div class="border-l-2 border-base-300 py-2 pl-4">${section ? `<span class="mr-1.5 text-subtle">${esc(section)}</span>` : ""}${caseId ? `<a class="hover:text-accent hover:underline" title="Open the test with its code" href="/case/${encodeURIComponent(su.id)}/${encodeURIComponent(caseId)}?open=${encodeURIComponent(t.id)}#${encodeURIComponent(t.id)}">${esc(title)}</a>` : esc(title)}</div></td>
     ${M.servers.map(s => {
         const st = status[t.id]?.[s.id];
         const inner = st ? mark[st] ?? esc(st) : `<span class="text-subtle">·</span>`;

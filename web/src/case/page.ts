@@ -3,8 +3,9 @@
  * server; a row opens in place and loads the test's highlighted source and every server's outcome with htmx.
  * @param opts.suite Suite id.
  * @param opts.case Case id.
+ * @param opts.open Test id to show open, its body rendered on the server (links from the matrix).
  */
-export default async function (ctx: Context, _session: Session | null, opts: { suite: string; case: string }): Promise<string> {
+export default async function (ctx: Context, _session: Session | null, opts: { suite: string; case: string; open?: string }): Promise<string> {
     const kit = ctx.fns.kit;
     const esc = (s: unknown) => ctx.fns.procs.ui.escape({ text: s });
     const M = await ctx.fns.ft.model({});
@@ -25,6 +26,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
         return `<span class="${col} flex-col items-center leading-4"><span class="max-w-full truncate" title="${esc(s.title)} ${esc(s.version)}">${esc(s.title)}</span><span class="text-[12px]">${rate}</span></span>`;
     }).join("")}</span></div>`;
 
+    const opened = plan.some(t => t.id === opts.open) ? await ctx.fns.case.testBody({ suite: su.id, test: opts.open! }) : undefined;
     const rows = plan.map(t => {
         const m = /^((?:\[[^\]]+\]\s*)+)(.*)$/.exec(t.title);
         const section = m ? [...m[1]!.matchAll(/\[([^\]]+)\]/g)].map(x => x[1]).join(" ") : "";
@@ -32,7 +34,8 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
             const r = res[t.id]?.[s.id];
             return `<span class="${col}">${kit.status({ status: r?.status, label: `${s.title}: ${r?.status ?? "not run"}${r?.reason ? " — " + r.reason : ""}` })}</span>`;
         }).join("")}</span>`;
-        return kit.disclosure({ id: t.id, summary, src: `/case/${encodeURIComponent(su.id)}/${encodeURIComponent(k.id)}/test?id=${encodeURIComponent(t.id)}` });
+        const src = `/case/${encodeURIComponent(su.id)}/${encodeURIComponent(k.id)}/test?id=${encodeURIComponent(t.id)}`;
+        return t.id === opts.open ? kit.disclosure({ id: t.id, summary, body: opened, open: true }) : kit.disclosure({ id: t.id, summary, src });
     }).join("");
 
     const file = plan[0]?.file;
