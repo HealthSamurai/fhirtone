@@ -17,7 +17,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
     const esc = (s: unknown) => ctx.fns.procs.ui.escape({ text: s });
     const { model: M, suite: su } = opts;
     // Flat: the rate is told by text colour only, no backgrounds.
-    const tone = (r: number | null) => r === null ? "text-subtle" : r >= 95 ? "text-success" : r >= 70 ? "text-amber-700" : "text-error";
+    const tone = (r: number | null) => r === null ? "text-subtle" : r >= 95 ? "text-pass" : r >= 70 ? "text-partial" : "text-fail";
     const tally = (c?: CellRecord) => ctx.fns.ft.tally({ counts: c?.counts });
     // ▲ / ▼ in points against the previous run of the same suite × server; nothing on the first run.
     const trend = (c?: CellRecord, p?: CellRecord) => {
@@ -26,7 +26,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
         const d = a === null || b === null ? (a === b ? 0 : a === null ? -100 : 100) : a - b;
         if (!d) return "";
         const up = d > 0;
-        return ` <span title="previous run: ${b === null ? "n/s" : b + "%"}" class="ml-1 ${up ? "text-success" : "text-error"}">${up ? "▲" : "▼"}${a === null || b === null ? "" : Math.abs(d)}</span>`;
+        return ` <span title="previous run: ${b === null ? "n/s" : b + "%"}" class="ml-1 ${up ? "text-pass" : "text-fail"}">${up ? "▲" : "▼"}${a === null || b === null ? "" : Math.abs(d)}</span>`;
     };
     const cell = (sv: string) => {
         const c = M.latest[su.id]?.[sv], k = tally(c);
@@ -71,9 +71,10 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
                 return `<td class="p-1"><div class="truncate whitespace-nowrap px-1 text-center ${tone(any ? k2.rate : null)}">${!any ? "—" : k2.rate === null ? `n/s` : `<span class="font-medium" title="${k2.pass} pass, ${k2.fail} fail">${k2.rate}%</span>`}</div></td>`;
             }).join("");
             out.push(`<tr class="border-t border-base-200">
-    <td class="py-0 pl-10 pr-3"><button class="flex h-10 w-full min-w-0 cursor-pointer items-center gap-2 text-left" title="${isOpen ? "Hide" : "Show"} tests"
+    <td class="py-0 pl-10 pr-3"><div class="flex items-center gap-2"><button class="flex h-10 min-w-0 flex-1 cursor-pointer items-center gap-2 text-left" title="${isOpen ? "Hide" : "Show"} tests"
       hx-get="${href(next)}" hx-target="closest tbody" hx-swap="outerHTML"><svg class="size-3.5 shrink-0 text-subtle transition ${isOpen ? "" : "-rotate-90"}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
-      <span class="truncate" title="${esc(k.title)}">${esc(k.title)}</span><span class="ml-auto shrink-0 text-subtle">${n(k.tests, "test")}</span></button></td>
+      <span class="truncate" title="${esc(k.title)}">${esc(k.title)}</span><span class="ml-auto shrink-0 text-subtle">${n(k.tests, "test")}</span></button>
+      <a href="/case/${encodeURIComponent(su.id)}/${encodeURIComponent(k.id)}" class="shrink-0 rounded px-1.5 py-0.5 text-[12px] text-ink-subtle hover:bg-surface-2 hover:text-accent" title="Open the case: tests with code">Code →</a></div></td>
     ${cells}</tr>`);
             if (isOpen) out.push(tests(mine, status, 58));
         }
@@ -82,9 +83,9 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
 
     function tests(plan: { id: string; title: string }[], status: Record<string, Record<string, string>>, indent: number): string {
         const mark: Record<string, string> = {
-            pass: `<span class="text-success" title="pass">✓</span>`,
-            fail: `<span class="text-error" title="fail">✗</span>`,
-            error: `<span class="text-error" title="error">!</span>`,
+            pass: `<span class="text-pass" title="pass">✓</span>`,
+            fail: `<span class="text-fail" title="fail">✗</span>`,
+            error: `<span class="text-fail" title="error">!</span>`,
             unsupported: `<span class="text-subtle" title="not applicable">–</span>`,
             skip: `<span class="text-subtle" title="skipped">–</span>`,
         };

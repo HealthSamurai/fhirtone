@@ -1,0 +1,54 @@
+/**
+ * Render one case of a suite: a header (trail, title, file, spec, tests) and a row per test with a status mark per
+ * server; a row opens in place and loads the test's highlighted source and every server's outcome with htmx.
+ * @param opts.suite Suite id.
+ * @param opts.case Case id.
+ */
+export default async function (ctx: Context, _session: Session | null, opts: { suite: string; case: string }): Promise<string> {
+    const kit = ctx.fns.kit;
+    const esc = (s: unknown) => ctx.fns.procs.ui.escape({ text: s });
+    const M = await ctx.fns.ft.model({});
+    const su = M.suites.find(s => s.id === opts.suite);
+    const k = su?.cases.find(c => c.id === opts.case);
+    if (!su || !k) return kit.header({ title: "Case not found", crumbs: kit.crumbs({ items: [{ label: "Results", href: "/" }] }) }) + kit.empty({ title: "No such case in the latest results" });
+    const run = await ctx.fns.ft.run({ id: su.runId });
+    const plan = (run?.plan[su.id] ?? []).filter(t => t.case === k.id || t.id.startsWith(k.id + "/"));
+    const res = await ctx.fns.ft.statuses({ model: M, suite: su.id });
+    const servers = M.servers.filter(s => M.latest[su.id]?.[s.id]);
+    const col = "flex w-20 shrink-0 justify-center";
+
+    const head = `<div class="flex h-14 items-end gap-2.5 border-b border-hairline px-2 pb-1.5 text-[11px] font-medium text-ink-subtle"><span class="pl-6">Test</span><span class="ml-auto flex">${servers.map(s => {
+        const c: Record<string, number> = {};
+        for (const t of plan) { const st = res[t.id]?.[s.id]?.status; if (st) c[st] = (c[st] ?? 0) + 1; }
+        const any = Object.keys(c).length > 0;
+        const rate = kit.rate({ pass: c.pass ?? 0, fail: (c.fail ?? 0) + (c.error ?? 0), na: (c.unsupported ?? 0) + (c.skip ?? 0), run: any });
+        return `<span class="${col} flex-col items-center leading-4"><span class="max-w-full truncate" title="${esc(s.title)} ${esc(s.version)}">${esc(s.title)}</span><span class="text-[12px]">${rate}</span></span>`;
+    }).join("")}</span></div>`;
+
+    const rows = plan.map(t => {
+        const m = /^((?:\[[^\]]+\]\s*)+)(.*)$/.exec(t.title);
+        const section = m ? [...m[1]!.matchAll(/\[([^\]]+)\]/g)].map(x => x[1]).join(" ") : "";
+        const summary = `${section ? kit.chip({ text: section, mono: true }) : ""}<span class="min-w-0 flex-1 truncate text-ink" title="${esc(t.title)}">${esc(m ? m[2] : t.title)}</span><span class="ml-auto flex">${servers.map(s => {
+            const r = res[t.id]?.[s.id];
+            return `<span class="${col}">${kit.status({ status: r?.status, label: `${s.title}: ${r?.status ?? "not run"}${r?.reason ? " — " + r.reason : ""}` })}</span>`;
+        }).join("")}</span>`;
+        return kit.disclosure({ id: t.id, summary, src: `/case/${encodeURIComponent(su.id)}/${encodeURIComponent(k.id)}/test?id=${encodeURIComponent(t.id)}` });
+    }).join("");
+
+    const file = plan[0]?.file;
+    const spec = plan.find(t => t.spec)?.spec?.replace(/#.*$/, "");
+    const meta = [
+        `${plan.length} tests`,
+        file ? `<span class="font-mono">${esc(file)}</span>` : "",
+        su.spec ? `${esc(su.specLabel || su.spec.canonical)}` : "",
+        spec ? `<a class="hover:text-accent" href="${esc(spec)}" target="_blank" rel="noopener">Spec ↗</a>` : "",
+        `run ${esc(su.ran)}`,
+    ].filter(Boolean).join(`<span class="text-ink-faint">·</span>`);
+    const header = kit.header({
+        title: k.title,
+        crumbs: kit.crumbs({ items: [{ label: "Results", href: "/" }, { label: su.title, href: `/?open=${encodeURIComponent(su.id)}` }, { label: k.id }] }),
+        meta,
+        actions: kit.button({ label: "Expand all", variant: "ghost", attrs: `onclick="document.querySelectorAll('details.kit-disclosure').forEach(d=>d.open=true)"` }),
+    });
+    return `${header}<div>${head}${rows || kit.empty({ title: "No tests in the last run" })}</div>`;
+}

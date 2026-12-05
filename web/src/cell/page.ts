@@ -37,7 +37,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
     const k = ctx.fns.ft.tally({ counts: c.counts });
     const lead = `${esc(sv.title)} ${esc(sv.version)} · ${k.pass} passed · ${k.fail} failed · ${k.na} not applicable · run ${esc(c.runId)}`;
     return ui.page({ page: "cell", title: `${su.title} · ${sv.title}`, lead: `<a class="underline" href="/">← Results</a> · ${lead}`,
-        main: `<div class="mt-5 overflow-hidden rounded-xl border border-base-300 bg-base-100 shadow-xs">${results.map(item).join("")}</div>` });
+        main: `<div class="mt-5 border-t border-hairline bg-white">${results.map(item).join("")}</div>` });
 }
 
 function pretty(s: string): string {
