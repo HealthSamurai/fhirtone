@@ -28,7 +28,7 @@
     "./package.json": "./package.json"
   },
   "bin": {
-    "fhirtone": "./src/cli.ts"
+    "fhirtone": "src/cli.ts"
   },
   "files": [
     "src",
