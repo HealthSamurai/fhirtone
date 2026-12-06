@@ -8,13 +8,14 @@ resources.
 - `data/sof.ndjson` — 3 patients, 4 observations, 2 Groups, 3 ViewDefinitions, 2 SQLQuery and 2 SQLView Libraries,
   ids `ftsof-*` (the views only see `ftsof-*` rows, so they work on a server full of other data); loaded with
   `import` (the server's `import()`; sof-js writes into its SQLite store). Each API case imports it as its `data` fixture.
-- Many `$sql-run` scenarios are ported from the reference implementation's HTTP tests,
-  [sql-on-fhir.js/sof-js/tests/server/sqlRun.test.js](https://github.com/FHIR/sql-on-fhir.js/blob/b38530d/sof-js/tests/server/sqlRun.test.js)
+- Many `$sql-run` and `$sql-export` scenarios are ported from the reference implementation's HTTP tests,
+  [sqlRun.test.js](https://github.com/FHIR/sql-on-fhir.js/blob/b38530d/sof-js/tests/server/sqlRun.test.js) and
+  [sqlExport.test.js](https://github.com/FHIR/sql-on-fhir.js/blob/b38530d/sof-js/tests/server/sqlExport.test.js)
   (John Grimes, MIT), on this data instead of Synthea.
-- Helpers are in [lib.ts](lib.ts): `run` / `runPost` for `$sql-run`, `exportJob` for `$sql-export`, `sqlQuery` /
-  `sqlView` for inline SQL Libraries, `reply`, `csvRows`, `fhirRows`.
+- Helpers are in [lib.ts](lib.ts): `run` / `runPost` for `$sql-run`; `kickOff`, `exportRun` (kick-off, poll, manifest)
+  and `download` for `$sql-export`; `sqlQuery` / `sqlView` for inline SQL Libraries; `reply`, `csvRows`, `fhirRows`.
 
-Seven cases, one per spec section:
+Eight cases, one per spec section:
 
 | Case | Spec | Tests |
 |---|---|---|
@@ -23,7 +24,8 @@ Seven cases, one per spec section:
 | [formats](cases/formats.ts) | output formats: default, `_format` vs `Accept`, csv header, Binary envelope, `_format=fhir` and the SQL to FHIR type mapping, `_limit` | 24 |
 | [filters](cases/filters.ts) | `patient`, `group`, `_since`; unresolvable filter values | 13 |
 | [sqlquery](cases/sqlquery.ts) | SQLQuery and SQLView subjects: `parameters`, `context` (supporting artefacts), dependencies | 18 |
-| [export](cases/export.ts) | `$sql-export`: kick-off, polling, manifest, downloads, rejected requests, cancel | 10 |
+| [export](cases/export.ts) | `$sql-export` job: kick-off, polling, manifest, downloads, output names, filters, parameters, `context`, cancel | 12 |
+| [export-errors](cases/export-errors.ts) | `$sql-export` rejected requests: status, `issue.code` and `expression` at kick-off | 18 |
 | [engine](cases/engine.ts) | the shared ViewDefinition engine tests | 144 |
 
 [engine](cases/engine.ts) is the shared JSON test suite in `engine/`, copied from
@@ -34,6 +36,6 @@ edit the JSON and run `bun suites/sql-on-fhir/engine/generate.ts`. A server with
 
 ```
 fhirtone run sql-on-fhir --server sof-js
-fhirtone run sql-on-fhir#formats --server sof-js
+fhirtone run sql-on-fhir#export-errors --server sof-js
 fhirtone run sql-on-fhir#engine/fn_boundary --server sof-js
 ```

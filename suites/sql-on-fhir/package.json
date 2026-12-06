@@ -30,6 +30,7 @@
       "filters",
       "sqlquery",
       "export",
+      "export-errors",
       "engine"
     ]
   }

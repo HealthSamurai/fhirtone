@@ -54,22 +54,26 @@ export async function baseUrl(ctx: TestCtx) {
   return r.url.replace(/\/metadata(?:[?#].*)?$/, "");
 }
 
-/** This guide's $sql-run definition: citing it claims every parameter (operations-capability.html, cap-4). */
+/** This guide's $sql-run and $sql-export definitions: citing one claims every parameter (operations-capability.html, cap-4). */
 export const SQLRUN = "http://hl7.org/fhir/uv/sql-on-fhir/OperationDefinition/SQLRun";
+export const SQLEXPORT = "http://hl7.org/fhir/uv/sql-on-fhir/OperationDefinition/SQLExport";
 
-/** The $sql-run definition the CapabilityStatement cites: "guide" for this guide's (full support), otherwise the
- *  server's own OperationDefinition found by its url (cap-5), or null when there is none or it cannot be read. */
-export async function sqlRunDefinition(ctx: TestCtx): Promise<"guide" | Row | null> {
+/** The definition the CapabilityStatement cites for $sql-run or $sql-export: "guide" for this guide's (full support),
+ *  otherwise the server's own OperationDefinition found by its url (cap-5), or null when there is none or it cannot be read. */
+export async function operationDefinition(ctx: TestCtx, code: "sql-run" | "sql-export"): Promise<"guide" | Row | null> {
   const cs = object(ctx.ok(await ctx.server.capabilities()));
-  const op = rows(cs.rest).flatMap(r => rows(r.operation ?? [])).find(o => typeof o.name === "string" && /^\$?sql-run$/.test(o.name));
+  const op = rows(cs.rest).flatMap(r => rows(r.operation ?? [])).find(o => typeof o.name === "string" && o.name.replace(/^\$/, "") === code);
   if (typeof op?.definition !== "string") return null;
   const url = op.definition.split("|")[0];
-  if (url === SQLRUN) return "guide";
+  if (url === (code === "sql-run" ? SQLRUN : SQLEXPORT)) return "guide";
   const r = await ctx.server.search("OperationDefinition", { url });
   if (r.status !== 200 || !r.body) return null;
   return rows(object(r.body).entry ?? []).map(e => e.resource).filter((d): d is Row => !!d && typeof d === "object")
     .find(d => d.resourceType === "OperationDefinition" && d.url === url) ?? null;
 }
+
+/** The $sql-run definition the CapabilityStatement cites; see operationDefinition. */
+export const sqlRunDefinition = (ctx: TestCtx) => operationDefinition(ctx, "sql-run");
 
 /** _format=fhir is optional (servers MAY support it, com-1): a 400 whose OperationOutcome names _format ends the test
  *  as unsupported. Any other answer is left to the test. */
@@ -115,6 +119,7 @@ export function sqlView(url: string, sql: string, dependsOn: { resource: string;
   };
 }
 
+/** A $sql-export subject repetition naming its output and the artefact by subjectReference. */
 export function subject(name: string, ref: string) {
   return { name: "subject", part: [{ name: "name", valueString: name }, { name: "subjectReference", valueReference: { reference: ref } }] };
 }
@@ -124,18 +129,64 @@ export function outputPart(output: Row | undefined, part: string, field: string)
   return string(p?.[field]);
 }
 
+/** The first parameter with this name in a Parameters resource, or undefined (also when the value is no object). */
+export function param(resource: unknown, name: string): Row | undefined {
+  if (!resource || typeof resource !== "object" || !Array.isArray((resource as Row).parameter)) return undefined;
+  return rows((resource as Row).parameter).find(p => p.name === name);
+}
+
+/** POST $sql-export with Prefer: respond-async (unless headers override it) and a Parameters body; raw response,
+ *  body as text. A rejection is synchronous, so this is the whole answer for a bad request. */
+export async function kickOff(ctx: TestCtx, parameter: unknown[], headers: Record<string, string> = {}) {
+  const h = new Headers({ prefer: "respond-async", ...headers });
+  if (!h.get("prefer")) h.delete("prefer"); // prefer: "" sends no Prefer header at all
+  const r = await ctx.server.fetch("$sql-export", { method: "POST", headers: h, body: JSON.stringify(P(parameter)) });
+  return { status: r.status, headers: r.headers, text: await r.text() };
+}
+
+/** Poll a status URL (redirects not followed) until it stops answering 202; the last response, body as text. */
+export async function pollDone(ctx: TestCtx, statusUrl: string) {
+  const s = await ctx.eventually(async () => {
+    const r = await ctx.server.fetch(statusUrl, { redirect: "manual" });
+    if (r.status === 202) throw new Error("still 202");
+    return r;
+  }, { timeoutMs: 50_000, everyMs: 300 });
+  return { status: s.status, headers: s.headers, text: await s.text() };
+}
+
+/** A whole $sql-export job: kick off (202 + Content-Location), poll until 303 + Location, GET the manifest (200,
+ *  status completed). Returns the kick-off body, the status and result URLs, the manifest and its output entries. */
+export async function exportRun(ctx: TestCtx, parameter: unknown[], headers: Record<string, string> = {}) {
+  const k = await kickOff(ctx, parameter, headers);
+  ctx.match(reply(k), { status: 202 });
+  ctx.match(k.headers, { "content-location": ctx.is.String });
+  const statusUrl = string(k.headers.get("content-location"));
+  const done = await pollDone(ctx, statusUrl);
+  ctx.match(done, { status: 303 });
+  ctx.match(done.headers, { location: ctx.is.String });
+  const resultUrl = string(done.headers.get("location"));
+  const m = await ctx.server.request("GET", resultUrl);
+  ctx.match(m, { status: 200, body: { resourceType: "Parameters", parameter: ctx.is.contains({ name: "status", valueCode: "completed" }) } });
+  const manifest = object(ctx.ok(m));
+  let accepted: unknown = null;
+  try { accepted = json(k.text); } catch { /* the kick-off body is optional (com-19) */ }
+  return { accepted, statusUrl, resultUrl, manifest, outputs: rows(manifest.parameter).filter(p => p.name === "output") };
+}
+
 /** Kick off, poll until 303, follow to the manifest. Returns its output parameters. */
 export async function exportJob(ctx: TestCtx, parameter: unknown[], headers: Record<string, string> = {}) {
-  const k = await ctx.server.fetch("$sql-export", { method: "POST", headers: { prefer: "respond-async", ...headers }, body: JSON.stringify(P(parameter)) });
-  ctx.match(k, { status: 202, headers: { "content-location": ctx.is.String } });
-  const status = string(k.headers.get("content-location"));
-  const done = await ctx.eventually(async () => {
-    const s = await ctx.server.fetch(status, { redirect: "manual" });
-    if (s.status === 202) throw new Error("still 202");
-    return s;
-  }, { timeoutMs: 50_000, everyMs: 300 });
-  ctx.match(done, { status: 303, headers: { location: ctx.is.String } });
-  const m = await ctx.server.request("GET", string(done.headers.get("location")));
-  ctx.match(m, { status: 200, body: { resourceType: "Parameters", parameter: ctx.is.contains({ name: "status", valueCode: "completed" }) } });
-  return rows(object(ctx.ok(m)).parameter).filter(p => p.name === "output");
+  return (await exportRun(ctx, parameter, headers)).outputs;
+}
+
+/** The location of the output entry with this name (the first one when partitioned); fails when there is none. */
+export function outputUrl(ctx: TestCtx, outputs: Row[], name: string) {
+  const o = outputs.find(o => outputPart(o, "name", "valueString") === name);
+  ctx.expect(o, `output entry named ${name} (have ${outputs.map(o => outputPart(o, "name", "valueString")).join(", ")})`).toBeDefined();
+  return outputPart(o, "location", "valueUri");
+}
+
+/** GET an export file (any media type); raw response, body as text. */
+export async function download(ctx: TestCtx, url: string) {
+  const r = await ctx.server.fetch(url, { headers: { accept: "*/*" } });
+  return { status: r.status, headers: r.headers, text: await r.text() };
 }
