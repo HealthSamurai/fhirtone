@@ -86,7 +86,7 @@ Cleanup is best effort, **not rollback**. The runner tracks `201` + `Location`, 
 
 ## Read-only tests
 
-The runner audits requests through the test's `ctx.server.fetch`, including helpers built on it. GET, HEAD, OPTIONS and POST to a pathname ending in `/_search` are safe. Other POSTs need a matching `config.safe` expression on the URL (e.g. [SQL on FHIR](../suites/sql-on-fhir/cases/api.ts): `safe: [/\/\$sql-run(\?|$)/]`). A write is **not prevented**: the first attempted write turns an otherwise passing `readOnly: true` test into a failure. Fixture requests are outside this audit. It is not a sandbox or a switch for parallel execution.
+The runner audits requests through the test's `ctx.server.fetch`, including helpers built on it. GET, HEAD, OPTIONS and POST to a pathname ending in `/_search` are safe. Other POSTs need a matching `config.safe` expression on the URL (e.g. [SQL on FHIR](../suites/sql-on-fhir/cases/run.ts): `safe: [/\/\$sql-run(\?|$)/]`). A write is **not prevented**: the first attempted write turns an otherwise passing `readOnly: true` test into a failure. Fixture requests are outside this audit. It is not a sandbox or a switch for parallel execution.
 
 ## Test data and `ctx.test`
 

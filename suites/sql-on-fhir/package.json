@@ -24,7 +24,12 @@
       "version": "3.0.0-ballot"
     },
     "cases": [
-      "api",
+      "capability",
+      "run",
+      "formats",
+      "filters",
+      "sqlquery",
+      "export",
       "engine"
     ]
   }
