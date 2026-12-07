@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { mkdtempSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 test('an incomplete --server option is an error and never expands to all servers', async () => {
@@ -16,6 +18,24 @@ test('ls without a registry lists the suites and servers of the configured sourc
   const [exit, out] = await Promise.all([child.exited, new Response(child.stdout).text()]);
   expect(exit).toBe(0);
   expect(out).toMatch(/suites:\n[\s\S]*fhir-r4[\s\S]*servers:\n[\s\S]*hapi/);
+});
+
+test('init --help prints the usage and creates nothing', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ft-init-help-'));
+  const c = Bun.spawn([process.execPath, join(import.meta.dir, 'cli.ts'), 'init', '--help'], { cwd: dir, stdout: 'pipe', stderr: 'pipe' });
+  const [exit, out] = await Promise.all([c.exited, new Response(c.stdout).text()]);
+  expect(exit).toBe(0);
+  expect(out).toStartWith('fhirtone init [dir]');
+  expect(readdirSync(dir)).toEqual([]);
+});
+
+test('init with an unknown option is an error and creates nothing', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ft-init-opt-'));
+  const c = Bun.spawn([process.execPath, join(import.meta.dir, 'cli.ts'), 'init', '--force'], { cwd: dir, stdout: 'pipe', stderr: 'pipe' });
+  const [exit, error] = await Promise.all([c.exited, new Response(c.stderr).text()]);
+  expect(exit).toBe(1);
+  expect(error).toStartWith('unknown option --force');
+  expect(readdirSync(dir)).toEqual([]);
 });
 
 test('docs lists the topics, prints one and rejects an unknown one', async () => {

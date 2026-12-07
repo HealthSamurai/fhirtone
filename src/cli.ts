@@ -41,9 +41,15 @@ if (cmd === "docs") {
   process.exit(0);
 }
 if (cmd === "init") {
+  const INIT_HELP = `fhirtone init [dir] [--from <source>…]
+  new test project in dir (default: the current folder): fhirtone.config.ts with the suites and servers of
+  . and the fhirtone repo (--from replaces the repo with other sources: a git url or a path), .gitignore, README.md`;
+  if (args.includes("--help") || args.includes("-h")) { console.log(INIT_HELP); process.exit(0); }
   const { initProject } = await import("./new");
   const from: string[] = [];
   for (let i; (i = args.indexOf("--from")) >= 0;) { const v = args[i + 1]; if (!v || v.startsWith("--")) { console.error("--from requires a value"); process.exit(1); } from.push(v); args.splice(i, 2); }
+  const unknown = args.find(a => a.startsWith("-"));
+  if (unknown) { console.error(`unknown option ${unknown}\n${INIT_HELP}`); process.exit(1); }
   const dir = resolve(args[0] ?? ".");
   try {
     for (const f of initProject({ dir, sources: from.length ? from : undefined })) console.log(f);
