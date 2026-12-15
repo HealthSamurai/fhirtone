@@ -3,11 +3,11 @@
 //
 // Data: data/sof.ndjson — patients, observations, groups, ViewDefinitions and SQLQuery/SQLView Libraries, all ids
 // "ftsof-", so the views only see our rows even on a server full of other data.
-import { defineCase } from "fhirtone";
+import { suite } from "../suite";
 import { ids, json, list, object } from "../json";
-import { U, VD, baseUrl, csvRows, reply, run, runPost, sqlQuery, sqlRunDefinition } from "../lib";
+import { U, VD, csvRows, reply, sqlQuery } from "../lib";
 
-export default defineCase({
+export default suite.defineCase({
   title: "$sql-run: subject, inline resources, validation",
   spec: "OperationDefinition-SQLRun.html",
   config: { safe: [/\/\$sql-run(\?|$)/] }, // $sql-run is a safe operation even over POST
@@ -22,7 +22,7 @@ export default defineCase({
       title: "[run-1] subjectReference over GET runs a stored ViewDefinition",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await run(ctx, [["subjectReference", VD], ["_format", "json"]]);
+        const r = await ctx.fns.run([["subjectReference", VD], ["_format", "json"]]);
         ctx.match(r, { status: 200, headers: { "content-type": /application\/json/ } });
         ctx.expect(ids(json(r.text))).toEqual(["ftsof-p1", "ftsof-p2", "ftsof-p3"]);
       },
@@ -31,7 +31,7 @@ export default defineCase({
       title: "[run-1] subjectCanonical over GET runs a stored ViewDefinition",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await run(ctx, [["subjectCanonical", `${U}/ViewDefinition/ftsof-patients`], ["_format", "json"]]);
+        const r = await ctx.fns.run([["subjectCanonical", `${U}/ViewDefinition/ftsof-patients`], ["_format", "json"]]);
         ctx.match(r, { status: 200 });
         ctx.expect(json(r.text)).toHaveLength(3);
       },
@@ -41,7 +41,7 @@ export default defineCase({
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       data: { subjectCanonical: "http://fhirtone.dev/sof/ViewDefinition/ftsof-patients|9.9.9" },
       test: async ctx => {
-        const r = await run(ctx, [["subjectCanonical", ctx.test.data.subjectCanonical], ["_format", "json"]]);
+        const r = await ctx.fns.run([["subjectCanonical", ctx.test.data.subjectCanonical], ["_format", "json"]]);
         ctx.match(reply(r), { status: 404, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-found", expression: ctx.is.contains(/subject/) }) } });
       },
     },
@@ -49,8 +49,8 @@ export default defineCase({
       title: "subjectReference as an absolute URL under the server base runs the stored ViewDefinition",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const absolute = `${await baseUrl(ctx)}/${VD}`;
-        const r = await run(ctx, [["subjectReference", absolute], ["_format", "json"]]);
+        const absolute = `${await ctx.fns.baseUrl()}/${VD}`;
+        const r = await ctx.fns.run([["subjectReference", absolute], ["_format", "json"]]);
         // how a server resolves an absolute reference - or whether it does at all - is an implementation matter
         if (r.status === 404) ctx.unsupported(`the server does not resolve an absolute subjectReference (${absolute})`);
         ctx.match(r, { status: 200 });
@@ -62,7 +62,7 @@ export default defineCase({
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
         const view = { resourceType: "ViewDefinition", status: "active", resource: "Patient", where: [{ path: "id = 'ftsof-p2'" }], select: [{ column: [{ name: "id", path: "id" }, { name: "gender", path: "gender" }] }] };
-        const r = await runPost(ctx, [{ name: "subjectResource", resource: view }, { name: "_format", valueCode: "json" }]);
+        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: view }, { name: "_format", valueCode: "json" }]);
         ctx.match(json(r.text), [{ id: "ftsof-p2", gender: "female" }]);
         ctx.expect(r.status).toBe(200);
       },
@@ -71,7 +71,7 @@ export default defineCase({
       title: "[run-1] no subject is 400 required",
       features: ["op:sql-run"], readOnly: true,
       test: async ctx => {
-        const r = await run(ctx, [["_format", "json"]]);
+        const r = await ctx.fns.run([["_format", "json"]]);
         ctx.match({ status: r.status, body: json(r.text) }, { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "required" }) } });
       },
     },
@@ -79,7 +79,7 @@ export default defineCase({
       title: "[run-1] two subject forms at once is 400 invalid",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await run(ctx, [["subjectReference", VD], ["subjectCanonical", `${U}/ViewDefinition/ftsof-patients`]]);
+        const r = await ctx.fns.run([["subjectReference", VD], ["subjectCanonical", `${U}/ViewDefinition/ftsof-patients`]]);
         ctx.match({ status: r.status, body: json(r.text) }, { status: 400, body: { issue: ctx.is.contains({ code: "invalid" }) } });
       },
     },
@@ -87,7 +87,7 @@ export default defineCase({
       title: "unresolvable subjectReference is 404 not-found naming subjectReference",
       features: ["op:sql-run"], readOnly: true,
       test: async ctx => {
-        const r = await run(ctx, [["subjectReference", "ViewDefinition/ftsof-does-not-exist"]]);
+        const r = await ctx.fns.run([["subjectReference", "ViewDefinition/ftsof-does-not-exist"]]);
         ctx.match({ status: r.status, body: json(r.text) }, { status: 404, body: { issue: ctx.is.contains({ code: "not-found", expression: ctx.is.contains(/subject/) }) } });
       },
     },
@@ -98,7 +98,7 @@ export default defineCase({
         subjectResource: { resourceType: "Library", status: "active", type: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/library-type", code: "logic-library" }] } },
       },
       test: async ctx => {
-        const r = await runPost(ctx, [{ name: "subjectResource", resource: ctx.test.data.subjectResource }]);
+        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: ctx.test.data.subjectResource }]);
         ctx.match(reply(r), { status: 422, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid" }) } });
       },
     },
@@ -109,7 +109,7 @@ export default defineCase({
       features: ["op:sql-run"], readOnly: true,
       test: async ctx => {
         const view = { resourceType: "ViewDefinition", status: "active", resource: "Patient", select: [{ column: [{ name: "id", path: "id" }] }] };
-        const r = await runPost(ctx, [
+        const r = await ctx.fns.runPost([
           { name: "subjectResource", resource: view },
           { name: "resource", resource: { resourceType: "Patient", id: "inline-1" } },
           { name: "resource", resource: { resourceType: "Patient", id: "inline-2" } },
@@ -124,7 +124,7 @@ export default defineCase({
       test: async ctx => {
         const view = { resourceType: "ViewDefinition", status: "active", resource: "Patient", select: [{ column: [{ name: "id", path: "id" }] }] };
         const bundle = { resourceType: "Bundle", type: "collection", entry: [{ resource: { resourceType: "Patient", id: "b-1" } }, { resource: { resourceType: "Patient", id: "b-2" } }] };
-        const r = await runPost(ctx, [{ name: "subjectResource", resource: view }, { name: "resource", resource: bundle }, { name: "_format", valueCode: "json" }]);
+        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: view }, { name: "resource", resource: bundle }, { name: "_format", valueCode: "json" }]);
         ctx.expect(r.status).toBe(200);
         ctx.expect(ids(json(r.text))).toEqual(["b-1", "b-2"]);
       },
@@ -148,7 +148,7 @@ export default defineCase({
       },
       test: async ctx => {
         const { view, resource, expect } = ctx.test.data;
-        const r = await runPost(ctx, [
+        const r = await ctx.fns.runPost([
           { name: "subjectResource", resource: view },
           ...resource.map(resource => ({ name: "resource", resource })),
           { name: "_format", valueCode: "csv" },
@@ -165,7 +165,7 @@ export default defineCase({
       title: "a resource-carrying parameter over GET is 400 invalid naming that parameter",
       features: ["op:sql-run"], readOnly: true,
       test: async ctx => {
-        const r = await run(ctx, [["subjectResource", JSON.stringify({ resourceType: "ViewDefinition", resource: "Patient", select: [] })]]);
+        const r = await ctx.fns.run([["subjectResource", JSON.stringify({ resourceType: "ViewDefinition", resource: "Patient", select: [] })]]);
         ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("subjectResource") }) } });
       },
     },
@@ -175,11 +175,11 @@ export default defineCase({
       test: async ctx => {
         // source is a parameter of the guide's definition: a server citing that definition claims it (cap-4); one that
         // does not support it leaves it out of its own definition (cap-5) and rejects a request carrying it
-        const def = await sqlRunDefinition(ctx);
+        const def = await ctx.fns.sqlRunDefinition();
         if (def === "guide") return ctx.unsupported("the server cites the guide's $sql-run definition, so it claims to support source");
         if (def === null) return ctx.unsupported("the server's own $sql-run OperationDefinition cannot be read to see which parameters it supports");
         if (list(def.parameter ?? []).some(p => object(p).name === "source")) ctx.unsupported("the server declares source in its own $sql-run definition");
-        const r = await run(ctx, [["subjectReference", VD], ["source", "s3://ftsof-bucket"]]);
+        const r = await ctx.fns.run([["subjectReference", VD], ["source", "s3://ftsof-bucket"]]);
         ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-supported", expression: ctx.is.contains("source") }) } });
       },
     },
@@ -198,7 +198,7 @@ export default defineCase({
       features: ["op:sql-run"], readOnly: true,
       test: async ctx => {
         const view = { resourceType: "ViewDefinition", status: "active", resource: "Patient", select: [{ column: [{ name: "x", path: "name.(((" }] }] };
-        const r = await runPost(ctx, [{ name: "subjectResource", resource: view }, { name: "resource", resource: { resourceType: "Patient", id: "x" } }]);
+        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: view }, { name: "resource", resource: { resourceType: "Patient", id: "x" } }]);
         ctx.match({ status: r.status, body: json(r.text) }, { status: ctx.is.OneOf(400, 422), body: { resourceType: "OperationOutcome" } });
       },
     },
@@ -207,7 +207,7 @@ export default defineCase({
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       data: { subjectResource: sqlQuery("SELEC nonsense FROM pts", [{ resource: `${U}/ViewDefinition/ftsof-patients`, label: "pts" }]) },
       test: async ctx => {
-        const r = await runPost(ctx, [{ name: "subjectResource", resource: ctx.test.data.subjectResource }]);
+        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: ctx.test.data.subjectResource }]);
         ctx.match(reply(r), { status: 422, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid" }) } });
       },
     },

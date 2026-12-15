@@ -38,11 +38,20 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
         return `<button type="button" popovertarget="${id}" class="inline-flex h-5 items-center rounded bg-accent/10 px-1.5 font-mono text-[11px] font-medium text-accent hover:bg-accent/15" title="Show the fixture">${esc(f)}</button>`
             + `<div popover id="${id}" class="kit-popover">${await kit.code({ code: fx.code, from: fx.from, file: t.file, links: close })}</div>`;
     }));
+    // The suite helpers the test calls (ctx.fns.<name>) open their source the same way.
+    const used = new Set([...(src?.code ?? "").matchAll(/ctx\.fns\.(\w+)/g)].map(m => m[1]!));
+    const helpers = await Promise.all((await ctx.fns.ft.suiteFns({ suite: su.id })).filter(h => used.has(h.name)).map(async h => {
+        const id = `fn-${uid}-${h.name}`;
+        const close = `<button type="button" popovertarget="${id}" popovertargetaction="hide" class="text-ink-subtle hover:text-ink" aria-label="Close">✕</button>`;
+        return `<button type="button" popovertarget="${id}" class="inline-flex h-5 items-center rounded bg-accent/10 px-1.5 font-mono text-[11px] font-medium text-accent hover:bg-accent/15" title="${esc(h.doc || "Show the helper")}">${esc(h.name)}</button>`
+            + `<div popover id="${id}" class="kit-popover">${await kit.code({ code: h.code, from: h.from, file: h.file, links: close })}</div>`;
+    }));
     const props = kit.props({ items: [
         { label: "Id", value: `<span class="font-mono text-[12px] text-ink-muted">${esc(`${su.id}#${t.id}`)}</span>` },
         ...(t.spec ? [{ label: "Spec", value: `<a class="text-accent hover:underline" href="${esc(t.spec)}" target="_blank" rel="noopener">${esc(t.anchors?.length ? t.anchors.join(" ") : t.spec)} ↗</a>` }] : []),
         ...(def?.features.length ? [{ label: "Features", value: chips(def.features) }] : []),
         ...(fixtures.length ? [{ label: "Fixtures", value: `<span class="flex flex-wrap gap-1">${fixtures.join("")}</span>` }] : []),
+        ...(helpers.length ? [{ label: "Helpers", value: `<span class="flex flex-wrap gap-1">${helpers.join("")}</span>` }] : []),
         ...(def?.readOnly ? [{ label: "Read-only", value: "yes" }] : []),
         ...(def?.tags.length ? [{ label: "Tags", value: chips(def.tags) }] : []),
         ...(def?.after.length ? [{ label: "Runs after", value: chips(def.after) }] : []),

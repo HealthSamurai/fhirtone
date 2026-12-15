@@ -15,7 +15,15 @@ import { match, explain } from "../match";
 class MatchError extends Error { name = "MatchError"; }
 import { SetupError, Unsupported, type FixtureDef, type TestCtx, type TestDef, type TestInfo, type TestSuite } from "../suite";
 import type { FHIRServer, FHIRResponse } from "../server";
-import type { Cell, Exchange, Framework, PlannedTest, Result, Resource, Stored, Suite } from "../types";
+import type { Cell, Exchange, Framework, PlannedTest, Result, Resource, Step, Stored, Suite } from "../types";
+
+/** A value as JSON for a step in the report, cut to 2000 chars; functions and cycles do not throw. */
+function short(v: unknown): string {
+  let s: string;
+  try { s = JSON.stringify(v, (_, x) => typeof x === "function" ? `[function ${x.name || ""}]` : x instanceof Headers ? Object.fromEntries(x) : typeof x === "bigint" ? String(x) : x) ?? String(v); }
+  catch { s = String(v); }
+  return s.length > 2000 ? s.slice(0, 2000) + "…" : s;
+}
 
 interface Flat { id: string; features: string[]; def: TestDef }
 
@@ -135,18 +143,20 @@ async function runUnit(cell: Cell, { prefix, def, text }: Unit): Promise<Result[
     // A cell has one generator: fixtures and tests must not restart its counter.
     const gen = makeGen(crypto.randomUUID());
     /** ctx for one test or fixture; its server records calls into `ex`. */
-    const makeCtx = (ex: Exchange[], fixtures: Record<string, unknown>, signal: AbortSignal, notes: string[], data: Record<string, unknown>, opened: Receiver[], audit?: (method: string, url: string) => void): TestCtx => {
+    const makeCtx = (ex: Exchange[], fixtures: Record<string, unknown>, signal: AbortSignal, notes: string[], data: Record<string, unknown>, opened: Receiver[], audit?: (method: string, url: string) => void, steps: Step[] = []): TestCtx => {
       const s = Object.create(server) as FHIRServer;
+      // ctx.fns call in progress: its HTTP calls are filed under it; a helper calling another helper stays one step
+      let step: number | undefined;
       const raw = fhirDefaults(recordFetch((input, init) => {
         audit?.((init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase(), input instanceof Request ? input.url : String(input));
         signal.throwIfAborted();
         const requested = init?.signal ?? (input instanceof Request ? input.signal : undefined);
         const active = requested ? AbortSignal.any([signal, requested]) : signal;
         return server.fetch(input, { ...init, signal: active });
-      }, x => { if (ex.length < 200) ex.push(x); track(x); }));
+      }, x => { if (ex.length < 200) ex.push(step === undefined ? x : { ...x, step }); track(x); }));
       s.onImportWrite = (type, id) => created.push(`${type}/${id}`);
       s.fetch = def.config?.json === false ? raw : withJsonBody(raw);
-      return {
+      const ctx = {
         server: s, expect, fixtures, signal, is, gen,
         ok<T>(r: FHIRResponse<T>): T {
           if (r.status >= 200 && r.status < 300) {
@@ -178,18 +188,36 @@ async function runUnit(cell: Cell, { prefix, def, text }: Unit): Promise<Result[
         data,
         file: suiteFileReader(cell.suite.dir),
         log(msg: string, value?: unknown) { notes.push(value === undefined ? msg : `${msg} ${JSON.stringify(value)}`); },
-      };
+      } as TestCtx & { fns?: Record<string, (...args: unknown[]) => unknown> };
+      if (def.fns) ctx.fns = Object.freeze(Object.fromEntries(Object.entries(def.fns).map(([name, f]) => [name, (...args: unknown[]) => {
+        if (step !== undefined) return f(ctx, ...(args as never[]));
+        const i = step = steps.length;
+        const st: Step = { name, args: short(args), ms: 0 };
+        if (steps.length < 200) steps.push(st);
+        const t0 = performance.now();
+        const end = (v: unknown, e?: unknown) => {
+          st.ms = Math.round(performance.now() - t0);
+          if (e !== undefined) st.error = e instanceof Error ? e.message : String(e); else if (v !== undefined) st.result = short(v);
+          if (step === i) step = undefined;
+        };
+        try {
+          const v = f(ctx, ...(args as never[]));
+          if (v instanceof Promise) return v.then(r => { end(r); return r; }, e => { end(undefined, e); throw e; });
+          end(v); return v;
+        } catch (e) { end(undefined, e); throw e; }
+      }])));
+      return ctx;
     };
 
     type Out = { status: Result["status"]; value?: unknown; reason?: string; message?: string; ex?: Exchange[] };
 
     /** Call fn(ctx) with a timeout; ctx records HTTP calls into ex. */
-    const call = async (fn: (ctx: TestCtx) => unknown, fx: Record<string, unknown>, ex: Exchange[], notes: string[], ms: number, data: Record<string, unknown> = def.data ?? {}, audit?: (method: string, url: string) => void) => {
+    const call = async (fn: (ctx: TestCtx) => unknown, fx: Record<string, unknown>, ex: Exchange[], notes: string[], ms: number, data: Record<string, unknown> = def.data ?? {}, audit?: (method: string, url: string) => void, steps?: Step[]) => {
       const ac = new AbortController();
       const opened: Receiver[] = [];
       let timer: Timer | undefined;
       const timeout = new Promise<never>((_, rej) => { timer = setTimeout(() => { ac.abort(); rej(new Error(`timeout after ${ms} ms`)); }, ms); });
-      try { return await Promise.race([Promise.resolve(fn(makeCtx(ex, fx, ac.signal, notes, data, opened, audit))), timeout]); }
+      try { return await Promise.race([Promise.resolve(fn(makeCtx(ex, fx, ac.signal, notes, data, opened, audit, steps))), timeout]); }
       finally { clearTimeout(timer); for (const r of opened) r.close(); }
     };
 
@@ -240,6 +268,7 @@ async function runUnit(cell: Cell, { prefix, def, text }: Unit): Promise<Result[
       for (const a of t.def.after ?? []) await runOne(a, [...stack, id]);
       const t0 = performance.now();
       const ex: Exchange[] = [];
+      const steps: Step[] = [];
       const notes: string[] = [];
       let wrote: string | undefined;
       const audit = (method: string, url: string) => {
@@ -253,7 +282,7 @@ async function runUnit(cell: Cell, { prefix, def, text }: Unit): Promise<Result[
         else {
           const got = await fixturesFor(t.def.fixtures ?? [], [], ex);
           out = "blocked" in got ? got.blocked
-            : { status: "pass", value: await call(ctx => t.def.test(Object.assign(ctx, { test: infoOf(prefix + t.id, t.def) })), got.values, ex, notes, t.def.timeoutMs ?? cell.suite.timeoutMs ?? 30_000, { ...def.data, ...t.def.data }, t.def.readOnly ? audit : undefined) };
+            : { status: "pass", value: await call(ctx => t.def.test(Object.assign(ctx, { test: infoOf(prefix + t.id, t.def) })), got.values, ex, notes, t.def.timeoutMs ?? cell.suite.timeoutMs ?? 30_000, { ...def.data, ...t.def.data }, t.def.readOnly ? audit : undefined, steps) };
         }
       } catch (e) {
         const err = e as Error;
@@ -267,7 +296,7 @@ async function runUnit(cell: Cell, { prefix, def, text }: Unit): Promise<Result[
         const r: Result = {
           suite: cell.suite.id, server: cell.server.id, test: prefix + id, status: out.status, reason: out.reason,
           message: [out.message, ...notes].filter(Boolean).join("\n") || undefined,
-          anchors: anchorsOf(t.def.title), spec: specUrl(cell.suite, t.def.spec, def.spec), ms: Math.round(performance.now() - t0), line: lineOf(text, id), exchanges: ex,
+          anchors: anchorsOf(t.def.title), spec: specUrl(cell.suite, t.def.spec, def.spec), ms: Math.round(performance.now() - t0), line: lineOf(text, id), exchanges: ex, ...(steps.length ? { steps } : {}),
         };
         results.push(r);
         cell.onTest?.({ status: out.status, name: t.def.title, ms: r.ms });

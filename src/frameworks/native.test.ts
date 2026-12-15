@@ -172,3 +172,25 @@ test('a rule link and a title anchor are separate: spec resolves against the can
   expect(anchorsOf('[exp-6] export') ).toEqual(['exp-6']);
   expect(anchorsOf('[read] unknown id')).toEqual([]);
 });
+
+test('ctx.fns: a suite helper call is a step, and the HTTP calls made inside it point at it', async () => {
+  const results = await runNative(`
+    const fns = {
+      ping: async (ctx, path) => { await ctx.server.fetch(path); return ctx.fns.twice(2); },
+      twice: (ctx, n) => n * 2,
+      boom: async ctx => { await ctx.server.fetch('metadata'); throw new Error('no'); },
+    };
+    export default { fns, tests: {
+      a: { title: 'a', test: async ctx => { await ctx.server.fetch('Patient'); ctx.expect(await ctx.fns.ping('metadata')).toBe(4); ctx.expect(ctx.fns.twice(3)).toBe(6); } },
+      b: { title: 'b', test: async ctx => { await ctx.fns.boom(); } },
+    } }`);
+  expect(results[0].status).toBe('pass');
+  expect(results[0].steps).toEqual([
+    { name: 'ping', args: '["metadata"]', result: '4', ms: expect.any(Number) },
+    { name: 'twice', args: '[3]', result: '6', ms: expect.any(Number) },
+  ]);
+  expect(results[0].exchanges!.map(x => x.step)).toEqual([undefined, 0]);
+  expect(results[1].status).toBe('fail');
+  expect(results[1].steps).toEqual([{ name: 'boom', args: '[]', error: 'no', ms: expect.any(Number) }]);
+  expect(results[1].exchanges!.map(x => x.step)).toEqual([0]);
+});

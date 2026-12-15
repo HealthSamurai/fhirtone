@@ -138,6 +138,8 @@ export interface TestSuite<F = Fields, D extends Fields = Fields, Id extends str
   config?: SuiteConfig;
   /** One flat level: id → test. Order = order of keys. */
   tests: Record<Id, TestDef<F, D, Id>>;
+  /** The suite's helpers, set by suite.defineCase (defineFns): ctx.fns in tests and fixtures. */
+  fns?: Record<string, SuiteFn>;
 }
 
 export interface SuiteConfig {
@@ -169,22 +171,45 @@ type SetupDependencies<Shape, Keys> = {
     : Shape[K] extends { setup: (...args: never[]) => infer V } ? ResultOrCreated<Awaited<V>, At<Shape[K], "resources">>
     : Created<At<Shape[K], "resources">>;
 };
-type NativeFixtures<R, S, Deps, D, Shape> = { [K in keyof Shape]: Shape[K] } & {
+type NativeFixtures<R, S, Deps, D, Shape, X = {}> = { [K in keyof Shape]: Shape[K] } & {
   [K in keyof R]: Omit<FixtureDef, "resources" | "fixtures" | "setup"> & {
     resources?: R[K] & Resources;
     fixtures?: (keyof R & string)[];
-    setup?(ctx: TestCtx<SetupDependencies<Shape, At<Deps, K>>, D> & { resources: Created<R[K]> }): unknown;
+    setup?(ctx: TestCtx<SetupDependencies<Shape, At<Deps, K>>, D> & { resources: Created<R[K]> } & X): unknown;
   }
 } & { [K in keyof S]: { setup?: S[K] } } & { [K in keyof Deps]: { fixtures?: Deps[K][] } };
 
-type NativeTests<R, S, TD, Deps, D> = {
+type NativeTests<R, S, TD, Deps, D, X = {}> = {
   [K in keyof TD]: Omit<TestDef, "fixtures" | "after" | "data" | "test"> & {
     data?: TD[K] & Fields;
     fixtures?: (keyof R & string)[];
     after?: NoInfer<keyof TD & string>[];
-    test(ctx: TestCtx<Selected<R, S, At<Deps, K>>, Merged<D, TD[K]>> & { test: TestInfo<Own<TD[K]>> }): unknown;
+    test(ctx: TestCtx<Selected<R, S, At<Deps, K>>, Merged<D, TD[K]>> & { test: TestInfo<Own<TD[K]>> } & X): unknown;
   }
 } & { [K in keyof Deps]: { fixtures?: Deps[K][] } };
+
+/** A shared helper of a suite: takes the test's ctx first. */
+export type SuiteFn = (ctx: TestCtx, ...args: never[]) => unknown;
+/** ctx.fns: the suite's helpers with ctx bound — ctx.fns.run(q) calls run(ctx, q). */
+export type BoundFns<H> = { readonly [K in keyof H]: H[K] extends (ctx: TestCtx, ...args: infer A) => infer V ? (...args: A) => V : never };
+
+/** What defineFns returns: the helpers as written, and defineCase for cases whose tests get them as ctx.fns. */
+export interface Suite<H> {
+  fns: H;
+  defineCase<R, S, FD, TD, Deps, Shape, D extends Fields = {}>(def: Omit<TestSuite, "fixtures" | "data" | "tests" | "fns"> & {
+    data?: D; fixtures?: NativeFixtures<R, S, FD, D, Shape, { fns: BoundFns<H> }>; tests: NativeTests<R, S, TD, Deps, D, { fns: BoundFns<H> }>;
+  }): typeof def & { fns: H };
+}
+
+/** The shared helpers of a suite, kept in its suite.ts:
+ *    export const suite = defineFns({ run, runPost });
+ *    // cases/run.ts
+ *    export default suite.defineCase({ tests: { a: { title, test: async ctx => { const r = await ctx.fns.run([["_format", "json"]]); } } } });
+ *  The runner records each ctx.fns call as a step of the test (name, arguments, result, time) and files the HTTP
+ *  calls made inside it under that step; the web page shows them so. A call from inside a helper is part of its step. */
+export function defineFns<H extends Record<string, SuiteFn>>(fns: H): Suite<H> {
+  return { fns, defineCase: def => Object.assign(def, { fns }) };
+}
 
 /** Define a native suite with context inferred from its data, fixtures and test ids. */
 export function defineSuite<R, S, FD, TD, Deps, Shape, D extends Fields = {}>(def: Omit<TestSuite, "fixtures" | "data" | "tests"> & {

@@ -26,13 +26,30 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
     const exchange = (x: any) => `<div class="border-t border-base-200 py-2">
       <div class="font-mono text-xs"><span class="font-semibold">${esc(x.method)}</span> ${esc(x.url)} → <span class="${(x.status ?? 0) >= 400 || x.error ? "text-error" : "text-success"} font-semibold">${esc(x.status ?? x.error ?? "?")}</span> <span class="text-subtle">${esc(x.ms)} ms${x.note ? " · " + esc(x.note) : ""}</span></div>
       <div class="flex gap-4">${body("request body", x.reqBody)}${body("response body", x.resBody)}</div></div>`;
+    // A call of a suite helper (ctx.fns.<name>) heads the HTTP calls it made; calls outside any helper stay as they are.
+    const step = (st: any, xs: any[]) => `<div class="border-t border-base-200 py-2">
+      <div class="font-mono text-xs"><span class="font-semibold text-accent">ctx.fns.${esc(st.name)}</span>(${esc(st.args.replace(/^\[|\]$/g, "").slice(0, 300))}) <span class="${st.error ? "text-error" : "text-subtle"}">${st.error ? "throws " + esc(st.error) : ""} ${esc(st.ms)} ms</span></div>
+      ${st.result ? body("result", st.result) : ""}<div class="pl-4">${xs.map(exchange).join("")}</div></div>`;
+    const calls = (r: any) => {
+        const xs: any[] = r.exchanges ?? [], steps: any[] = r.steps ?? [];
+        if (!xs.length && !steps.length) return `<div class="py-2 text-xs text-subtle">no HTTP calls recorded</div>`;
+        const out: string[] = [], shown = new Set<number>();
+        for (const x of xs) {
+            if (x.step === undefined) { out.push(exchange(x)); continue; }
+            if (shown.has(x.step)) continue;
+            shown.add(x.step);
+            out.push(step(steps[x.step] ?? { name: "?", args: "", ms: 0 }, xs.filter(y => y.step === x.step)));
+        }
+        steps.forEach((st, i) => { if (!shown.has(i)) out.push(step(st, [])); });
+        return out.join("");
+    };
     const item = (r: any) => {
         const t = plan.get(r.test);
         const bad = r.status === "fail" || r.status === "error";
         return `<details id="${esc(r.test)}" class="border-t border-base-300 px-4 py-2" ${bad ? "open" : ""}>
       <summary class="flex cursor-pointer items-baseline gap-3"><span class="w-4 text-center text-base font-bold ${tone[r.status] ?? ""}">${mark[r.status] ?? "?"}</span><span class="flex-1">${esc(t?.title ?? r.test)}</span><span class="text-xs text-subtle">${esc(r.status)}${r.reason ? " · " + esc(r.reason) : ""} · ${esc(r.ms)} ms</span></summary>
       <div class="pl-7">${r.message ? `<pre class="mt-2 overflow-auto rounded bg-error/10 p-2 text-xs whitespace-pre-wrap text-error">${esc(r.message.split(/\n\s+at /)[0])}</pre>` : ""}
-      ${(r.exchanges ?? []).map(exchange).join("") || `<div class="py-2 text-xs text-subtle">no HTTP calls recorded</div>`}</div></details>`;
+      ${calls(r)}</div></details>`;
     };
     const k = ctx.fns.ft.tally({ counts: c.counts });
     const lead = `${esc(sv.title)} ${esc(sv.version)} · ${k.pass} passed · ${k.fail} failed · ${k.na} not applicable · run ${esc(c.runId)}`;
