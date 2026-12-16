@@ -77,8 +77,8 @@ ctx.<span class="text-purple-700">match</span>(r, {
       <summary class="flex h-10 cursor-pointer list-none items-center gap-2 px-3 text-[13px]"><span class="text-gray-400 transition group-open/s:rotate-90">›</span>${mark(o.s)}<span class="font-medium text-gray-900">${o.t}</span><span class="min-w-0 flex-1 truncate text-gray-500">${o.why}</span><span class="text-[12px] text-gray-400">${o.meta}</span></summary>
       ${o.body ? `<div class="px-3 pb-3 font-mono text-[12px] text-gray-700">${o.body}</div>` : ""}
     </details>`;
-  const evidence = `<div class="overflow-hidden rounded-lg border border-gray-200" data-widget-id="testRow.evidence">
-    <div class="flex h-9 items-center gap-2 border-b border-gray-200 px-3 text-[12px] text-gray-500">Evidence<span class="ml-auto">last run · Dec 3 00:11</span>${note("4")}</div>
+  const evidence = `<details open class="group/ev overflow-hidden rounded-lg border border-gray-200" data-widget-id="testRow.evidence">
+    <summary class="flex h-9 cursor-pointer list-none items-center gap-2 px-3 text-[12px] text-gray-500 group-open/ev:border-b group-open/ev:border-gray-200"><span class="text-gray-400 transition group-open/ev:rotate-90">›</span><span class="font-medium text-gray-700">Evidence</span><span>1 failed · 1 passed · 1 n/s · 1 not run</span><span class="ml-auto">last run · Dec 3 00:11</span>${note("4")}</summary>
     ${server({ t: "sof-js", s: "fail", why: "match: body — expected 3 items in any order, got 2", meta: "4 calls · 41 ms", open: true, body: `
       ${step({ name: "fixture data", ms: 9, calls: [call({ m: "POST", path: "/ (transaction, 16 entries)", st: 200 })] })}
       ${step({ name: 'ctx.fns.post("$sql-run", {…})', ms: 14, calls: [call({ m: "POST", path: "/$sql-run", st: 200 })] })}
@@ -91,7 +91,7 @@ ctx.<span class="text-purple-700">match</span>(r, {
     ${server({ t: "HAPI FHIR JPA", s: "pass", why: "", meta: "3 calls · 28 ms" })}
     ${server({ t: "Aidbox", s: "n/s", why: "no op:sql-run in CapabilityStatement", meta: "1 call" })}
     ${server({ t: "Medplum", s: "—", why: "not run", meta: "" })}
-  </div>`;
+  </details>`;
 
   // ⑤ every server in one strip, with its reason — not only the failures
   const results = `<div class="flex flex-wrap gap-2" data-widget-id="testRow.results">${servers.map(s =>
@@ -101,7 +101,7 @@ ctx.<span class="text-purple-700">match</span>(r, {
     <li>Servers that never ran this case fold into one column: the row is not six dots wide.</li>
     <li>The spec comes first: suite › page › section › anchor, the quote, and one link (now the link is shown twice).</li>
     <li>Metadata in one line of chips instead of a seven-row table; the full id is small and copies on click.</li>
-    <li>Evidence under the code as an accordion: a section per server with its mark, reason and number of calls; the failing server is open. Inside, a nested accordion: a section per step (the fixture, each ctx.fns call) with its number of calls and time, the failing step open; a row per HTTP call, opening to headers and body. No tabs, no inner scroll.</li>
+    <li>Evidence under the code, the whole block folds to one line with the counts (1 failed · 1 passed · …); inside, an accordion: a section per server with its mark, reason and number of calls; the failing server is open. Inside, a nested accordion: a section per step (the fixture, each ctx.fns call) with its number of calls and time, the failing step open; a row per HTTP call, opening to headers and body. No tabs, no inner scroll.</li>
   </ol>`;
 
   const body = `<div class="bg-white p-4 text-sm" data-widget-id="testRow.page">${head}${summary}
