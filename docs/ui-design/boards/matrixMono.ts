@@ -18,11 +18,19 @@ export default async function (ctx: Context, d: types.wireframer.Scope): Promise
     return `<td class="p-1"><a href="#" data-widget-id="matrixMono.cell.${su.id}.${s.id}" class="block rounded-md px-2 py-2 text-center ${tone(r)}">
       <div class="text-base font-semibold">${r === null ? (c ? "n/s" : "—") : r + "%"}${trend(c, p)}</div>
       </div></a></td>`; };
-  const open = "fhir-transaction";   // the expanded suite in this mock
+  const open = "sql-on-fhir";   // the expanded suite in this mock
+  // cases of the opened suite; the first test is opened in place (the test page inside the matrix)
+  const runCases = [
+    { id: "run-reference", section: "run-1", title: "subjectReference over GET runs a stored ViewDefinition", st: { "sof-js": "f" }, opened: true },
+    { id: "run-canonical", section: "run-1", title: "subjectCanonical over GET runs a stored ViewDefinition", st: { "sof-js": "p" } },
+    { id: "run-inline", section: "run-1", title: "subjectResource over POST runs an inline ViewDefinition", st: { "sof-js": "p" } },
+    { id: "run-resource-bundle", section: "run-2", title: "A Bundle in resource is unwrapped into its entries", st: { "sof-js": "p" } },
+    { id: "run-sql-syntax-error", section: "run-9", title: "An SQL syntax error in a conformant SQLQuery is 422 invalid", st: { "sof-js": "p" } },
+  ];
   const mark: Record<string, string> = { p: `<span class="text-lg font-bold text-green-600">✓</span>`, f: `<span class="text-lg font-bold text-red-600">✗</span>`, u: `<span class="text-subtle">–</span>`, e: `<span class="font-bold text-red-600">!</span>` };
-  const caseRows = (su: any) => (D.cases[su.id] ?? []).map((t: any) => `<tr class="border-t border-base-200 text-sm" data-widget-id="matrixMono.case.${t.id}">
-    <td class="py-0 pl-[40px] pr-3"><div class="py-2"><span class="mr-1.5 font-mono text-xs text-subtle">${t.section}</span>${t.title}</div></td>
-    ${D.servers.map((s: any) => `<td class="text-center">${mark[t.st[s.id]] ?? "—"}</td>`).join("")}</tr>`).join("");
+  const caseRows = (su: any) => (su.id === "sql-on-fhir" ? runCases : D.cases[su.id] ?? []).map((t: any) => `<tr class="border-t border-base-200 text-sm" data-widget-id="matrixMono.case.${t.id}">
+    <td class="py-0 pl-[40px] pr-3"><div class="flex items-start gap-2 py-2"><svg class="mt-1 size-3.5 shrink-0 text-subtle transition ${t.opened ? "" : "-rotate-90"}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg><span><span class="mr-1.5 font-mono text-xs text-subtle">${t.section}</span>${t.title}</span></div></td>
+    ${D.servers.map((s: any) => `<td class="text-center">${mark[t.st[s.id]] ?? (su.id === "sql-on-fhir" ? `<span class="text-subtle">–</span>` : "—")}</td>`).join("")}</tr>${t.opened ? `<tr data-widget-id="matrixMono.opened.${t.id}"><td colspan="${n}" class="pb-4 pl-[62px] pr-3">${d.parts.testDetail({})}</td></tr>` : ""}`).join("");
   const suiteRow = (su: any) => { const o = su.id === open;
     return `<tr class="border-t border-base-300" data-widget-id="matrixMono.row.${su.id}">
     <td class="py-2 pl-3 pr-3"><div class="flex items-start gap-2"><button class="mt-0.5 grid size-5 shrink-0 place-items-center text-subtle" title="${o ? "Collapse" : "Expand"} tests" data-widget-id="matrixMono.toggle.${su.id}"><svg class="size-4 transition ${o ? "" : "-rotate-90"}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button><div class="min-w-0 flex-1"><div class="flex items-baseline gap-1.5"><span class="font-semibold">${su.title}</span><span class="text-xs text-subtle">v${su.version}</span></div>

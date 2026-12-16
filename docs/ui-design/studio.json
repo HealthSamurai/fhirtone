@@ -2,7 +2,6 @@
   "version": 2,
   "title": "fhirtone \u2014 home page",
   "boards": [
-    "testRow",
     "matrixMono",
     "servers",
     "findings"
