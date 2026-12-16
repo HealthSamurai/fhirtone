@@ -14,8 +14,9 @@ import type { TestCtx } from "./suite";
 
 /** An answer as a test reads it: status, headers, the raw text, and `body` parsed by its Content-Type —
  *  json / fhir+json → the value; ndjson → an array of the lines' values; text/csv → an array of row objects keyed
- *  by the header row; empty → null; anything else or unparseable → the text itself. */
-export interface Answer<T = any> { status: number; headers: Headers; text: string; body: T }
+ *  by the header row; empty → null; anything else or unparseable → the text itself. `response` is the raw Response
+ *  (already read), so ctx.ok(answer) works for preparation steps. */
+export interface Answer<T = any> { status: number; headers: Headers; text: string; body: T; response: Response }
 
 /** Query parameters by name; a list repeats the key: { _include: ["Observation:subject", "Observation:encounter"] }. */
 export type Query = Record<string, string | number | boolean | (string | number | boolean)[]>;
@@ -30,7 +31,7 @@ export async function answer(r: Response): Promise<Answer> {
     else if (/json/.test(type) || /^\s*[[{]/.test(text)) body = JSON.parse(text);
     else if (/text\/csv/.test(type)) body = csv(text);
   } catch { body = text; }
-  return { status: r.status, headers: r.headers, text, body };
+  return { status: r.status, headers: r.headers, text, body, response: r };
 }
 
 function csv(text: string): Record<string, string>[] {

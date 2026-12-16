@@ -13,8 +13,7 @@ export default suite.defineCase({
       quote: "Applications SHALL return a resource that describes the functionality of the server end-point.",
       readOnly: true,                  // no side effects: the runner checks it
       test: async ctx => {
-        const r = await ctx.fns.get("metadata");
-        ctx.match(r, {
+        await ctx.fns.matchGet("metadata", {}, {
           status: 200,
           headers: { "content-type": /fhir\+json/ },
           body: { resourceType: "CapabilityStatement" },

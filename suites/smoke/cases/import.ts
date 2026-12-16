@@ -16,8 +16,7 @@ export default suite.defineCase({
       quote: "The returned resource SHALL have an id element with a value that is the [id].",
       fixtures: ["linked"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.get("Organization/fhirtone-import-owner");
-        ctx.match(r, { status: 200, body: { id: "fhirtone-import-owner", name: "FHIRtone import smoke test" } });
+        await ctx.fns.matchGet("Organization/fhirtone-import-owner", {}, { status: 200, body: { id: "fhirtone-import-owner", name: "FHIRtone import smoke test" } });
       },
     },
     patient: {
@@ -26,8 +25,7 @@ export default suite.defineCase({
       quote: "The read interaction accesses the current contents of a resource.",
       fixtures: ["linked"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.get("Patient/fhirtone-import-smoke");
-        ctx.match(r, { status: 200, body: { id: "fhirtone-import-smoke", managingOrganization: { reference: "Organization/fhirtone-import-owner" } } });
+        await ctx.fns.matchGet("Patient/fhirtone-import-smoke", {}, { status: 200, body: { id: "fhirtone-import-smoke", managingOrganization: { reference: "Organization/fhirtone-import-owner" } } });
       },
     },
   },
