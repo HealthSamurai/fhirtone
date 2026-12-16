@@ -3,7 +3,6 @@
   "title": "fhirtone \u2014 home page",
   "boards": [
     "testRow",
-    "matrix",
     "matrixMono",
     "servers",
     "findings"

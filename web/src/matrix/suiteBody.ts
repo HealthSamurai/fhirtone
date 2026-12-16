@@ -17,7 +17,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
     const esc = (s: unknown) => ctx.fns.procs.ui.escape({ text: s });
     const { model: M, suite: su } = opts;
     // Flat: the rate is told by text colour only, no backgrounds.
-    const tone = (r: number | null) => r === null ? "text-subtle" : r >= 95 ? "text-pass" : r >= 70 ? "text-partial" : "text-fail";
+    const tone = (r: number | null) => r === null ? "text-subtle" : r >= 95 ? "text-ink-faint" : r >= 70 ? "text-ink-muted" : "font-bold text-ink";
     const tally = (c?: CellRecord) => ctx.fns.ft.tally({ counts: c?.counts });
     // ▲ / ▼ in points against the previous run of the same suite × server; nothing on the first run.
     const trend = (c?: CellRecord, p?: CellRecord) => {
