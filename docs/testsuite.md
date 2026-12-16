@@ -88,30 +88,37 @@ Cleanup is best effort, **not rollback**. The runner tracks `201` + `Location`, 
 
 The runner audits requests through the test's `ctx.server.fetch`, including helpers built on it. GET, HEAD, OPTIONS and POST to a pathname ending in `/_search` are safe. Other POSTs need a matching `config.safe` expression on the URL (e.g. [SQL on FHIR](../suites/sql-on-fhir/cases/run.ts): `safe: [/\/\$sql-run(\?|$)/]`). A write is **not prevented**: the first attempted write turns an otherwise passing `readOnly: true` test into a failure. Fixture requests are outside this audit. It is not a sandbox or a switch for parallel execution.
 
-## Test data and `ctx.test`
+## Readable tests, test data and `ctx.test`
 
-A test keeps its inputs and expected values in its own `data`, as plain JSON (no functions, RegExp or Date). The test
-reads it as `ctx.test.data`; `ctx.data` is the same data merged over the suite's `data`. The web page shows each key of a
-test's `data`: short values next to the test's metadata, larger ones (a view, resources, expected rows) as rows above
-the code, each opening in place to its value in YAML or JSON. Write every test out in full: no tables of rows, no loops that make tests. When many tests differ
-only in data, generate the test file (e.g. `suites/sql-on-fhir/engine/generate.ts`).
+A test reads top to bottom as the HTTP exchange it checks: the request as it goes over the wire, then the whole
+expected answer in one `ctx.match`. Inline the resources, the view, the query and the expected rows, even when a
+neighbouring test repeats them; write every test out in full, no tables of rows, no loops that make tests. Request
+helpers keep REST semantics (`get(path, query)`, `post(path, body)`) and parse the body, the test asserts. Rows whose
+order the spec leaves open: `ctx.is.unordered([...])`.
 
 ```ts
-"basic.basic-attribute": {
-  title: "basic: basic attribute",
-  features: ["op:sql-run or viewRun"], readOnly: true,
-  data: {
-    view: { resourceType: "ViewDefinition", status: "active", resource: "Patient", select: [{ column: [{ name: "id", path: "id" }] }] },
-    resources: [{ resourceType: "Patient", id: "pt1" }],
-    expect: [{ id: "pt1" }],
-  },
+"run-resource": {
+  title: "[run-2] resource: the ViewDefinition runs over inline resources, not server data",
+  features: ["op:sql-run"], readOnly: true,
   test: async ctx => {
-    const { view, resources } = ctx.test.data;
-    const res = await runView(ctx, view, resources, "json");
-    ctx.expect(canon(rows(json(res.text)))).toEqual(canon(ctx.test.data.expect));
+    const r = await ctx.fns.post("$sql-run", {
+      resourceType: "Parameters",
+      parameter: [
+        { name: "subjectResource", resource: { resourceType: "ViewDefinition", status: "active", resource: "Patient", select: [{ column: [{ name: "id", path: "id" }] }] } },
+        { name: "resource", resource: { resourceType: "Patient", id: "inline-1" } },
+        { name: "resource", resource: { resourceType: "Patient", id: "inline-2" } },
+        { name: "_format", valueCode: "json" },
+      ],
+    });
+    ctx.match(r, { status: 200, body: ctx.is.unordered([{ id: "inline-1" }, { id: "inline-2" }]) });
   },
 },
 ```
+
+`data` holds plain JSON inputs (no functions, RegExp or Date) for a test file that is generated from data (e.g.
+`suites/sql-on-fhir/engine/generate.ts`, which writes the view and resources into `data` and the expected rows into
+the body). The test reads it as `ctx.test.data`; `ctx.data` is the same data merged over the suite's `data`. The web
+page shows each key, and a key read in the code (`ctx.test.data.view`, or destructured) opens its value in a popover.
 
 `ctx.test` is the running test as declared, read-only: `id` (as in reports, `engine/basic.basic-attribute`), `title`,
 `spec`, `features`, `tags`, `fixtures`, `readOnly`, `after`, `timeoutMs` and `data`. Fixture setup has no `ctx.test`.

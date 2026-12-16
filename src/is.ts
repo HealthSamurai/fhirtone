@@ -69,6 +69,18 @@ export const is = {
   not: (p: unknown) => comb(`not(${label(p)})`, (a, path, out) => {
     if (!match(a, p).length) out.push({ path: path || "(root)", expected: `is.not(${label(p)})`, actual: a });
   }),
+  /** Array of exactly these items in any order, each pattern matched by its own item: rows a spec leaves unordered.
+   *  body: is.unordered([{ id: "p1" }, { id: "p2" }]) — no more, no fewer items. */
+  unordered: (ps: unknown[]) => comb(`unordered(${label(ps)})`, (a, path, out) => {
+    if (!Array.isArray(a)) { out.push({ path: path || "(root)", expected: `array of ${ps.length} items in any order`, actual: a }); return; }
+    if (a.length !== ps.length) { out.push({ path: path || "(root)", expected: `${ps.length} items in any order: ${label(ps)}`, actual: a }); return; }
+    const free = a.map((_, i) => i);
+    for (const p of ps) {
+      const k = free.findIndex(i => !match(a[i], p).length);
+      if (k < 0) out.push({ path: path || "(root)", expected: `an item matching ${label(p)}`, actual: a });
+      else free.splice(k, 1);
+    }
+  }),
   /** Array or string of this length (a number or a predicate): entry: is.length(2). */
   length: (n: number | ((n: number) => boolean)) => comb(`length(${label(n)})`, (a, path, out) => {
     const len = typeof a === "string" || Array.isArray(a) ? a.length : undefined;

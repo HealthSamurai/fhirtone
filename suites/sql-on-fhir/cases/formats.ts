@@ -22,7 +22,7 @@ export default suite.defineCase({
       title: "[run-4] [com-3] no _format and no Accept → ndjson",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.run({ subjectReference: VD }, { accept: "" });
+        const r = await ctx.fns.get("$sql-run", { subjectReference: VD }, { accept: "" });
         ctx.match(r, { status: 200, headers: { "content-type": /application\/x-ndjson/ } });
         ctx.expect(ctx.fns.ndjson(r.text)).toHaveLength(3);
       },
@@ -31,7 +31,7 @@ export default suite.defineCase({
       title: "[com-1] _format=json returns json with its media type",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const res = await ctx.fns.run({ subjectReference: VD, _format: "json" });
+        const res = await ctx.fns.get("$sql-run", { subjectReference: VD, _format: "json" });
         ctx.match(res, { status: 200, headers: { "content-type": /application\/json/ } });
         ctx.expect(ctx.fns.rows(ctx.fns.json(res.text)), `body:\n${res.text.slice(0, 500)}`).toHaveLength(3);
       },
@@ -40,7 +40,7 @@ export default suite.defineCase({
       title: "[com-1] _format=ndjson returns ndjson with its media type",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const res = await ctx.fns.run({ subjectReference: VD, _format: "ndjson" });
+        const res = await ctx.fns.get("$sql-run", { subjectReference: VD, _format: "ndjson" });
         ctx.match(res, { status: 200, headers: { "content-type": /application\/x-ndjson/ } });
         ctx.expect(ctx.fns.ndjson(res.text), `body:\n${res.text.slice(0, 500)}`).toHaveLength(3);
       },
@@ -49,7 +49,7 @@ export default suite.defineCase({
       title: "[com-1] _format=csv returns csv with its media type",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const res = await ctx.fns.run({ subjectReference: VD, _format: "csv" });
+        const res = await ctx.fns.get("$sql-run", { subjectReference: VD, _format: "csv" });
         ctx.match(res, { status: 200, headers: { "content-type": /text\/csv/ } });
         const lines = res.text.trim().split(/\r?\n/);
         ctx.expect(lines, `body:\n${res.text.slice(0, 500)}`).toHaveLength(4);
@@ -60,7 +60,7 @@ export default suite.defineCase({
       title: "[com-3] [com-5] without _format, Accept: text/csv selects csv",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.run({ subjectReference: VD }, { accept: "text/csv" });
+        const r = await ctx.fns.get("$sql-run", { subjectReference: VD }, { accept: "text/csv" });
         // honouring Accept is a MAY: a server that does not answers in the default format, ndjson
         if (r.status === 200 && /application\/x-ndjson/.test(r.headers.get("content-type") ?? "")) ctx.unsupported("the server does not derive the format from Accept (MAY)");
         ctx.match(r, { status: 200, headers: { "content-type": /text\/csv/ } });
@@ -73,7 +73,7 @@ export default suite.defineCase({
       title: "[run-5] [com-2] _format takes precedence over Accept",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.run({ subjectReference: VD, _format: "json" }, { accept: "text/csv" });
+        const r = await ctx.fns.get("$sql-run", { subjectReference: VD, _format: "json" }, { accept: "text/csv" });
         ctx.match(r, { status: 200, headers: { "content-type": /application\/json/ } });
       },
     },
@@ -81,7 +81,7 @@ export default suite.defineCase({
       title: "[com-1] an unsupported _format is 400 with OperationOutcome naming _format",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.run({ subjectReference: VD, _format: "xlsx-ftsof" });
+        const r = await ctx.fns.get("$sql-run", { subjectReference: VD, _format: "xlsx-ftsof" });
         ctx.match({ status: r.status, body: ctx.fns.json(r.text) }, { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ expression: ctx.is.contains("_format") }) } });
       },
     },
@@ -89,7 +89,7 @@ export default suite.defineCase({
       title: "[com-1] a known but unsupported format (parquet) is 400 not-supported naming _format",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.run({ subjectReference: VD, _format: "parquet" });
+        const r = await ctx.fns.get("$sql-run", { subjectReference: VD, _format: "parquet" });
         if (r.status === 200) ctx.unsupported("the server supports parquet (MAY)");
         ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-supported", expression: ctx.is.contains("_format") }) } });
       },
@@ -100,7 +100,7 @@ export default suite.defineCase({
       title: "header=false drops the CSV header row",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.run({ subjectReference: VD, _format: "csv", header: "false" });
+        const r = await ctx.fns.get("$sql-run", { subjectReference: VD, _format: "csv", header: "false" });
         ctx.expect(r.status).toBe(200);
         ctx.expect(r.text.trim().split(/\r?\n/)).toHaveLength(3);
       },
@@ -122,14 +122,18 @@ export default suite.defineCase({
             },
           ],
         },
-        expect: [["ftsof-p1", "Alpha"], ["ftsof-p1", "Delta"], ["ftsof-p2", "Beta"], ["ftsof-p3", "Gamma"]],
       },
       test: async ctx => {
-        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: ctx.test.data.view }, { name: "_format", valueCode: "csv" }]);
+        const r = await ctx.fns.post("$sql-run", { resourceType: "Parameters", parameter: [{ name: "subjectResource", resource: ctx.test.data.view }, { name: "_format", valueCode: "csv" }] });
         ctx.match(r, { status: 200, headers: { "content-type": /text\/csv/ } });
         const [header, ...body] = ctx.fns.csvRows(r.text);
         ctx.expect(header).toEqual(["id", "family"]);
-        ctx.expect(body.map(f => f.join(",")).sort()).toEqual(ctx.test.data.expect.map(f => f.join(",")));
+        ctx.expect(body.map(f => f.join(",")).sort()).toEqual([
+          "ftsof-p1,Alpha",
+          "ftsof-p1,Delta",
+          "ftsof-p2,Beta",
+          "ftsof-p3,Gamma",
+        ]);
       },
     },
 
@@ -138,7 +142,7 @@ export default suite.defineCase({
       title: "[com-6] [content-negotiation] Accept: application/fhir+json wraps the payload in a Binary served as application/fhir+json, or is 406 with an OperationOutcome",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.run({ subjectReference: VD, _format: "csv" }, { accept: "application/fhir+json" });
+        const r = await ctx.fns.get("$sql-run", { subjectReference: VD, _format: "csv" }, { accept: "application/fhir+json" });
         if (r.status === 406) {
           ctx.match(ctx.fns.reply(r), { status: 406, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-supported" }) } });
           return;
@@ -155,7 +159,7 @@ export default suite.defineCase({
       test: async ctx => {
         const cs = ctx.fns.object(ctx.ok(await ctx.server.capabilities()));
         if (Array.isArray(cs.format) && cs.format.some(f => /xml/.test(String(f)))) ctx.unsupported("the server declares an XML format");
-        const r = await ctx.fns.run({ subjectReference: VD, _format: "csv" }, { accept: "application/fhir+xml" });
+        const r = await ctx.fns.get("$sql-run", { subjectReference: VD, _format: "csv" }, { accept: "application/fhir+xml" });
         ctx.match(ctx.fns.reply(r), { status: 406, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-supported" }) } });
       },
     },
@@ -165,7 +169,7 @@ export default suite.defineCase({
       title: "[fhir-format] _format=fhir returns Parameters with one row per result row, typed values",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.run({ subjectReference: VD, _format: "fhir" });
+        const r = await ctx.fns.get("$sql-run", { subjectReference: VD, _format: "fhir" });
         if (r.status === 400) ctx.unsupported("_format=fhir is optional (MAY) and this server rejects it");
         ctx.match({ status: r.status, body: ctx.fns.json(r.text) }, {
           status: 200,
@@ -177,10 +181,10 @@ export default suite.defineCase({
       title: "_format=fhir on a SQLQuery: Parameters served as application/fhir+json, one row per result row, integers typed",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.runPost([
+        const r = await ctx.fns.post("$sql-run", { resourceType: "Parameters", parameter: [
           { name: "subjectReference", valueReference: { reference: "Library/ftsof-count" } },
           { name: "_format", valueCode: "fhir" },
-        ]);
+        ] });
         ctx.fns.skipIfNoFhirFormat(r);
         ctx.match(r, { status: 200, headers: { "content-type": /application\/fhir\+json/ } });
         const body = ctx.fns.object(ctx.fns.json(r.text));
@@ -194,7 +198,7 @@ export default suite.defineCase({
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       data: { subjectResource: sqlQuery("SELECT COUNT(*) AS gender FROM pts", [{ resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-patients", label: "pts" }]) },
       test: async ctx => {
-        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: ctx.test.data.subjectResource }, { name: "_format", valueCode: "fhir" }]);
+        const r = await ctx.fns.post("$sql-run", { resourceType: "Parameters", parameter: [{ name: "subjectResource", resource: ctx.test.data.subjectResource }, { name: "_format", valueCode: "fhir" }] });
         ctx.fns.skipIfNoFhirFormat(r);
         ctx.expect(r.status, r.text.slice(0, 500)).toBe(200);
         ctx.match(ctx.fns.fhirRows(ctx.fns.json(r.text)), [{ gender: ctx.fns.exactNumber(3) }]);
@@ -210,7 +214,7 @@ export default suite.defineCase({
         ),
       },
       test: async ctx => {
-        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: ctx.test.data.subjectResource }, { name: "_format", valueCode: "fhir" }]);
+        const r = await ctx.fns.post("$sql-run", { resourceType: "Parameters", parameter: [{ name: "subjectResource", resource: ctx.test.data.subjectResource }, { name: "_format", valueCode: "fhir" }] });
         ctx.fns.skipIfNoFhirFormat(r);
         ctx.expect(r.status, r.text.slice(0, 500)).toBe(200);
         ctx.match(ctx.fns.fhirRows(ctx.fns.json(r.text)), [{ multiple_birth: { valueString: "no" } }]);
@@ -221,25 +225,24 @@ export default suite.defineCase({
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       data: {
         subjectResource: sqlQuery("SELECT id, X'00FF' AS blob FROM pts WHERE id = 'ftsof-p1'", [{ resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-patients", label: "pts" }]),
-        expectBase64: "AP8=",
       },
       test: async ctx => {
-        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: ctx.test.data.subjectResource }, { name: "_format", valueCode: "fhir" }]);
+        const r = await ctx.fns.post("$sql-run", { resourceType: "Parameters", parameter: [{ name: "subjectResource", resource: ctx.test.data.subjectResource }, { name: "_format", valueCode: "fhir" }] });
         ctx.fns.skipIfNoFhirFormat(r);
         // the binary literal is SQLite and ANSI syntax; an engine that cannot parse it says so with 422
         if (r.status === 422) ctx.unsupported(`the engine does not accept the binary literal X'00FF': ${r.text.slice(0, 200)}`);
         ctx.expect(r.status, r.text.slice(0, 500)).toBe(200);
-        ctx.match(ctx.fns.fhirRows(ctx.fns.json(r.text)), [{ id: { valueString: "ftsof-p1" }, blob: { valueBase64Binary: ctx.test.data.expectBase64 } }]);
+        ctx.match(ctx.fns.fhirRows(ctx.fns.json(r.text)), [{ id: { valueString: "ftsof-p1" }, blob: { valueBase64Binary: "AP8=" } }]);
       },
     },
     "format-fhir-null": {
       title: "_format=fhir omits the part of an SQL NULL",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.runPost([
+        const r = await ctx.fns.post("$sql-run", { resourceType: "Parameters", parameter: [
           { name: "subjectReference", valueReference: { reference: "ViewDefinition/ftsof-births" } },
           { name: "_format", valueCode: "fhir" },
-        ]);
+        ] });
         ctx.fns.skipIfNoFhirFormat(r);
         ctx.expect(r.status, r.text.slice(0, 500)).toBe(200);
         const p3 = ctx.fns.fhirRows(ctx.fns.json(r.text)).find(row => row.id?.valueString === "ftsof-p3");
@@ -252,10 +255,10 @@ export default suite.defineCase({
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
         // Library/ftsof-empty is the SQLView "SELECT id, gender FROM pts WHERE 1 = 0"
-        const r = await ctx.fns.runPost([
+        const r = await ctx.fns.post("$sql-run", { resourceType: "Parameters", parameter: [
           { name: "subjectReference", valueReference: { reference: "Library/ftsof-empty" } },
           { name: "_format", valueCode: "fhir" },
-        ]);
+        ] });
         ctx.fns.skipIfNoFhirFormat(r);
         ctx.match(ctx.fns.reply(r), { status: 200, body: { resourceType: "Parameters", parameter: ctx.is.Undefined } });
       },
@@ -267,13 +270,12 @@ export default suite.defineCase({
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       data: {
         subjectResource: sqlQuery("SELECT id, X'00FF' AS blob FROM pts WHERE id = 'ftsof-p1'", [{ resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-patients", label: "pts" }]),
-        expect: [{ id: "ftsof-p1", blob: "AP8=" }],
       },
       test: async ctx => {
-        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: ctx.test.data.subjectResource }, { name: "_format", valueCode: "json" }]);
+        const r = await ctx.fns.post("$sql-run", { resourceType: "Parameters", parameter: [{ name: "subjectResource", resource: ctx.test.data.subjectResource }, { name: "_format", valueCode: "json" }] });
         if (r.status === 422) ctx.unsupported(`the engine does not accept the binary literal X'00FF': ${r.text.slice(0, 200)}`);
         ctx.match(ctx.fns.reply(r), { status: 200 });
-        ctx.expect(ctx.fns.json(r.text)).toEqual(ctx.test.data.expect);
+        ctx.expect(ctx.fns.json(r.text)).toEqual([{ id: "ftsof-p1", blob: "AP8=" }]);
       },
     },
     "format-json-case-text": {
@@ -284,12 +286,14 @@ export default suite.defineCase({
           "SELECT id, CASE WHEN multiple_birth THEN 'yes' ELSE 'no' END AS multiple_birth FROM b WHERE multiple_birth IS NOT NULL ORDER BY id",
           [{ resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-births", label: "b" }],
         ),
-        expect: [{ id: "ftsof-p1", multiple_birth: "no" }, { id: "ftsof-p2", multiple_birth: "yes" }],
       },
       test: async ctx => {
-        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: ctx.test.data.subjectResource }, { name: "_format", valueCode: "json" }]);
+        const r = await ctx.fns.post("$sql-run", { resourceType: "Parameters", parameter: [{ name: "subjectResource", resource: ctx.test.data.subjectResource }, { name: "_format", valueCode: "json" }] });
         ctx.match(ctx.fns.reply(r), { status: 200 });
-        ctx.expect(ctx.fns.json(r.text)).toEqual(ctx.test.data.expect);
+        ctx.expect(ctx.fns.json(r.text)).toEqual([
+          { id: "ftsof-p1", multiple_birth: "no" },
+          { id: "ftsof-p2", multiple_birth: "yes" },
+        ]);
       },
     },
     "format-count-under-boolean-name": {
@@ -297,10 +301,10 @@ export default suite.defineCase({
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       data: { subjectResource: sqlQuery("SELECT COUNT(*) AS multiple_birth FROM b", [{ resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-births", label: "b" }]) },
       test: async ctx => {
-        const j = await ctx.fns.runPost([{ name: "subjectResource", resource: ctx.test.data.subjectResource }, { name: "_format", valueCode: "json" }]);
+        const j = await ctx.fns.post("$sql-run", { resourceType: "Parameters", parameter: [{ name: "subjectResource", resource: ctx.test.data.subjectResource }, { name: "_format", valueCode: "json" }] });
         ctx.match(ctx.fns.reply(j), { status: 200 });
         ctx.expect(ctx.fns.json(j.text)).toEqual([{ multiple_birth: 3 }]);
-        const f = await ctx.fns.runPost([{ name: "subjectResource", resource: ctx.test.data.subjectResource }, { name: "_format", valueCode: "fhir" }]);
+        const f = await ctx.fns.post("$sql-run", { resourceType: "Parameters", parameter: [{ name: "subjectResource", resource: ctx.test.data.subjectResource }, { name: "_format", valueCode: "fhir" }] });
         ctx.fns.skipIfNoFhirFormat(f);
         ctx.expect(f.status, f.text.slice(0, 500)).toBe(200);
         ctx.match(ctx.fns.fhirRows(ctx.fns.json(f.text)), [{ multiple_birth: ctx.fns.exactNumber(3) }]);
@@ -312,7 +316,7 @@ export default suite.defineCase({
       title: "[row-limit] _limit caps the rows returned",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.run({ subjectReference: VD, _limit: "2", _format: "json" });
+        const r = await ctx.fns.get("$sql-run", { subjectReference: VD, _limit: "2", _format: "json" });
         ctx.match({ status: r.status, body: ctx.fns.json(r.text) }, { status: 200, body: { $length: 2 } });
       },
     },
@@ -320,11 +324,11 @@ export default suite.defineCase({
       title: "_limit applies after a SQLQuery is evaluated: it truncates rows and never changes an aggregate",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.runPost([
+        const r = await ctx.fns.post("$sql-run", { resourceType: "Parameters", parameter: [
           { name: "subjectReference", valueReference: { reference: "Library/ftsof-count" } },
           { name: "_limit", valueInteger: 1 },
           { name: "_format", valueCode: "json" },
-        ]);
+        ] });
         // ftsof-count is ordered by gender: female (2) comes first, and its count is still 2
         ctx.match(ctx.fns.reply(r), { status: 200, body: { $length: 1 } });
         ctx.match(ctx.fns.json(r.text), [{ gender: "female", n: 2 }]);

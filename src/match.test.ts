@@ -82,3 +82,12 @@ test('built-in predicates accept their advertised values and reject near misses'
   for (const v of ['', null, undefined]) expect(is.NotEmpty(v)).toBe(false);
   for (const v of [0, false, ' ']) expect(is.NotEmpty(v)).toBe(true);
 });
+
+test('is.unordered: exactly these items in any order, each pattern its own item', () => {
+  const rows = [{ id: 'b', n: 2 }, { id: 'a', n: 1 }];
+  expect(match(rows, is.unordered([{ id: 'a' }, { id: 'b', n: 2 }]))).toEqual([]);
+  expect(match(rows, is.unordered([{ id: 'a' }]))).toHaveLength(1);
+  expect(match(rows, is.unordered([{ id: 'a' }, { id: 'a' }]))).toHaveLength(1);
+  expect(match(rows, is.unordered([{ id: 'a' }, { id: 'c' }]))).toHaveLength(1);
+  expect(match('ab', is.unordered(['a', 'b']))).toHaveLength(1);
+});

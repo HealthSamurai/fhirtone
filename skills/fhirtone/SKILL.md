@@ -89,9 +89,9 @@ export default defineCase({
 2. **One test, one rule.** Stable id, a `spec` link and a `[3.1.0.2]` or `[req-id]` anchor in the title (only a
    dotted section number or a hyphenated id counts). Declare `features` against `/metadata`: a missing required
    interaction is `unsupported`; an omitted optional flag lets the test run; `"a or b"` is met by either. Write
-   every test out in full: no tables of rows, no loops that make tests. Inputs and expected values go into the
-   test's `data` (plain JSON, shown on the web page) and are read as `ctx.test.data`; when many tests differ only
-   in data, generate the case file. Bump `version` in `package.json` when tests change.
+   every test out in full: no tables of rows, no loops that make tests. When many tests differ only in data,
+   generate the case file (every test still written out in it). Bump `version` in `package.json` when tests change.
+   See **Readable tests** below.
 3. **Isolate data.** Disposable servers, lazy fixtures for shared setup, fresh `ctx.gen` data for tests that write
    (`ctx.gen.patient({ birthDate: "1950-01-01" })` — overrides replace whole fields; nothing is validated).
    Mark `readOnly: true` only when the test's own requests are safe. Fixture imports can overwrite ids; cleanup
@@ -105,6 +105,47 @@ export default defineCase({
 
 Statuses: pass; fail = an assertion failed (the server breaks the rule); unsupported = not declared or
 `ctx.unsupported`; error = setup, `ctx.ok` or a timeout broke, the rule was not checked.
+
+### Readable tests
+
+A test reads top to bottom as the HTTP exchange it checks: the request as it goes over the wire, then the whole
+expected answer. Repeating data between tests is fine; indirection is not.
+
+- **Inline the request and the expected values.** Put the resources, the view, the query and the expected rows
+  right in the call and in `ctx.match`, even when a neighbouring test has the same ones. Do not move them into
+  `data` or a constant just to share them. `data` + `ctx.test.data` is only for a generated case file.
+- **Helpers keep REST semantics.** A request helper is named after the HTTP method and takes the path, the query
+  as an object and the body as an object: `ctx.fns.get("$sql-run", { subjectReference: "ViewDefinition/x",
+  _format: "json" })`, `ctx.fns.post("$sql-run", { resourceType: "Parameters", parameter: [...] })`. No
+  operation-specific wrappers (`runPost(params)`) that hide the method, the path or the body.
+- **The helper parses, the test asserts.** A request helper returns `{ status, headers, text, body }` with `body`
+  parsed by its Content-Type (json/ndjson → rows, csv → row objects by the header, an error → OperationOutcome),
+  so the test needs no `json(…)`, `ids(…)`, `csvRows(…)` chains. Helpers never assert.
+- **One `ctx.match` for the answer.** Status, headers and body in one pattern. Rows whose order the spec leaves
+  open: `body: ctx.is.unordered([{ id: "p1", … }, { id: "p2", … }])` (exactly these, any order).
+- **Shared helpers live in the suite object.** `suite.ts` exports `defineFns({ get, post, … }, { sqlQuery, … })`:
+  the first group gets the test's ctx and each call is a step in the report with its HTTP calls under it, the
+  second group are plain builders and parsers. Cases use `suite.defineCase({...})` and call `ctx.fns.<name>`; the
+  web page lists the helpers on the case page and opens their code.
+
+```ts
+"run-resource": {
+  title: "[run-2] resource: the ViewDefinition runs over inline resources, not server data",
+  features: ["op:sql-run"], readOnly: true,
+  test: async ctx => {
+    const r = await ctx.fns.post("$sql-run", {
+      resourceType: "Parameters",
+      parameter: [
+        { name: "subjectResource", resource: { resourceType: "ViewDefinition", status: "active", resource: "Patient", select: [{ column: [{ name: "id", path: "id" }] }] } },
+        { name: "resource", resource: { resourceType: "Patient", id: "inline-1" } },
+        { name: "resource", resource: { resourceType: "Patient", id: "inline-2" } },
+        { name: "_format", valueCode: "json" },
+      ],
+    });
+    ctx.match(r, { status: 200, body: ctx.is.unordered([{ id: "inline-1" }, { id: "inline-2" }]) });
+  },
+},
+```
 
 ## Add a server
 

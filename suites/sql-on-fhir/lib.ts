@@ -5,19 +5,42 @@ export const U = "http://fhirtone.dev/sof";
 export const VD = "ViewDefinition/ftsof-patients";
 export const P = (parameter: unknown[]) => ({ resourceType: "Parameters", parameter });
 
-/** $sql-run query parameters by name; a list repeats the key: { patient: ["Patient/a", "Patient/b"] }. */
-export type RunParams = Record<string, string | string[]>;
-/** GET $sql-run: run({ subjectReference: VD, _format: "json" }). Raw response, body as text. */
-export async function run(ctx: TestCtx, params: RunParams, headers: Record<string, string> = {}) {
-  const q = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) for (const one of Array.isArray(v) ? v : [v]) q.append(k, one);
-  const r = await ctx.server.fetch(`$sql-run?${q}`, { headers: { accept: "*/*", ...headers } });
-  return { status: r.status, headers: r.headers, text: await r.text() };
+/** An answer as a test reads it: status, headers, the raw text, and `body` parsed by its Content-Type —
+ *  json / fhir+json → the value, ndjson → an array of the lines' values, csv → an array of row objects keyed by
+ *  the header row (values as strings), anything else or unparseable → the text itself. */
+export interface Answer { status: number; headers: Headers; text: string; body: unknown }
+
+export function answer(status: number, headers: Headers, text: string): Answer {
+  const type = headers.get("content-type") ?? "";
+  let body: unknown = text;
+  try {
+    if (/ndjson/.test(type)) body = text.split("\n").filter(l => l.trim()).map(l => JSON.parse(l));
+    else if (/json/.test(type)) body = JSON.parse(text);
+    else if (/text\/csv/.test(type)) {
+      const [head, ...data] = csvRows(text);
+      body = head ? data.map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""]))) : [];
+    } else if (text.trim().startsWith("{") || text.trim().startsWith("[")) body = JSON.parse(text);
+  } catch { body = text; }
+  return { status, headers, text, body };
 }
-/** POST $sql-run with a Parameters body. */
-export async function runPost(ctx: TestCtx, parameter: unknown[], headers: Record<string, string> = {}) {
-  const r = await ctx.server.fetch("$sql-run", { method: "POST", body: JSON.stringify(P(parameter)), headers: { accept: "*/*", ...headers } });
-  return { status: r.status, headers: r.headers, text: await r.text() };
+
+/** Query parameters by name; a list repeats the key: { patient: ["Patient/a", "Patient/b"] }. */
+export type Query = Record<string, string | string[]>;
+
+/** GET [base]/<path>?<query>: get("$sql-run", { subjectReference: VD, _format: "json" }). Accept defaults to any
+ *  type (the operation answers csv, ndjson, …). The answer with its body parsed (see Answer). */
+export async function get(ctx: TestCtx, path: string, query: Query = {}, headers: Record<string, string> = {}): Promise<Answer> {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) for (const one of Array.isArray(v) ? v : [v]) q.append(k, one);
+  const r = await ctx.server.fetch(`${path}${[...q].length ? "?" + q : ""}`, { headers: { accept: "*/*", ...headers } });
+  return answer(r.status, r.headers, await r.text());
+}
+
+/** POST [base]/<path> with a JSON body (an object, sent as application/fhir+json):
+ *  post("$sql-run", { resourceType: "Parameters", parameter: [...] }). The answer with its body parsed (see Answer). */
+export async function post(ctx: TestCtx, path: string, body: unknown, headers: Record<string, string> = {}): Promise<Answer> {
+  const r = await ctx.server.fetch(path, { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers: { accept: "*/*", ...headers } });
+  return answer(r.status, r.headers, await r.text());
 }
 
 /** Status and body of a raw response, for ctx.match: the body parsed as JSON, or the text itself when it is not

@@ -4,14 +4,14 @@
 // on ctx.fns as they are. The code lives in lib.ts, json.ts and view.ts; only constants (U, VD, …) are imported.
 import { defineFns } from "fhirtone";
 import {
-  baseUrl, download, exportJob, exportRun, kickOff, operationDefinition, outputUrl, pollDone, run, runPost, skipIfNoFhirFormat, sqlRunDefinition,
+  baseUrl, download, exportJob, exportRun, get, kickOff, operationDefinition, outputUrl, pollDone, post, skipIfNoFhirFormat, sqlRunDefinition,
   P, canon, csvRows, exactNumber, fhirRows, outputPart, param, reply, sqlQuery, sqlView, subject,
 } from "./lib";
 import { ids, json, list, ndjson, object, rows, string } from "./json";
 import { csvHeader, runView } from "./view";
 
 export const suite = defineFns({
-  run, runPost, runView, baseUrl, operationDefinition, sqlRunDefinition, skipIfNoFhirFormat,
+  get, post, runView, baseUrl, operationDefinition, sqlRunDefinition, skipIfNoFhirFormat,
   kickOff, pollDone, exportRun, exportJob, outputUrl, download,
 }, {
   P, sqlQuery, sqlView, subject,
