@@ -6,7 +6,7 @@ Working example: `suites/fhir-r4/cases/crud.ts`. Marked **(planned)** = not impl
 
 The examples here call `ctx.server.read/create/…` to stay short. Real tests write each request as it goes over the
 wire with `ctx.fns.get/post/put/delete` (or `matchGet/…`), data inline, one `ctx.match` per answer, `spec` + verbatim
-`quote` on every test — see [Readable tests](testsuite.md#readable-tests); `ctx.server.*` is for fixtures and setup.
+`quote` on every test — see [Readable tests](testsuite.md#readable-tests-test-data-and-ctxtest); `ctx.server.*` is for fixtures and setup.
 
 ---
 
