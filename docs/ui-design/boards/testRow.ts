@@ -1,0 +1,89 @@
+/** An opened test on the case page, redesigned: spec quote first, metadata in one line, code next to the evidence,
+ *  results per server in a strip. Numbered notes (①…) mark what changes against the current page. */
+export default async function (ctx: Context, d: types.wireframer.Scope): Promise<string> {
+  const note = (n: string) => `<span class="ml-1 inline-grid size-5 place-items-center rounded-full bg-amber-400 align-middle text-[11px] font-bold text-white">${n}</span>`;
+  const chip = (t: string, tone = "bg-gray-100 text-gray-700") => `<span class="inline-flex h-6 items-center rounded px-2 font-mono text-[12px] ${tone}">${t}</span>`;
+  const link = (t: string) => `<span class="inline-flex h-6 items-center rounded px-2 font-mono text-[12px] bg-indigo-50 text-indigo-700 underline decoration-dotted underline-offset-2">${t}</span>`;
+  const servers = [
+    { t: "sof-js", s: "pass", m: "3 rows, 12 ms" },
+    { t: "Aidbox", s: "n/s", m: "no op:sql-run in CapabilityStatement" },
+    { t: "HAPI FHIR JPA", s: "—", m: "not run" },
+    { t: "Medplum", s: "—", m: "not run" },
+    { t: "Microsoft FHIR", s: "—", m: "not run" },
+    { t: "fhir-candle", s: "—", m: "not run" },
+  ];
+  const mark = (s: string) => s === "pass" ? `<span class="grid size-5 place-items-center rounded-full bg-green-600 text-[11px] text-white">✓</span>`
+    : s === "fail" ? `<span class="grid size-5 place-items-center rounded-full bg-red-600 text-[11px] text-white">✗</span>`
+    : s === "n/s" ? `<span class="size-5 rounded-full border-2 border-dashed border-gray-300"></span>` : `<span class="size-1.5 rounded-full bg-gray-300"></span>`;
+
+  // header row of the case: servers that never ran this case fold into one column
+  const head = `<div class="flex h-12 items-end gap-3 border-b border-gray-200 px-3 pb-2 text-[12px] font-medium text-gray-500" data-widget-id="testRow.head">
+    <span class="pl-7">Test</span>
+    <span class="ml-auto flex items-end gap-6">
+      <span class="w-20 text-center leading-4">sof-js<br><span class="text-green-600">100%</span></span>
+      <span class="w-20 text-center leading-4">Aidbox<br><span class="text-gray-400">n/s</span></span>
+      <span class="w-28 text-center leading-4 text-gray-400">+4 not run ${note("1")}</span>
+    </span></div>`;
+
+  const summary = `<div class="flex h-11 items-center gap-3 px-3" data-widget-id="testRow.summary">
+    <span class="text-gray-400">⌄</span>${chip("run-1")}
+    <span class="text-[15px] text-gray-900">subjectReference over GET runs a stored ViewDefinition</span>
+    <span class="ml-auto flex items-center gap-6"><span class="grid w-20 place-items-center">${mark("pass")}</span><span class="grid w-20 place-items-center">${mark("n/s")}</span><span class="w-28"></span></span></div>`;
+
+  // ② the spec first: page › section, the quote, one link
+  const spec = `<div class="rounded-lg border border-indigo-100 bg-indigo-50/50 px-4 py-3" data-widget-id="testRow.spec">
+    <div class="mb-1 flex items-center gap-2 text-[12px] text-indigo-700"><span class="font-medium">SQL on FHIR v2 · $sql-run</span><span class="text-indigo-300">›</span><span>Naming the subject</span><span class="text-indigo-300">›</span><span class="font-mono">run-1</span><span class="ml-auto underline">open in spec ↗</span>${note("2")}</div>
+    <p class="text-[14px] leading-6 text-gray-800">“<b>subjectReference</b> — A literal location: a relative URL on this server (e.g. <code>ViewDefinition/123</code> or <code>Library/patient-bp-query</code>) or an absolute URL. This is not a canonical URL.”</p></div>`;
+
+  // ③ metadata in one line instead of a 7-row table; the id copies on click
+  const meta = `<div class="flex flex-wrap items-center gap-2 text-[12px] text-gray-500" data-widget-id="testRow.meta">
+    ${chip("op:sql-run")}<span>fixture</span>${link("data")}<span>helpers</span>${link("get")}${chip("read-only", "bg-green-50 text-green-700")}
+    <span class="ml-auto font-mono text-gray-400">sql-on-fhir#run/run-reference ⧉</span>${note("3")}</div>`;
+
+  // ④ code on the left, what the chosen server answered on the right
+  const code = `<div class="overflow-hidden rounded-lg border border-gray-200" data-widget-id="testRow.code">
+    <div class="flex h-8 items-center border-b border-gray-200 px-3 font-mono text-[12px] text-gray-500">cases/run.ts<span class="text-gray-300">:32</span><span class="ml-auto font-sans text-gray-400">edit ↗</span></div>
+    <pre class="px-3 py-2 font-mono text-[12.5px] leading-[1.6] text-gray-800"><span class="text-red-600">const</span> r = <span class="text-red-600">await</span> ctx.fns.<span class="text-indigo-700 underline decoration-dotted">get</span>(<span class="text-blue-800">"$sql-run"</span>, {
+  subjectReference: <span class="text-blue-800">"ViewDefinition/ftsof-patients"</span>,
+  _format: <span class="text-blue-800">"json"</span>,
+});
+ctx.<span class="text-purple-700">match</span>(r, {
+  status: <span class="text-blue-600">200</span>,
+  headers: { <span class="text-blue-800">"content-type"</span>: <span class="text-green-700">/application\\/json/</span> },
+  body: ctx.is.<span class="text-purple-700">unordered</span>([
+    { id: <span class="text-blue-800">"ftsof-p1"</span>, gender: <span class="text-blue-800">"male"</span>,   birth_date: <span class="text-blue-800">"1980-01-01"</span> },
+    { id: <span class="text-blue-800">"ftsof-p2"</span>, gender: <span class="text-blue-800">"female"</span>, birth_date: <span class="text-blue-800">"1990-05-05"</span> },
+    { id: <span class="text-blue-800">"ftsof-p3"</span>, gender: <span class="text-blue-800">"female"</span>, birth_date: <span class="text-blue-800">"2001-09-09"</span> },
+  ]),
+});</pre></div>`;
+  const evidence = `<div class="overflow-hidden rounded-lg border border-gray-200" data-widget-id="testRow.evidence">
+    <div class="flex h-8 items-center gap-2 border-b border-gray-200 px-3 text-[12px]">
+      <span class="text-gray-500">Evidence</span>
+      <span class="rounded bg-gray-900 px-1.5 py-0.5 text-white">sof-js ✓</span><span class="rounded px-1.5 py-0.5 text-gray-500">Aidbox n/s</span>${note("4")}</div>
+    <div class="space-y-2 px-3 py-2 font-mono text-[12px] text-gray-700">
+      <div class="flex items-center gap-2"><span class="font-semibold">ctx.fns.get</span>("$sql-run", {…}) <span class="ml-auto text-gray-400">12 ms</span></div>
+      <div class="flex items-center gap-2 pl-4"><span class="w-10 font-semibold">GET</span><span>/$sql-run?subjectReference=ViewDefinition/ftsof-patients&amp;_format=json</span><span class="ml-auto text-green-700">200</span></div>
+      <pre class="ml-4 rounded bg-gray-50 p-2 leading-5">content-type: application/json
+
+[{"id":"ftsof-p1","gender":"male","birth_date":"1980-01-01"},
+ {"id":"ftsof-p2","gender":"female","birth_date":"1990-05-05"},
+ {"id":"ftsof-p3","gender":"female","birth_date":"2001-09-09"}]</pre>
+      <div class="pl-4 text-[11px] text-gray-400">match: 3 of 3 checks passed</div>
+    </div></div>`;
+
+  // ⑤ every server in one strip, with its reason — not only the failures
+  const results = `<div class="flex flex-wrap gap-2" data-widget-id="testRow.results">${servers.map(s =>
+    `<span class="inline-flex h-7 items-center gap-2 rounded-md border border-gray-200 px-2 text-[12px]">${mark(s.s)}<span class="text-gray-800">${s.t}</span><span class="text-gray-400">${s.m}</span></span>`).join("")}${note("5")}</div>`;
+
+  const notes = `<ol class="mt-6 list-decimal space-y-1 pl-5 text-[13px] text-gray-600" data-widget-id="testRow.notes">
+    <li>Servers that never ran this case fold into one column: the row is not six dots wide.</li>
+    <li>The spec comes first: suite › page › section › anchor, the quote, and one link (now the link is shown twice).</li>
+    <li>Metadata in one line of chips instead of a seven-row table; the full id is small and copies on click.</li>
+    <li>Code and evidence side by side: what the test expects next to what the chosen server answered, helper steps with their HTTP calls.</li>
+    <li>Every server in one strip with its reason (pass time, unsupported why, failure message); a failing one opens its evidence.</li>
+  </ol>`;
+
+  const body = `<div class="bg-white p-4 text-sm" data-widget-id="testRow.page">${head}${summary}
+    <div class="space-y-3 pb-4 pl-10 pr-3">${spec}${meta}<div class="grid grid-cols-2 gap-3">${code}${evidence}</div>${results}</div>${notes}</div>`;
+  return d.board({ title: "Opened test — proposal", body });
+}

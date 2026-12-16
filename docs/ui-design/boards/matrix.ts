@@ -21,7 +21,7 @@ export default async function (ctx: Context, d: types.wireframer.Scope): Promise
   const open = "fhir-transaction";   // the expanded suite in this mock
   const mark: Record<string, string> = { p: `<span class="text-lg font-bold text-success">✓</span>`, f: `<span class="text-lg font-bold text-error">✗</span>`, u: `<span class="text-subtle">–</span>`, e: `<span class="font-bold text-error">!</span>` };
   const caseRows = (su: any) => (D.cases[su.id] ?? []).map((t: any) => `<tr class="border-t border-base-200 bg-base-100 text-sm" data-widget-id="matrix.case.${t.id}">
-    <td class="py-0 pl-[34px] pr-3"><div class="border-l-2 border-base-300 py-2 pl-4"><span class="mr-1.5 font-mono text-xs text-subtle">${t.section}</span>${t.title}</div></td>
+    <td class="py-0 pl-[34px] pr-3"><div class="py-2"><span class="mr-1.5 font-mono text-xs text-subtle">${t.section}</span>${t.title}</div></td>
     ${D.servers.map((s: any) => `<td class="text-center">${mark[t.st[s.id]] ?? "—"}</td>`).join("")}</tr>`).join("");
   const suiteRow = (su: any) => { const o = su.id === open;
     return `<tr class="border-t border-base-300" data-widget-id="matrix.row.${su.id}">

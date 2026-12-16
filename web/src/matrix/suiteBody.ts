@@ -95,7 +95,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
             const section = m ? [...m[1]!.matchAll(/\[([^\]]+)\]/g)].map(x => x[1]).join(" ") : "";
             const title = m ? m[2] : t.title;
             return `<tr class="border-t border-base-200">
-    <td class="py-0 pr-3" style="padding-left:${indent}px"><div class="border-l-2 border-base-300 py-2 pl-4">${section ? `<span class="mr-1.5 text-subtle">${esc(section)}</span>` : ""}${caseId ? `<a class="hover:text-accent hover:underline" title="Open the test with its code" href="/case/${encodeURIComponent(su.id)}/${encodeURIComponent(caseId)}?open=${encodeURIComponent(t.id)}#${encodeURIComponent(t.id)}">${esc(title)}</a>` : esc(title)}</div></td>
+    <td class="py-0 pr-3" style="padding-left:${indent}px"><div class="py-2">${section ? `<span class="mr-1.5 text-subtle">${esc(section)}</span>` : ""}${caseId ? `<a class="hover:text-accent hover:underline" title="Open the test with its code" href="/case/${encodeURIComponent(su.id)}/${encodeURIComponent(caseId)}?open=${encodeURIComponent(t.id)}#${encodeURIComponent(t.id)}">${esc(title)}</a>` : esc(title)}</div></td>
     ${M.servers.map(s => {
         const st = status[t.id]?.[s.id];
         const inner = st ? mark[st] ?? esc(st) : `<span class="text-subtle">·</span>`;
