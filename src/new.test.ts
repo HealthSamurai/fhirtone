@@ -16,7 +16,8 @@ test("new suite writes a package.json with the fhirtone key; new case adds a fil
   newCase({ suiteDir: dir, id: "search" });
   pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
   expect(pkg.fhirtone.cases).toEqual(["crud", "search"]);
-  expect(readFileSync(join(dir, "cases/crud.ts"), "utf8")).toContain('defineCase');
+  expect(readFileSync(join(dir, "cases/crud.ts"), "utf8")).toContain('suite.defineCase');
+  expect(readFileSync(join(dir, "suite.ts"), "utf8")).toContain('defineFns({ ...rest })');
   expect(() => newCase({ suiteDir: dir, id: "crud" })).toThrow("already exists");
   expect(() => newSuite({ root, id: "fhir-r4" })).toThrow("already exists");
   expect(() => newSuite({ root, id: "Bad_Id" })).toThrow("must match");

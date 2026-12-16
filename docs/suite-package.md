@@ -82,19 +82,27 @@ Anything else under `"fhirtone"` is an error, so a typo does not pass silently.
 A native `cases/<id>.ts` file exports `defineCase(...)`. Its `spec` is a string; the suite version and spec canonical belong in `package.json`. A bun:test package uses `cases/<id>.test.ts` files instead. Do not mix the two formats in one package.
 
 ```ts
-import { defineCase } from "fhirtone";
+// suite.ts — the SDK's REST helpers on ctx.fns: get, post, put, patch, delete, matchGet, matchPost, …
+import { defineFns, rest } from "fhirtone";
+export const suite = defineFns({ ...rest });
 
-export default defineCase({
-  title: "Create / read / update / delete / history",
-  spec: "http.html",                        // relative to fhirtone.spec.canonical, or a full URL
+// cases/crud.ts
+import { suite } from "../suite";
+
+export default suite.defineCase({
+  title: "FHIR R4 read",
+  spec: "http.html",
+  quote: "FHIR is described as a 'RESTful' specification based on common industry level use of the term REST.",
   fixtures: { patient: { resources: { pt: { resourceType: "Patient", active: true } } } },
   tests: {
+    // ---- 3.1.0.2 read
     read: {
-      title: "[3.1.0.2] read returns the same Patient",
+      title: "[3.1.0.2] read returns the same Patient", spec: "http.html#read",
+      quote: "The read interaction accesses the current contents of a resource.",
       features: ["interaction:Patient.read"], fixtures: ["patient"], readOnly: true,
       async test(ctx) {
         const { pt } = ctx.fixtures.patient;
-        ctx.match(await ctx.server.read("Patient", pt.id), { status: 200, body: { id: pt.id } });
+        await ctx.fns.matchGet(`Patient/${pt.id}`, {}, { status: 200, body: { id: pt.id } });
       },
     },
   },

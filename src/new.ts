@@ -57,24 +57,37 @@ export function newSuite(o: NewSuiteOpts): string[] {
     "package.json": JSON.stringify(pkg, null, 2) + "\n",
     "README.md": `# ${pkg.fhirtone.title}\n\n${o.description ?? ""}${o.spec ? `\n\nSpec: ${o.spec.canonical} (${o.spec.version})` : ""}\n\n` +
       `Add a case: \`fhirtone new case ${o.id} <case-id>\`. Format: fhirtone docs/suite-package.md.\n`,
+    "suite.ts": suiteTemplate,
     "cases/.gitkeep": "",
   };
   for (const [f, text] of Object.entries(files)) writeFileSync(join(dir, f), text);
   return Object.keys(files).map(f => join(dir, f));
 }
 
-const caseTemplate = (title: string) => `import { defineCase } from "fhirtone";
+const suiteTemplate = `// The suite object: the SDK's REST helpers on ctx.fns — get, post, put, patch, delete and matchGet, matchPost, … —
+// so every test shows its request as it goes over the wire. Add the suite's own helpers next to ...rest.
+import { defineFns, rest } from "fhirtone";
 
-export default defineCase({
+export const suite = defineFns({ ...rest });
+`;
+
+const caseTemplate = (title: string) => `// Requests as they go over the wire (ctx.fns.get/post/put/delete from suite.ts), one ctx.match per answer,
+// data inline, spec + the spec's own words (quote) on every test; tests in the order of the spec page's chapters.
+import { suite } from "../suite";
+
+export default suite.defineCase({
   title: ${JSON.stringify(title)},
   // spec: "http.html",            // relative to fhirtone.spec.canonical in package.json
+  // quote: "…",                   // the spec's words, copied verbatim; one or several
   // fixtures: { patient: { resources: { pt: { resourceType: "Patient", active: true } } } },
   tests: {
+    // ---- capabilities
     metadata: {
       title: "server returns a CapabilityStatement",
+      // spec: "http.html#capabilities", quote: "…",
       readOnly: true,
       async test(ctx) {
-        ctx.match(await ctx.server.fetch("metadata"), { status: 200, body: { resourceType: "CapabilityStatement" } });
+        await ctx.fns.matchGet("metadata", {}, { status: 200, body: { resourceType: "CapabilityStatement" } });
       },
     },
     // A test that writes: generated data (docs/testsuite.md#generators), cleaned up after the run.
@@ -82,8 +95,8 @@ export default defineCase({
     //   title: "a created Patient reads back",
     //   features: ["interaction:Patient.create", "interaction:Patient.read"],
     //   async test(ctx) {
-    //     const pt = await ctx.server.resources.create(ctx.gen.patient({ birthDate: "2000-01-01" }));
-    //     ctx.match(await ctx.server.read("Patient", pt.id!), { status: 200, body: { birthDate: "2000-01-01" } });
+    //     const pt = ctx.ok(await ctx.fns.post("Patient", { resourceType: "Patient", birthDate: "2000-01-01" }));
+    //     await ctx.fns.matchGet(\`Patient/\${pt.id}\`, {}, { status: 200, body: { birthDate: "2000-01-01" } });
     //   },
     // },
   },
@@ -99,12 +112,15 @@ export function newCase(o: NewCaseOpts): string[] {
   if (existsSync(file)) throw new Error(`${file} already exists`);
   mkdirSync(casesDir, { recursive: true });
   writeFileSync(file, caseTemplate(o.title ?? o.id));
+  const suiteFile = join(o.suiteDir, "suite.ts");
+  const written = [file];
+  if (!existsSync(suiteFile)) { writeFileSync(suiteFile, suiteTemplate); written.push(suiteFile); }
   // Keep the explicit order complete: list existing files too if "cases" was absent.
   const listed = pkg.fhirtone.cases ?? readdirSync(casesDir).filter(f => f.endsWith(".ts") && f !== `${o.id}.ts`).map(f => f.slice(0, -3)).sort();
   pkg.fhirtone.cases = [...listed.filter(c => c !== o.id), o.id];
   const pkgFile = join(o.suiteDir, "package.json");
   writeFileSync(pkgFile, JSON.stringify(pkg, null, 2) + "\n");
-  return [file, pkgFile];
+  return [...written, pkgFile];
 }
 
 export interface NewServerOpts {

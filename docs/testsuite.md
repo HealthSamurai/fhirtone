@@ -3,19 +3,27 @@
 Each [suite package](suite-package.md) has a `package.json` and one or more files under `cases/`. A native file exports `defineCase` with a flat map of independent tests. For example, `suites/fhir-r4/cases/crud.ts` defines [`crud/read`](../suites/fhir-r4/cases/crud.ts):
 
 ```ts
-import { defineCase } from "fhirtone";
+// suite.ts — the SDK's REST helpers on ctx.fns: get, post, put, patch, delete, matchGet, matchPost, …
+import { defineFns, rest } from "fhirtone";
+export const suite = defineFns({ ...rest });
 
-export default defineCase({
+// cases/crud.ts
+import { suite } from "../suite";
+
+export default suite.defineCase({
   title: "FHIR R4 read",
   spec: "http.html",
+  quote: "FHIR is described as a 'RESTful' specification based on common industry level use of the term REST.",
   fixtures: { patient: { resources: { pt: { resourceType: "Patient", active: true } } } },
   tests: {
+    // ---- 3.1.0.2 read
     read: {
       title: "[3.1.0.2] read returns the same Patient", spec: "http.html#read",
+      quote: "The read interaction accesses the current contents of a resource.",
       features: ["interaction:Patient.read"], fixtures: ["patient"], readOnly: true,
       async test(ctx) {
         const { pt } = ctx.fixtures.patient;
-        ctx.match(await ctx.server.read("Patient", pt.id), { status: 200, body: { id: pt.id } });
+        await ctx.fns.matchGet(`Patient/${pt.id}`, {}, { status: 200, body: { id: pt.id } });
       },
     },
   },
@@ -77,8 +85,8 @@ versioned: {
   resources: { v1: { resourceType: "Patient", gender: "female" } },
   setup: async ctx => {
     const v1 = ctx.resources.v1;
-    const v2 = ctx.ok(await ctx.server.update({ ...v1, gender: "male" },
-      { headers: { Prefer: "return=representation" } }));
+    const v2 = ctx.ok(await ctx.fns.put(`Patient/${v1.id}`, { ...v1, gender: "male" },
+      { Prefer: "return=representation" }));
     return { v1, v2 }; // tests requesting "versioned" see ctx.fixtures.versioned.v1/v2
   },
 },
@@ -169,7 +177,7 @@ For example, poll an asynchronous job as in SQL on FHIR: `await ctx.eventually(a
 
 ## Generators
 
-`ctx.gen` builds resource JSON for a test; it sends nothing (pass the result to `ctx.server.create` or
+`ctx.gen` builds resource JSON for a test; it sends nothing (pass the result to `ctx.fns.post` or
 `ctx.server.resources.create`). Each call returns a new object; generated names come from `uid`, unique per run,
 case and server. Overrides are a **shallow merge**: a field you pass replaces the default field as a whole
 (`name: [{ family: "X" }]` drops the default `given`), other defaults stay. Generators make plain, minimal JSON —

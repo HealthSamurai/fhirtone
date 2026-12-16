@@ -4,6 +4,10 @@ Each section is one example: what the suite author writes, and what happens when
 See the [package format](suite-package.md), [native test reference](testsuite.md), [matcher](match.md) and [server adapter contract](server.md) for the current API.
 Working example: `suites/fhir-r4/cases/crud.ts`. Marked **(planned)** = not implemented yet.
 
+The examples here call `ctx.server.read/create/…` to stay short. Real tests write each request as it goes over the
+wire with `ctx.fns.get/post/put/delete` (or `matchGet/…`), data inline, one `ctx.match` per answer, `spec` + verbatim
+`quote` on every test — see [Readable tests](testsuite.md#readable-tests); `ctx.server.*` is for fixtures and setup.
+
 ---
 
 ## 1. A one-test case
