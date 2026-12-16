@@ -40,8 +40,8 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
     };
     const out: { name: string; doc: string; code: string; file: string; from: number }[] = [];
     const walk = (n: ts.Node): void => {
-        if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === "defineFns" && n.arguments[0] && ts.isObjectLiteralExpression(n.arguments[0])) {
-            for (const p of n.arguments[0].properties) {
+        if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === "defineFns" && n.arguments.length) {
+            for (const p of n.arguments.flatMap(a => ts.isObjectLiteralExpression(a) ? [...a.properties] : [])) {
                 const name = p.name && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) ? p.name.text : undefined;
                 if (!name) continue;
                 const target = ts.isShorthandPropertyAssignment(p) ? name : ts.isPropertyAssignment(p) && ts.isIdentifier(p.initializer) ? p.initializer.text : undefined;

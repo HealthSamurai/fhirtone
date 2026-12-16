@@ -4,11 +4,10 @@
 // sof-js/tests/server/sqlExport.test.js (John Grimes, MIT).
 //
 // Data: data/sof.ndjson — patients, observations, groups, ViewDefinitions and SQLQuery Libraries, all ids "ftsof-".
-import { defineCase } from "fhirtone";
-import { list, object } from "../json";
-import { U, VD, P, kickOff, operationDefinition, reply, sqlQuery, subject } from "../lib";
+import { suite } from "../suite";
+import { U, VD, sqlQuery } from "../lib";
 
-export default defineCase({
+export default suite.defineCase({
   title: "$sql-export: rejected requests",
   spec: "OperationDefinition-SQLExport.html#rejected-requests",
 
@@ -24,15 +23,15 @@ export default defineCase({
       features: ["op:sql-export"], readOnly: true,
       test: async ctx => {
         const r = await ctx.server.fetch(`$sql-export?subjectReference=${VD}`, { headers: { prefer: "respond-async" } });
-        ctx.match(reply({ status: r.status, text: await r.text() }), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "required" }) } });
+        ctx.match(ctx.fns.reply({ status: r.status, text: await r.text() }), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "required" }) } });
       },
     },
     "export-no-prefer": {
       title: "missing Prefer: respond-async is 400 required",
       features: ["op:sql-export"], fixtures: ["data"],
       test: async ctx => {
-        const r = await kickOff(ctx, [subject("x", VD)], { prefer: "" });
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "required" }) } });
+        const r = await ctx.fns.kickOff([ctx.fns.subject("x", VD)], { prefer: "" });
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "required" }) } });
       },
     },
 
@@ -41,8 +40,8 @@ export default defineCase({
       title: "no subject is 400 required naming subject",
       features: ["op:sql-export"],
       test: async ctx => {
-        const r = await kickOff(ctx, [{ name: "_format", valueCode: "csv" }]);
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "required", expression: ctx.is.contains(/^subject\b/) }) } });
+        const r = await ctx.fns.kickOff([{ name: "_format", valueCode: "csv" }]);
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "required", expression: ctx.is.contains(/^subject\b/) }) } });
       },
     },
     "export-subject-two-forms": {
@@ -50,14 +49,14 @@ export default defineCase({
       spec: "OperationDefinition-SQLExport.html#subject-clarification",
       features: ["op:sql-export"], fixtures: ["data"],
       test: async ctx => {
-        const r = await kickOff(ctx, [{
+        const r = await ctx.fns.kickOff([{
           name: "subject",
           part: [
             { name: "subjectCanonical", valueCanonical: `${U}/ViewDefinition/ftsof-patients` },
             { name: "subjectReference", valueReference: { reference: "ViewDefinition/ftsof-obs" } },
           ],
         }]);
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains(/^subject\b/) }) } });
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains(/^subject\b/) }) } });
       },
     },
     "export-subject-no-form": {
@@ -65,8 +64,8 @@ export default defineCase({
       spec: "OperationDefinition-SQLExport.html#subject-clarification",
       features: ["op:sql-export"],
       test: async ctx => {
-        const r = await kickOff(ctx, [{ name: "subject", part: [{ name: "name", valueString: "only-a-name" }] }]);
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains(/^subject\b/) }) } });
+        const r = await ctx.fns.kickOff([{ name: "subject", part: [{ name: "name", valueString: "only-a-name" }] }]);
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains(/^subject\b/) }) } });
       },
     },
     "export-unknown-subject": {
@@ -74,8 +73,8 @@ export default defineCase({
       spec: "OperationDefinition-SQLExport.html#timing-of-rejection",
       features: ["op:sql-export"],
       test: async ctx => {
-        const r = await kickOff(ctx, [subject("x", "ViewDefinition/ftsof-nope")]);
-        ctx.match(reply(r), { status: 404, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-found", expression: ctx.is.contains(/^subject\b/) }) } });
+        const r = await ctx.fns.kickOff([ctx.fns.subject("x", "ViewDefinition/ftsof-nope")]);
+        ctx.match(ctx.fns.reply(r), { status: 404, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-found", expression: ctx.is.contains(/^subject\b/) }) } });
       },
     },
     "export-name-collision": {
@@ -83,8 +82,8 @@ export default defineCase({
       spec: "OperationDefinition-SQLExport.html#output-name-clarification",
       features: ["op:sql-export"], fixtures: ["data"],
       test: async ctx => {
-        const r = await kickOff(ctx, [subject("demographics", VD), subject("demographics", "ViewDefinition/ftsof-obs")]);
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains(/^subject\b/) }) } });
+        const r = await ctx.fns.kickOff([ctx.fns.subject("demographics", VD), ctx.fns.subject("demographics", "ViewDefinition/ftsof-obs")]);
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains(/^subject\b/) }) } });
       },
     },
     "export-several-subject-errors": {
@@ -98,19 +97,19 @@ export default defineCase({
       },
       test: async ctx => {
         const { unknownCanonical, notAnArtefact } = ctx.test.data;
-        const r = await kickOff(ctx, [
+        const r = await ctx.fns.kickOff([
           { name: "subject", part: [{ name: "subjectCanonical", valueCanonical: unknownCanonical }] },
           { name: "subject", part: [{ name: "subjectResource", resource: notAnArtefact }] },
         ]);
         // which status the combined rejection takes is not settled (the spec's example says 400, the table 404 / 422)
         ctx.expect([400, 404, 422], r.text.slice(0, 500)).toContain(r.status);
-        ctx.match(reply(r), {
+        ctx.match(ctx.fns.reply(r), {
           body: {
             resourceType: "OperationOutcome",
             issue: ctx.is.every({ expression: ctx.is.contains(/^subject\b/) }),
           },
         });
-        const issues = list(object(reply(r).body).issue).map(i => object(i));
+        const issues = ctx.fns.list(ctx.fns.object(ctx.fns.reply(r).body).issue).map(i => ctx.fns.object(i));
         ctx.expect(issues.map(i => i.code).sort(), "one not-found and one invalid issue").toEqual(["invalid", "not-found"]);
       },
     },
@@ -120,8 +119,8 @@ export default defineCase({
       features: ["op:sql-export"], fixtures: ["data"],
       data: { subjectResource: sqlQuery("SELEC nope FROM pts", [{ resource: `${U}/ViewDefinition/ftsof-patients`, label: "pts" }]) },
       test: async ctx => {
-        const r = await kickOff(ctx, [{ name: "subject", part: [{ name: "subjectResource", resource: ctx.test.data.subjectResource }] }]);
-        ctx.match(reply(r), { status: 422, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains(/^subject\b/) }) } });
+        const r = await ctx.fns.kickOff([{ name: "subject", part: [{ name: "subjectResource", resource: ctx.test.data.subjectResource }] }]);
+        ctx.match(ctx.fns.reply(r), { status: 422, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains(/^subject\b/) }) } });
       },
     },
     "export-fhirpath-error": {
@@ -135,8 +134,8 @@ export default defineCase({
         },
       },
       test: async ctx => {
-        const r = await kickOff(ctx, [{ name: "subject", part: [{ name: "subjectResource", resource: ctx.test.data.view }] }]);
-        ctx.match(reply(r), { status: 422, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains(/^subject\b/) }) } });
+        const r = await ctx.fns.kickOff([{ name: "subject", part: [{ name: "subjectResource", resource: ctx.test.data.view }] }]);
+        ctx.match(ctx.fns.reply(r), { status: 422, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains(/^subject\b/) }) } });
       },
     },
     "export-parameters-on-view": {
@@ -144,14 +143,14 @@ export default defineCase({
       spec: "OperationDefinition-SQLExport.html#parameter-passing",
       features: ["op:sql-export"], fixtures: ["data"],
       test: async ctx => {
-        const r = await kickOff(ctx, [{
+        const r = await ctx.fns.kickOff([{
           name: "subject",
           part: [
             { name: "subjectCanonical", valueCanonical: `${U}/ViewDefinition/ftsof-patients` },
-            { name: "parameters", resource: P([{ name: "x", valueString: "y" }]) },
+            { name: "parameters", resource: ctx.fns.P([{ name: "x", valueString: "y" }]) },
           ],
         }]);
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains(/parameters/) }) } });
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains(/parameters/) }) } });
       },
     },
 
@@ -161,8 +160,8 @@ export default defineCase({
       spec: "operations-common.html#output-formats",
       features: ["op:sql-export"], fixtures: ["data"],
       test: async ctx => {
-        const r = await kickOff(ctx, [subject("x", VD), { name: "_format", valueCode: "fhir" }]);
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("_format") }) } });
+        const r = await ctx.fns.kickOff([ctx.fns.subject("x", VD), { name: "_format", valueCode: "fhir" }]);
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("_format") }) } });
       },
     },
     "export-parquet": {
@@ -170,11 +169,11 @@ export default defineCase({
       spec: "OperationDefinition-SQLExport.html#format-parameter-clarification",
       features: ["op:sql-export"], fixtures: ["data"],
       test: async ctx => {
-        const cs = object(ctx.ok(await ctx.server.capabilities()));
+        const cs = ctx.fns.object(ctx.ok(await ctx.server.capabilities()));
         if (Array.isArray(cs.format) && cs.format.some(f => /parquet/i.test(String(f)))) ctx.unsupported("the server declares parquet (MAY)");
-        const r = await kickOff(ctx, [subject("x", VD), { name: "_format", valueCode: "parquet" }]);
+        const r = await ctx.fns.kickOff([ctx.fns.subject("x", VD), { name: "_format", valueCode: "parquet" }]);
         if (r.status === 202) ctx.unsupported("the server accepts parquet (MAY)");
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-supported" }) } });
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-supported" }) } });
       },
     },
     "export-limit": {
@@ -182,8 +181,8 @@ export default defineCase({
       spec: "operations-common.html#parameter-asymmetries",
       features: ["op:sql-export"], fixtures: ["data"],
       test: async ctx => {
-        const r = await kickOff(ctx, [subject("x", VD), { name: "_limit", valueInteger: 1 }]);
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("_limit") }) } });
+        const r = await ctx.fns.kickOff([ctx.fns.subject("x", VD), { name: "_limit", valueInteger: 1 }]);
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("_limit") }) } });
       },
     },
     "export-source-not-supported": {
@@ -193,12 +192,12 @@ export default defineCase({
       test: async ctx => {
         // a server citing the guide's definition claims source (cap-4); one that does not support it leaves it out of
         // its own definition (cap-5) and rejects a request carrying it
-        const def = await operationDefinition(ctx, "sql-export");
+        const def = await ctx.fns.operationDefinition("sql-export");
         if (def === "guide") return ctx.unsupported("the server cites the guide's $sql-export definition, so it claims to support source");
         if (def === null) return ctx.unsupported("the server's own $sql-export OperationDefinition cannot be read to see which parameters it supports");
-        if (list(def.parameter ?? []).some(p => object(p).name === "source")) ctx.unsupported("the server declares source in its own $sql-export definition");
-        const r = await kickOff(ctx, [subject("x", VD), { name: "source", valueString: "s3://ftsof-bucket" }]);
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-supported", expression: ctx.is.contains("source") }) } });
+        if (ctx.fns.list(def.parameter ?? []).some(p => ctx.fns.object(p).name === "source")) ctx.unsupported("the server declares source in its own $sql-export definition");
+        const r = await ctx.fns.kickOff([ctx.fns.subject("x", VD), { name: "source", valueString: "s3://ftsof-bucket" }]);
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-supported", expression: ctx.is.contains("source") }) } });
       },
     },
 
@@ -208,8 +207,8 @@ export default defineCase({
       spec: "operations-common.html#filter-resolution-errors",
       features: ["op:sql-export"], fixtures: ["data"],
       test: async ctx => {
-        const r = await kickOff(ctx, [subject("x", VD), { name: "patient", valueReference: { reference: "Patient/ftsof-nobody" } }]);
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-found", expression: ctx.is.contains("patient") }) } });
+        const r = await ctx.fns.kickOff([ctx.fns.subject("x", VD), { name: "patient", valueReference: { reference: "Patient/ftsof-nobody" } }]);
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-found", expression: ctx.is.contains("patient") }) } });
       },
     },
     "export-context-unmatched": {
@@ -224,8 +223,8 @@ export default defineCase({
         },
       },
       test: async ctx => {
-        const r = await kickOff(ctx, [subject("count", "Library/ftsof-count"), { name: "context", resource: ctx.test.data.context }]);
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("context") }) } });
+        const r = await ctx.fns.kickOff([ctx.fns.subject("count", "Library/ftsof-count"), { name: "context", resource: ctx.test.data.context }]);
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("context") }) } });
         // "Every such response carries an OperationOutcome identifying the offending resource" (operations-common.html#context-errors)
         ctx.expect(r.text).toContain(ctx.test.data.context.url);
       },
@@ -236,8 +235,8 @@ export default defineCase({
       features: ["op:sql-export"],
       data: { subjectResource: sqlQuery("SELECT COUNT(*) AS n FROM ghost", [{ resource: `${U}/ViewDefinition/ftsof-ghost`, label: "ghost" }]) },
       test: async ctx => {
-        const r = await kickOff(ctx, [{ name: "subject", part: [{ name: "name", valueString: "ghost" }, { name: "subjectResource", resource: ctx.test.data.subjectResource }] }]);
-        ctx.match(reply(r), { status: 404, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-found" }) } });
+        const r = await ctx.fns.kickOff([{ name: "subject", part: [{ name: "name", valueString: "ghost" }, { name: "subjectResource", resource: ctx.test.data.subjectResource }] }]);
+        ctx.match(ctx.fns.reply(r), { status: 404, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-found" }) } });
       },
     },
   },

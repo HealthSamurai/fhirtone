@@ -4,11 +4,10 @@
 //
 // Data: data/sof.ndjson — patients, observations, groups, ViewDefinitions and SQLQuery/SQLView Libraries, all ids
 // "ftsof-", so the views only see our rows even on a server full of other data.
-import { defineCase } from "fhirtone";
-import { ids, json } from "../json";
-import { P, VD, reply, run, runPost, sqlQuery, sqlView } from "../lib";
+import { suite } from "../suite";
+import { VD, sqlQuery, sqlView } from "../lib";
 
-export default defineCase({
+export default suite.defineCase({
   title: "$sql-run: SQLQuery and SQLView subjects",
   spec: "StructureDefinition-SQLQuery.html",
   config: { safe: [/\/\$sql-run(\?|$)/] }, // $sql-run is a safe operation even over POST
@@ -23,20 +22,20 @@ export default defineCase({
       title: "a SQLQuery Library runs over its ViewDefinition dependency",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await run(ctx, [["subjectReference", "Library/ftsof-count"], ["_format", "json"]]);
-        ctx.match({ status: r.status, body: json(r.text) }, { status: 200, body: [{ gender: "female", n: 2 }, { gender: "male", n: 1 }] });
+        const r = await ctx.fns.run({ subjectReference: "Library/ftsof-count", _format: "json" });
+        ctx.match({ status: r.status, body: ctx.fns.json(r.text) }, { status: 200, body: [{ gender: "female", n: 2 }, { gender: "male", n: 1 }] });
       },
     },
     "run-sqlquery-params": {
       title: "parameters bind by name to Library.parameter",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await runPost(ctx, [
+        const r = await ctx.fns.runPost([
           { name: "subjectReference", valueReference: { reference: "Library/ftsof-by-gender" } },
-          { name: "parameters", resource: P([{ name: "gender", valueString: "female" }]) },
+          { name: "parameters", resource: ctx.fns.P([{ name: "gender", valueString: "female" }]) },
           { name: "_format", valueCode: "json" },
         ]);
-        ctx.match({ status: r.status, body: json(r.text) }, { status: 200, body: [{ id: "ftsof-p2" }, { id: "ftsof-p3" }] });
+        ctx.match({ status: r.status, body: ctx.fns.json(r.text) }, { status: 200, body: [{ id: "ftsof-p2" }, { id: "ftsof-p3" }] });
       },
     },
     "sqlquery-params-wrong-type": {
@@ -44,33 +43,33 @@ export default defineCase({
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
         // Library/ftsof-by-gender declares gender as a string; a valueInteger does not match it
-        const r = await runPost(ctx, [
+        const r = await ctx.fns.runPost([
           { name: "subjectReference", valueReference: { reference: "Library/ftsof-by-gender" } },
-          { name: "parameters", resource: P([{ name: "gender", valueInteger: 1 }]) },
+          { name: "parameters", resource: ctx.fns.P([{ name: "gender", valueInteger: 1 }]) },
         ]);
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("parameters") }) } });
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("parameters") }) } });
       },
     },
     "run-params-on-view": {
       title: "parameters with a ViewDefinition subject is 400 invalid naming parameters",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await runPost(ctx, [
+        const r = await ctx.fns.runPost([
           { name: "subjectReference", valueReference: { reference: VD } },
-          { name: "parameters", resource: P([{ name: "x", valueString: "y" }]) },
+          { name: "parameters", resource: ctx.fns.P([{ name: "x", valueString: "y" }]) },
         ]);
-        ctx.match({ status: r.status, body: json(r.text) }, { status: 400, body: { issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("parameters") }) } });
+        ctx.match({ status: r.status, body: ctx.fns.json(r.text) }, { status: 400, body: { issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("parameters") }) } });
       },
     },
     "run-resource-on-sql": {
       title: "resource with a SQLQuery subject is 400 invalid naming resource",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await runPost(ctx, [
+        const r = await ctx.fns.runPost([
           { name: "subjectReference", valueReference: { reference: "Library/ftsof-count" } },
           { name: "resource", resource: { resourceType: "Patient", id: "x" } },
         ]);
-        ctx.match({ status: r.status, body: json(r.text) }, { status: 400, body: { issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("resource") }) } });
+        ctx.match({ status: r.status, body: ctx.fns.json(r.text) }, { status: 400, body: { issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("resource") }) } });
       },
     },
     "sqlquery-duplicate-label": {
@@ -84,8 +83,8 @@ export default defineCase({
         ]),
       },
       test: async ctx => {
-        const r = await runPost(ctx, [{ name: "subjectResource", resource: ctx.test.data.subjectResource }]);
-        ctx.match(reply(r), { status: 422, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid" }) } });
+        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: ctx.test.data.subjectResource }]);
+        ctx.match(ctx.fns.reply(r), { status: 422, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid" }) } });
       },
     },
 
@@ -99,9 +98,9 @@ export default defineCase({
         expect: [{ id: "ftsof-p1", multiple_birth: false, n: 42 }],
       },
       test: async ctx => {
-        const r = await runPost(ctx, [{ name: "subjectResource", resource: ctx.test.data.subjectResource }, { name: "_format", valueCode: "json" }]);
-        ctx.match(reply(r), { status: 200, body: ctx.test.data.expect });
-        ctx.expect(json(r.text)).toEqual(ctx.test.data.expect);
+        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: ctx.test.data.subjectResource }, { name: "_format", valueCode: "json" }]);
+        ctx.match(ctx.fns.reply(r), { status: 200, body: ctx.test.data.expect });
+        ctx.expect(ctx.fns.json(r.text)).toEqual(ctx.test.data.expect);
       },
     },
     "sqlview-subject": {
@@ -109,9 +108,9 @@ export default defineCase({
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
         // Library/ftsof-births-n is the SQLView "SELECT id, multiple_birth, 42 AS n FROM b" over ViewDefinition/ftsof-births
-        const r = await run(ctx, [["subjectReference", "Library/ftsof-births-n"], ["_format", "json"]]);
-        ctx.match(reply(r), { status: 200, body: { $length: 3, $every: { n: 42 } } });
-        ctx.expect(ids(json(r.text))).toEqual(["ftsof-p1", "ftsof-p2", "ftsof-p3"]);
+        const r = await ctx.fns.run({ subjectReference: "Library/ftsof-births-n", _format: "json" });
+        ctx.match(ctx.fns.reply(r), { status: 200, body: { $length: 3, $every: { n: 42 } } });
+        ctx.expect(ctx.fns.ids(ctx.fns.json(r.text))).toEqual(["ftsof-p1", "ftsof-p2", "ftsof-p3"]);
       },
     },
 
@@ -129,8 +128,8 @@ export default defineCase({
       },
       test: async ctx => {
         const { subjectResource, context } = ctx.test.data;
-        const r = await runPost(ctx, [{ name: "subjectResource", resource: subjectResource }, { name: "context", resource: context }, { name: "_format", valueCode: "json" }]);
-        ctx.match(reply(r), { status: 200, body: [{ n: 3 }] });
+        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: subjectResource }, { name: "context", resource: context }, { name: "_format", valueCode: "json" }]);
+        ctx.match(ctx.fns.reply(r), { status: 200, body: [{ n: 3 }] });
       },
     },
     "context-precedence": {
@@ -147,8 +146,8 @@ export default defineCase({
       },
       test: async ctx => {
         const { subjectResource, context } = ctx.test.data;
-        const r = await runPost(ctx, [{ name: "subjectResource", resource: subjectResource }, { name: "context", resource: context }, { name: "_format", valueCode: "json" }]);
-        ctx.match(reply(r), { status: 200, body: [{ source: "context" }] });
+        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: subjectResource }, { name: "context", resource: context }, { name: "_format", valueCode: "json" }]);
+        ctx.match(ctx.fns.reply(r), { status: 200, body: [{ source: "context" }] });
       },
     },
     "context-transitive": {
@@ -167,12 +166,12 @@ export default defineCase({
       },
       test: async ctx => {
         const { subjectResource, context } = ctx.test.data;
-        const r = await runPost(ctx, [
+        const r = await ctx.fns.runPost([
           { name: "subjectResource", resource: subjectResource },
           ...context.map(resource => ({ name: "context", resource })),
           { name: "_format", valueCode: "json" },
         ]);
-        ctx.match(reply(r), { status: 200, body: [{ n: 2 }] });
+        ctx.match(ctx.fns.reply(r), { status: 200, body: [{ n: 2 }] });
       },
     },
     "context-union-view": {
@@ -196,9 +195,9 @@ export default defineCase({
       },
       test: async ctx => {
         const { subjectResource, context } = ctx.test.data;
-        const r = await runPost(ctx, [{ name: "subjectResource", resource: subjectResource }, { name: "context", resource: context }, { name: "_format", valueCode: "json" }]);
+        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: subjectResource }, { name: "context", resource: context }, { name: "_format", valueCode: "json" }]);
         // Alpha, Beta, Gamma from name and Delta from contact.name
-        ctx.match(reply(r), { status: 200, body: [{ n: 4 }] });
+        ctx.match(ctx.fns.reply(r), { status: 200, body: [{ n: 4 }] });
       },
     },
     "context-unmatched": {
@@ -213,8 +212,8 @@ export default defineCase({
       },
       test: async ctx => {
         const { subjectResource, context } = ctx.test.data;
-        const r = await runPost(ctx, [{ name: "subjectResource", resource: subjectResource }, { name: "context", resource: context }]);
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("context") }) } });
+        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: subjectResource }, { name: "context", resource: context }]);
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("context") }) } });
         // "Every such response carries an OperationOutcome identifying the offending resource" (operations-common.html#context-errors)
         ctx.expect(r.text).toContain(context.url);
       },
@@ -232,8 +231,8 @@ export default defineCase({
       },
       test: async ctx => {
         const { subjectResource, context } = ctx.test.data;
-        const r = await runPost(ctx, [{ name: "subjectResource", resource: subjectResource }, { name: "context", resource: context }]);
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("context") }) } });
+        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: subjectResource }, { name: "context", resource: context }]);
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("context") }) } });
       },
     },
     "context-no-url": {
@@ -245,8 +244,8 @@ export default defineCase({
       },
       test: async ctx => {
         const { subjectResource, context } = ctx.test.data;
-        const r = await runPost(ctx, [{ name: "subjectResource", resource: subjectResource }, { name: "context", resource: context }]);
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("context") }) } });
+        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: subjectResource }, { name: "context", resource: context }]);
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("context") }) } });
       },
     },
     "context-duplicate-url": {
@@ -262,8 +261,8 @@ export default defineCase({
       },
       test: async ctx => {
         const { subjectResource, context } = ctx.test.data;
-        const r = await runPost(ctx, [{ name: "subjectResource", resource: subjectResource }, { name: "context", resource: context }, { name: "context", resource: context }]);
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("context") }) } });
+        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: subjectResource }, { name: "context", resource: context }, { name: "context", resource: context }]);
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("context") }) } });
       },
     },
     "context-on-view": {
@@ -276,8 +275,8 @@ export default defineCase({
         },
       },
       test: async ctx => {
-        const r = await runPost(ctx, [{ name: "subjectReference", valueReference: { reference: VD } }, { name: "context", resource: ctx.test.data.context }]);
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("context") }) } });
+        const r = await ctx.fns.runPost([{ name: "subjectReference", valueReference: { reference: VD } }, { name: "context", resource: ctx.test.data.context }]);
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("context") }) } });
       },
     },
     "dependency-missing": {
@@ -285,8 +284,8 @@ export default defineCase({
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       data: { subjectResource: sqlQuery("SELECT 1 AS n FROM ghost", [{ resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-ghost", label: "ghost" }]) },
       test: async ctx => {
-        const r = await runPost(ctx, [{ name: "subjectResource", resource: ctx.test.data.subjectResource }]);
-        ctx.match(reply(r), { status: 404, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-found" }) } });
+        const r = await ctx.fns.runPost([{ name: "subjectResource", resource: ctx.test.data.subjectResource }]);
+        ctx.match(ctx.fns.reply(r), { status: 404, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-found" }) } });
       },
     },
   },

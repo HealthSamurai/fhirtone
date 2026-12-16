@@ -138,8 +138,10 @@ export interface TestSuite<F = Fields, D extends Fields = Fields, Id extends str
   config?: SuiteConfig;
   /** One flat level: id → test. Order = order of keys. */
   tests: Record<Id, TestDef<F, D, Id>>;
-  /** The suite's helpers, set by suite.defineCase (defineFns): ctx.fns in tests and fixtures. */
+  /** The suite's helpers, set by suite.defineCase (defineFns): ctx.fns in tests and fixtures, ctx bound, each call a step. */
   fns?: Record<string, SuiteFn>;
+  /** Plain functions of defineFns: on ctx.fns as they are, no steps. */
+  plain?: Record<string, (...args: never[]) => unknown>;
 }
 
 export interface SuiteConfig {
@@ -193,22 +195,28 @@ export type SuiteFn = (ctx: TestCtx, ...args: never[]) => unknown;
 /** ctx.fns: the suite's helpers with ctx bound — ctx.fns.run(q) calls run(ctx, q). */
 export type BoundFns<H> = { readonly [K in keyof H]: H[K] extends (ctx: TestCtx, ...args: infer A) => infer V ? (...args: A) => V : never };
 
+/** ctx.fns as a case sees it: helpers with ctx bound, plain functions as they are. */
+export type CtxFns<H, P> = BoundFns<H> & { readonly [K in keyof P]: P[K] };
+
 /** What defineFns returns: the helpers as written, and defineCase for cases whose tests get them as ctx.fns. */
-export interface Suite<H> {
+export interface Suite<H, P = {}> {
   fns: H;
-  defineCase<R, S, FD, TD, Deps, Shape, D extends Fields = {}>(def: Omit<TestSuite, "fixtures" | "data" | "tests" | "fns"> & {
-    data?: D; fixtures?: NativeFixtures<R, S, FD, D, Shape, { fns: BoundFns<H> }>; tests: NativeTests<R, S, TD, Deps, D, { fns: BoundFns<H> }>;
-  }): typeof def & { fns: H };
+  plain: P;
+  defineCase<R, S, FD, TD, Deps, Shape, D extends Fields = {}>(def: Omit<TestSuite, "fixtures" | "data" | "tests" | "fns" | "plain"> & {
+    data?: D; fixtures?: NativeFixtures<R, S, FD, D, Shape, { fns: CtxFns<H, P> }>; tests: NativeTests<R, S, TD, Deps, D, { fns: CtxFns<H, P> }>;
+  }): typeof def & { fns: H; plain: P };
 }
 
 /** The shared helpers of a suite, kept in its suite.ts:
- *    export const suite = defineFns({ run, runPost });
+ *    export const suite = defineFns({ run, runPost }, { ids, json });
  *    // cases/run.ts
- *    export default suite.defineCase({ tests: { a: { title, test: async ctx => { const r = await ctx.fns.run([["_format", "json"]]); } } } });
- *  The runner records each ctx.fns call as a step of the test (name, arguments, result, time) and files the HTTP
- *  calls made inside it under that step; the web page shows them so. A call from inside a helper is part of its step. */
-export function defineFns<H extends Record<string, SuiteFn>>(fns: H): Suite<H> {
-  return { fns, defineCase: def => Object.assign(def, { fns }) };
+ *    export default suite.defineCase({ tests: { a: { title, test: async ctx => { const r = await ctx.fns.run({ _format: "json" }); ctx.fns.ids(ctx.fns.json(r.text)); } } } });
+ *  `fns` take the test's ctx first (it is bound: ctx.fns.run(q) calls run(ctx, q)); the runner records each call
+ *  as a step of the test (name, arguments, result, time) and files the HTTP calls made inside it under that step.
+ *  `plain` are ordinary functions (parsers, builders) put on ctx.fns as they are, without steps. */
+export function defineFns<H extends Record<string, SuiteFn>, P extends Record<string, (...args: never[]) => unknown> = {}>(fns: H, plain?: P): Suite<H, P> {
+  const pl = (plain ?? {}) as P;
+  return { fns, plain: pl, defineCase: def => Object.assign(def, { fns, plain: pl }) };
 }
 
 /** Define a native suite with context inferred from its data, fixtures and test ids. */

@@ -1,16 +1,19 @@
-// The suite object of SQL on FHIR: helpers shared by its cases, called in tests as ctx.fns.<name>(...) without ctx.
-// Each call is a step on the test's web page — name, arguments, result — with the HTTP calls it made under it.
-// Only helpers that talk to the server belong here; parsers and builders stay plain imports from lib.ts / json.ts.
+// The suite object of SQL on FHIR: every helper its cases use, called in tests as ctx.fns.<name>(...).
+// The first group takes the test's ctx (bound by the runner): each call is a step on the test's web page — name,
+// arguments, result — with the HTTP calls it made under it. The second group is plain functions (parsers, builders)
+// on ctx.fns as they are. The code lives in lib.ts, json.ts and view.ts; only constants (U, VD, …) are imported.
 import { defineFns } from "fhirtone";
-import { baseUrl, run, runPost, sqlRunDefinition } from "./lib";
+import {
+  baseUrl, download, exportJob, exportRun, kickOff, operationDefinition, outputUrl, pollDone, run, runPost, skipIfNoFhirFormat, sqlRunDefinition,
+  P, canon, csvRows, exactNumber, fhirRows, outputPart, param, reply, sqlQuery, sqlView, subject,
+} from "./lib";
+import { ids, json, list, ndjson, object, rows, string } from "./json";
+import { csvHeader, runView } from "./view";
 
 export const suite = defineFns({
-  /** GET $sql-run with query parameters: { status, headers, text }. */
-  run,
-  /** POST $sql-run with these Parameters.parameter entries: { status, headers, text }. */
-  runPost,
-  /** The server's base URL, from where its /metadata answered. */
-  baseUrl,
-  /** The $sql-run definition the CapabilityStatement cites: "guide", the server's own OperationDefinition, or null. */
-  sqlRunDefinition,
+  run, runPost, runView, baseUrl, operationDefinition, sqlRunDefinition, skipIfNoFhirFormat,
+  kickOff, pollDone, exportRun, exportJob, outputUrl, download,
+}, {
+  P, sqlQuery, sqlView, subject,
+  reply, json, ndjson, ids, rows, object, list, string, canon, csvRows, csvHeader, fhirRows, exactNumber, outputPart, param,
 });

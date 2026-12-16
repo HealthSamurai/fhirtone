@@ -1,9 +1,8 @@
 // SQL on FHIR v2 — CapabilityStatement for the SQL on FHIR API (operations-capability.html): both data operations are
 // declared at system level, and partial support is declared through the server's own OperationDefinition.
-import { defineCase } from "fhirtone";
-import { object, rows, string } from "../json";
+import { suite } from "../suite";
 
-export default defineCase({
+export default suite.defineCase({
   title: "CapabilityStatement",
   spec: "operations-capability.html",
 
@@ -32,9 +31,9 @@ export default defineCase({
       features: ["op:sql-run"],
       readOnly: true,
       test: async ctx => {
-        const cs = object(ctx.ok(await ctx.server.capabilities()));
-        const op = rows(cs.rest).flatMap(r => rows(r.operation ?? [])).find(o => typeof o.name === "string" && /^\$?sql-run$/.test(o.name));
-        const definition = string(op?.definition).split("|")[0];
+        const cs = ctx.fns.object(ctx.ok(await ctx.server.capabilities()));
+        const op = ctx.fns.rows(cs.rest).flatMap(r => ctx.fns.rows(r.operation ?? [])).find(o => typeof o.name === "string" && /^\$?sql-run$/.test(o.name));
+        const definition = ctx.fns.string(op?.definition).split("|")[0];
         const guide = "http://hl7.org/fhir/uv/sql-on-fhir/OperationDefinition/SQLRun";
         if (definition === guide) return;
         const r = await ctx.server.search("OperationDefinition", { url: definition });

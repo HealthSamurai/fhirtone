@@ -5,9 +5,13 @@ export const U = "http://fhirtone.dev/sof";
 export const VD = "ViewDefinition/ftsof-patients";
 export const P = (parameter: unknown[]) => ({ resourceType: "Parameters", parameter });
 
-/** GET $sql-run with query parameters (repeated keys allowed). Raw response, body as text. */
-export async function run(ctx: TestCtx, q: [string, string][], headers: Record<string, string> = {}) {
-  const r = await ctx.server.fetch(`$sql-run?${new URLSearchParams(q)}`, { headers: { accept: "*/*", ...headers } });
+/** $sql-run query parameters by name; a list repeats the key: { patient: ["Patient/a", "Patient/b"] }. */
+export type RunParams = Record<string, string | string[]>;
+/** GET $sql-run: run({ subjectReference: VD, _format: "json" }). Raw response, body as text. */
+export async function run(ctx: TestCtx, params: RunParams, headers: Record<string, string> = {}) {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) for (const one of Array.isArray(v) ? v : [v]) q.append(k, one);
+  const r = await ctx.server.fetch(`$sql-run?${q}`, { headers: { accept: "*/*", ...headers } });
   return { status: r.status, headers: r.headers, text: await r.text() };
 }
 /** POST $sql-run with a Parameters body. */

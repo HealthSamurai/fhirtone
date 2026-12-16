@@ -4,8 +4,7 @@
 // Data: data/sof.ndjson — patients, observations, groups, ViewDefinitions and SQLQuery/SQLView Libraries, all ids
 // "ftsof-", so the views only see our rows even on a server full of other data.
 import { suite } from "../suite";
-import { ids, json, list, object } from "../json";
-import { U, VD, csvRows, reply, sqlQuery } from "../lib";
+import { U, VD, sqlQuery } from "../lib";
 
 export default suite.defineCase({
   title: "$sql-run: subject, inline resources, validation",
@@ -22,18 +21,18 @@ export default suite.defineCase({
       title: "[run-1] subjectReference over GET runs a stored ViewDefinition",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.run([["subjectReference", VD], ["_format", "json"]]);
+        const r = await ctx.fns.run({ subjectReference: VD, _format: "json" });
         ctx.match(r, { status: 200, headers: { "content-type": /application\/json/ } });
-        ctx.expect(ids(json(r.text))).toEqual(["ftsof-p1", "ftsof-p2", "ftsof-p3"]);
+        ctx.expect(ctx.fns.ids(ctx.fns.json(r.text))).toEqual(["ftsof-p1", "ftsof-p2", "ftsof-p3"]);
       },
     },
     "run-canonical": {
       title: "[run-1] subjectCanonical over GET runs a stored ViewDefinition",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.run([["subjectCanonical", `${U}/ViewDefinition/ftsof-patients`], ["_format", "json"]]);
+        const r = await ctx.fns.run({ subjectCanonical: `${U}/ViewDefinition/ftsof-patients`, _format: "json" });
         ctx.match(r, { status: 200 });
-        ctx.expect(json(r.text)).toHaveLength(3);
+        ctx.expect(ctx.fns.json(r.text)).toHaveLength(3);
       },
     },
     "run-canonical-version-mismatch": {
@@ -41,8 +40,8 @@ export default suite.defineCase({
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       data: { subjectCanonical: "http://fhirtone.dev/sof/ViewDefinition/ftsof-patients|9.9.9" },
       test: async ctx => {
-        const r = await ctx.fns.run([["subjectCanonical", ctx.test.data.subjectCanonical], ["_format", "json"]]);
-        ctx.match(reply(r), { status: 404, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-found", expression: ctx.is.contains(/subject/) }) } });
+        const r = await ctx.fns.run({ subjectCanonical: ctx.test.data.subjectCanonical, _format: "json" });
+        ctx.match(ctx.fns.reply(r), { status: 404, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-found", expression: ctx.is.contains(/subject/) }) } });
       },
     },
     "run-reference-absolute": {
@@ -50,11 +49,11 @@ export default suite.defineCase({
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
         const absolute = `${await ctx.fns.baseUrl()}/${VD}`;
-        const r = await ctx.fns.run([["subjectReference", absolute], ["_format", "json"]]);
+        const r = await ctx.fns.run({ subjectReference: absolute, _format: "json" });
         // how a server resolves an absolute reference - or whether it does at all - is an implementation matter
         if (r.status === 404) ctx.unsupported(`the server does not resolve an absolute subjectReference (${absolute})`);
         ctx.match(r, { status: 200 });
-        ctx.expect(ids(json(r.text))).toEqual(["ftsof-p1", "ftsof-p2", "ftsof-p3"]);
+        ctx.expect(ctx.fns.ids(ctx.fns.json(r.text))).toEqual(["ftsof-p1", "ftsof-p2", "ftsof-p3"]);
       },
     },
     "run-inline": {
@@ -63,7 +62,7 @@ export default suite.defineCase({
       test: async ctx => {
         const view = { resourceType: "ViewDefinition", status: "active", resource: "Patient", where: [{ path: "id = 'ftsof-p2'" }], select: [{ column: [{ name: "id", path: "id" }, { name: "gender", path: "gender" }] }] };
         const r = await ctx.fns.runPost([{ name: "subjectResource", resource: view }, { name: "_format", valueCode: "json" }]);
-        ctx.match(json(r.text), [{ id: "ftsof-p2", gender: "female" }]);
+        ctx.match(ctx.fns.json(r.text), [{ id: "ftsof-p2", gender: "female" }]);
         ctx.expect(r.status).toBe(200);
       },
     },
@@ -71,24 +70,24 @@ export default suite.defineCase({
       title: "[run-1] no subject is 400 required",
       features: ["op:sql-run"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.run([["_format", "json"]]);
-        ctx.match({ status: r.status, body: json(r.text) }, { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "required" }) } });
+        const r = await ctx.fns.run({ _format: "json" });
+        ctx.match({ status: r.status, body: ctx.fns.json(r.text) }, { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "required" }) } });
       },
     },
     "run-two-subjects": {
       title: "[run-1] two subject forms at once is 400 invalid",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.run([["subjectReference", VD], ["subjectCanonical", `${U}/ViewDefinition/ftsof-patients`]]);
-        ctx.match({ status: r.status, body: json(r.text) }, { status: 400, body: { issue: ctx.is.contains({ code: "invalid" }) } });
+        const r = await ctx.fns.run({ subjectReference: VD, subjectCanonical: `${U}/ViewDefinition/ftsof-patients` });
+        ctx.match({ status: r.status, body: ctx.fns.json(r.text) }, { status: 400, body: { issue: ctx.is.contains({ code: "invalid" }) } });
       },
     },
     "run-unknown-subject": {
       title: "unresolvable subjectReference is 404 not-found naming subjectReference",
       features: ["op:sql-run"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.run([["subjectReference", "ViewDefinition/ftsof-does-not-exist"]]);
-        ctx.match({ status: r.status, body: json(r.text) }, { status: 404, body: { issue: ctx.is.contains({ code: "not-found", expression: ctx.is.contains(/subject/) }) } });
+        const r = await ctx.fns.run({ subjectReference: "ViewDefinition/ftsof-does-not-exist" });
+        ctx.match({ status: r.status, body: ctx.fns.json(r.text) }, { status: 404, body: { issue: ctx.is.contains({ code: "not-found", expression: ctx.is.contains(/subject/) }) } });
       },
     },
     "run-not-an-artefact": {
@@ -99,7 +98,7 @@ export default suite.defineCase({
       },
       test: async ctx => {
         const r = await ctx.fns.runPost([{ name: "subjectResource", resource: ctx.test.data.subjectResource }]);
-        ctx.match(reply(r), { status: 422, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid" }) } });
+        ctx.match(ctx.fns.reply(r), { status: 422, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid" }) } });
       },
     },
 
@@ -115,7 +114,7 @@ export default suite.defineCase({
           { name: "resource", resource: { resourceType: "Patient", id: "inline-2" } },
           { name: "_format", valueCode: "json" },
         ]);
-        ctx.match({ status: r.status, body: json(r.text) }, { status: 200, body: { $length: 2 } });
+        ctx.match({ status: r.status, body: ctx.fns.json(r.text) }, { status: 200, body: { $length: 2 } });
       },
     },
     "run-resource-bundle": {
@@ -126,7 +125,7 @@ export default suite.defineCase({
         const bundle = { resourceType: "Bundle", type: "collection", entry: [{ resource: { resourceType: "Patient", id: "b-1" } }, { resource: { resourceType: "Patient", id: "b-2" } }] };
         const r = await ctx.fns.runPost([{ name: "subjectResource", resource: view }, { name: "resource", resource: bundle }, { name: "_format", valueCode: "json" }]);
         ctx.expect(r.status).toBe(200);
-        ctx.expect(ids(json(r.text))).toEqual(["b-1", "b-2"]);
+        ctx.expect(ctx.fns.ids(ctx.fns.json(r.text))).toEqual(["b-1", "b-2"]);
       },
     },
     "run-resource-mixed": {
@@ -154,7 +153,7 @@ export default suite.defineCase({
           { name: "_format", valueCode: "csv" },
         ]);
         ctx.match(r, { status: 200, headers: { "content-type": /text\/csv/ } });
-        const [header, ...body] = csvRows(r.text);
+        const [header, ...body] = ctx.fns.csvRows(r.text);
         ctx.expect(header).toEqual(expect[0]);
         ctx.expect(body.sort((a, b) => a[0].localeCompare(b[0]))).toEqual(expect.slice(1));
       },
@@ -165,8 +164,8 @@ export default suite.defineCase({
       title: "a resource-carrying parameter over GET is 400 invalid naming that parameter",
       features: ["op:sql-run"], readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.run([["subjectResource", JSON.stringify({ resourceType: "ViewDefinition", resource: "Patient", select: [] })]]);
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("subjectResource") }) } });
+        const r = await ctx.fns.run({ subjectResource: JSON.stringify({ resourceType: "ViewDefinition", resource: "Patient", select: [] }) });
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid", expression: ctx.is.contains("subjectResource") }) } });
       },
     },
     "run-unsupported-parameter": {
@@ -178,9 +177,9 @@ export default suite.defineCase({
         const def = await ctx.fns.sqlRunDefinition();
         if (def === "guide") return ctx.unsupported("the server cites the guide's $sql-run definition, so it claims to support source");
         if (def === null) return ctx.unsupported("the server's own $sql-run OperationDefinition cannot be read to see which parameters it supports");
-        if (list(def.parameter ?? []).some(p => object(p).name === "source")) ctx.unsupported("the server declares source in its own $sql-run definition");
-        const r = await ctx.fns.run([["subjectReference", VD], ["source", "s3://ftsof-bucket"]]);
-        ctx.match(reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-supported", expression: ctx.is.contains("source") }) } });
+        if (ctx.fns.list(def.parameter ?? []).some(p => ctx.fns.object(p).name === "source")) ctx.unsupported("the server declares source in its own $sql-run definition");
+        const r = await ctx.fns.run({ subjectReference: VD, source: "s3://ftsof-bucket" });
+        ctx.match(ctx.fns.reply(r), { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-supported", expression: ctx.is.contains("source") }) } });
       },
     },
     "run-body-not-parameters": {
@@ -188,7 +187,7 @@ export default suite.defineCase({
       features: ["op:sql-run"], readOnly: true,
       test: async ctx => {
         const res = await ctx.server.fetch("$sql-run", { method: "POST", body: JSON.stringify({ resourceType: "Patient" }), headers: { accept: "*/*" } });
-        ctx.match(reply({ status: res.status, text: await res.text() }), { status: 400, body: { resourceType: "OperationOutcome" } });
+        ctx.match(ctx.fns.reply({ status: res.status, text: await res.text() }), { status: 400, body: { resourceType: "OperationOutcome" } });
       },
     },
 
@@ -199,7 +198,7 @@ export default suite.defineCase({
       test: async ctx => {
         const view = { resourceType: "ViewDefinition", status: "active", resource: "Patient", select: [{ column: [{ name: "x", path: "name.(((" }] }] };
         const r = await ctx.fns.runPost([{ name: "subjectResource", resource: view }, { name: "resource", resource: { resourceType: "Patient", id: "x" } }]);
-        ctx.match({ status: r.status, body: json(r.text) }, { status: ctx.is.OneOf(400, 422), body: { resourceType: "OperationOutcome" } });
+        ctx.match({ status: r.status, body: ctx.fns.json(r.text) }, { status: ctx.is.OneOf(400, 422), body: { resourceType: "OperationOutcome" } });
       },
     },
     "run-sql-syntax-error": {
@@ -208,7 +207,7 @@ export default suite.defineCase({
       data: { subjectResource: sqlQuery("SELEC nonsense FROM pts", [{ resource: `${U}/ViewDefinition/ftsof-patients`, label: "pts" }]) },
       test: async ctx => {
         const r = await ctx.fns.runPost([{ name: "subjectResource", resource: ctx.test.data.subjectResource }]);
-        ctx.match(reply(r), { status: 422, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid" }) } });
+        ctx.match(ctx.fns.reply(r), { status: 422, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "invalid" }) } });
       },
     },
   },

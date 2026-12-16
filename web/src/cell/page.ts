@@ -51,10 +51,18 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
       <div class="pl-7">${r.message ? `<pre class="mt-2 overflow-auto rounded bg-error/10 p-2 text-xs whitespace-pre-wrap text-error">${esc(r.message.split(/\n\s+at /)[0])}</pre>` : ""}
       ${calls(r)}</div></details>`;
     };
+    // The suite's helpers (suite.ts, defineFns) on top: each opens its source in a popover, like the fixtures on the test page.
+    const fns = await ctx.fns.ft.suiteFns({ suite: opts.suite });
+    const helpers = fns.length ? `<div class="mt-4 flex flex-wrap items-center gap-1.5"><span class="mr-1 text-[11px] font-medium text-ink-subtle">Helpers</span>${(await Promise.all(fns.map(async h => {
+        const id = `fn-${h.name.replace(/[^\w-]/g, "_")}`;
+        const close = `<button type="button" popovertarget="${id}" popovertargetaction="hide" class="text-ink-subtle hover:text-ink" aria-label="Close">✕</button>`;
+        return `<button type="button" popovertarget="${id}" class="inline-flex h-5 items-center rounded bg-accent/10 px-1.5 font-mono text-[11px] font-medium text-accent hover:bg-accent/15" title="${esc(h.doc || "Show the helper")}">${esc(h.name)}</button>`
+            + `<div popover id="${id}" class="kit-popover">${await ctx.fns.kit.code({ code: h.code, from: h.from, file: h.file, links: close })}</div>`;
+    }))).join("")}</div>` : "";
     const k = ctx.fns.ft.tally({ counts: c.counts });
     const lead = `${esc(sv.title)} ${esc(sv.version)} · ${k.pass} passed · ${k.fail} failed · ${k.na} not applicable · run ${esc(c.runId)}`;
     return ui.page({ page: "cell", title: `${su.title} · ${sv.title}`, lead: `<a class="underline" href="/">← Results</a> · ${lead}`,
-        main: `<div class="mt-5 border-t border-hairline bg-white">${results.map(item).join("")}</div>` });
+        main: `${helpers}<div class="mt-5 border-t border-hairline bg-white">${results.map(item).join("")}</div>` });
 }
 
 function pretty(s: string): string {

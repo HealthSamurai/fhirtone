@@ -188,8 +188,8 @@ async function runUnit(cell: Cell, { prefix, def, text }: Unit): Promise<Result[
         data,
         file: suiteFileReader(cell.suite.dir),
         log(msg: string, value?: unknown) { notes.push(value === undefined ? msg : `${msg} ${JSON.stringify(value)}`); },
-      } as TestCtx & { fns?: Record<string, (...args: unknown[]) => unknown> };
-      if (def.fns) ctx.fns = Object.freeze(Object.fromEntries(Object.entries(def.fns).map(([name, f]) => [name, (...args: unknown[]) => {
+      } as TestCtx & { fns?: Record<string, (...args: never[]) => unknown> };
+      if (def.fns || def.plain) ctx.fns = Object.freeze(Object.fromEntries([...Object.entries(def.plain ?? {}), ...Object.entries(def.fns ?? {}).map(([name, f]) => [name, (...args: unknown[]) => {
         if (step !== undefined) return f(ctx, ...(args as never[]));
         const i = step = steps.length;
         const st: Step = { name, args: short(args), ms: 0 };
@@ -205,7 +205,7 @@ async function runUnit(cell: Cell, { prefix, def, text }: Unit): Promise<Result[
           if (v instanceof Promise) return v.then(r => { end(r); return r; }, e => { end(undefined, e); throw e; });
           end(v); return v;
         } catch (e) { end(undefined, e); throw e; }
-      }])));
+      }] as const)]));
       return ctx;
     };
 
