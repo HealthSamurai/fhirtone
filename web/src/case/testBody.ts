@@ -60,7 +60,30 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
     ] });
     const large = data.filter(([, v]) => !short(v));
     const blocks = large.length ? `<div class="mt-3">${await kit.data({ entries: large, id: uid })}</div>` : "";
-    const code = src ? await kit.code({ code: src.code, from: src.from, file: t.file })
+    // A key of the test's data, where the code reads it (a line with test.data / ctx.data), opens its value in a popover.
+    const dataPops: string[] = [];
+    const linkData = async (html: string) => {
+        const keys = data.map(([k]) => k).filter(k => /^[A-Za-z_$][\w$]*$/.test(k));
+        if (!keys.length) return html;
+        const re = new RegExp(`(<span style="[^"]*">)(\\s*)(${keys.join("|")})(</span>)`, "g");
+        const used = new Set<string>();
+        const out = html.replace(/<span class="line">([\s\S]*?)(?=<span class="line">|<\/code>)/g, (line: string) => {
+            const text = line.replace(/<[^>]+>/g, "");
+            if (!/\b(test\.data|ctx\.data)\b/.test(text)) return line;
+            return line.replace(re, (_m: string, open: string, sp: string, k: string, close: string) => {
+                used.add(k);
+                return `${open}${sp}<button type="button" popovertarget="dt-${uid}-${k}" class="cursor-pointer underline decoration-dotted underline-offset-2 hover:bg-accent/10" title="Show ${esc(k)}">${k}</button>${close}`;
+            });
+        });
+        for (const k of used) {
+            const v = data.find(([x]) => x === k)![1];
+            const close = `<button type="button" popovertarget="dt-${uid}-${k}" popovertargetaction="hide" class="text-ink-subtle hover:text-ink" aria-label="Close">✕</button>`;
+            const yaml = typeof v === "object" && v !== null ? Bun.YAML.stringify(v, null, 2).trimEnd() : JSON.stringify(v);
+            dataPops.push(`<div popover id="dt-${uid}-${k}" class="kit-popover">${await kit.code({ code: yaml, lang: "yaml", file: `ctx.test.data.${k}`, links: close })}</div>`);
+        }
+        return out;
+    };
+    const code = src ? await linkData(await kit.code({ code: src.code, from: src.from, file: t.file })) + dataPops.join("")
         : `<div class="text-[12px] text-ink-subtle">Source not found in <span class="font-mono">${esc(t.file)}</span></div>`;
 
     const ran = M.servers.filter(s => M.latest[su.id]?.[s.id]);

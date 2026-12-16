@@ -25,7 +25,8 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
             timeoutMs: typeof t.timeoutMs === "number" ? t.timeoutMs : undefined,
             data: t.data && typeof t.data === "object" && !Array.isArray(t.data) ? t.data : {},
         };
-    } catch {
+    } catch (e) {
+        console.error(`ft.testDef ${opts.file}: ${e instanceof Error ? e.message : e}`);
         return null;
     }
 }
