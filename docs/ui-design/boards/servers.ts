@@ -8,7 +8,7 @@ export default async function (ctx: Context, d: types.wireframer.Scope): Promise
     const bars = D.suites.filter((su: any) => D.cells[su.id][s.id]).map((su: any) => { const r = D.rate(D.cells[su.id][s.id]);
       return r === null ? `<div class="flex justify-between text-xs text-subtle"><span>${su.title}</span><span>not supported</span></div>` : ui.progress({ value: r, label: su.title, tone: r >= 95 ? "success" : r >= 70 ? "warning" : "danger" }); }).join("");
     const top = D.findings.filter((f: any) => f.servers.includes(s.id)).slice(0, 2).map((f: any) => `<li class="truncate">✗ ${f.title}</li>`).join("") || `<li class="text-subtle">No deviations in tested suites</li>`;
-    return `<div class="rounded-xl border border-base-300 bg-base-100 p-4 shadow-xs" data-widget-id="servers.card.${s.id}">
+    return `<div class="rounded-xl border border-base-300 bg-white p-4" data-widget-id="servers.card.${s.id}">
       <div class="flex items-start justify-between"><div><div class="text-xs text-subtle">#${i + 1}</div><div class="text-base font-semibold">${s.title}</div><div class="text-xs text-subtle">${s.version}</div></div>
       <div class="text-right"><div class="text-2xl font-semibold ${s.r >= 90 ? "text-success" : s.r >= 75 ? "text-amber-600" : "text-error"}">${s.r}%</div><div class="text-xs text-subtle">${s.t.pass} pass · ${s.t.fail} fail · ${s.t.uns} n/s</div></div></div>
       <div class="mt-3 space-y-2">${bars}</div>

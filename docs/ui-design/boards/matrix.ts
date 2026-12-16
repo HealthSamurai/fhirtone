@@ -2,7 +2,7 @@
 export default async function (ctx: Context, d: types.wireframer.Scope): Promise<string> {
   const ui = ctx.fns.procs.ui;
   const D = d.parts.data({}) as any;
-  const tone = (r: number | null) => r === null ? "bg-base-200 text-subtle" : r >= 95 ? "bg-success/15 text-success" : r >= 70 ? "bg-amber-100 text-amber-700" : "bg-error/15 text-error";
+  const tone = (r: number | null) => r === null ? "border border-base-200 text-subtle" : r >= 95 ? "bg-success/15 text-success" : r >= 70 ? "bg-amber-100 text-amber-700" : "bg-error/15 text-error";
   // Arrow vs the previous run of the same suite × server: ▲ better, ▼ worse, nothing on the first run.
   const trend = (c: any, p: any) => {
     if (!c || !p) return "";
@@ -20,7 +20,7 @@ export default async function (ctx: Context, d: types.wireframer.Scope): Promise
       <div class="text-[11px] opacity-80">${c ? `${k.pass}✓ ${k.fail ? k.fail + "✗ " : ""}${k.unsupported ? k.unsupported + " n/s" : ""}` : "not run"}</div></a></td>`; };
   const open = "fhir-transaction";   // the expanded suite in this mock
   const mark: Record<string, string> = { p: `<span class="text-lg font-bold text-success">✓</span>`, f: `<span class="text-lg font-bold text-error">✗</span>`, u: `<span class="text-subtle">–</span>`, e: `<span class="font-bold text-error">!</span>` };
-  const caseRows = (su: any) => (D.cases[su.id] ?? []).map((t: any) => `<tr class="border-t border-base-200 bg-base-100 text-sm" data-widget-id="matrix.case.${t.id}">
+  const caseRows = (su: any) => (D.cases[su.id] ?? []).map((t: any) => `<tr class="border-t border-base-200 text-sm" data-widget-id="matrix.case.${t.id}">
     <td class="py-0 pl-[40px] pr-3"><div class="py-2"><span class="mr-1.5 font-mono text-xs text-subtle">${t.section}</span>${t.title}</div></td>
     ${D.servers.map((s: any) => `<td class="text-center">${mark[t.st[s.id]] ?? "—"}</td>`).join("")}</tr>`).join("");
   const suiteRow = (su: any) => { const o = su.id === open;
@@ -29,9 +29,9 @@ export default async function (ctx: Context, d: types.wireframer.Scope): Promise
       <div class="text-xs text-subtle">${su.about}</div>
       <div class="text-[11px] text-subtle">${su.tests} test${su.tests === 1 ? "" : "s"} · ${su.asserts} assert${su.asserts === 1 ? "" : "s"} · ${su.ran}</div></div></div></td>
     ${D.servers.map((s: any) => cell(su, s)).join("")}</tr>${o ? caseRows(su) : ""}`; };
-  const rows = D.groups.map((g: any) => `<tr class="border-t border-base-300 bg-base-200/60" data-widget-id="matrix.group.${g.id}"><td colspan="${n}" class="px-3 py-2.5 text-base font-semibold">${g.title} <span class="text-sm font-normal text-subtle">· ${g.spec}</span></td></tr>`
+  const rows = D.groups.map((g: any) => `<tr class="border-t border-base-300" data-widget-id="matrix.group.${g.id}"><td colspan="${n}" class="px-3 py-2.5 text-base font-semibold">${g.title} <span class="text-sm font-normal text-subtle">· ${g.spec}</span></td></tr>`
     + D.suites.filter((su: any) => su.group === g.id).map(suiteRow).join("")).join("");
-  const matrix = `<div class="overflow-hidden rounded-xl border border-base-300 bg-base-100 shadow-xs"><table class="w-full table-fixed text-sm" data-widget-id="matrix.table"><colgroup><col class="w-[26rem]">${D.servers.map(() => "<col>").join("")}</colgroup><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
+  const matrix = `<div class="overflow-hidden rounded-xl border border-base-300 bg-white"><table class="w-full table-fixed text-sm" data-widget-id="matrix.table"><colgroup><col class="w-[26rem]">${D.servers.map(() => "<col>").join("")}</colgroup><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
   const legend = `<div class="flex items-center gap-4 text-xs text-subtle" data-widget-id="matrix.legend"><span><span class="inline-block size-3 rounded bg-success/20 align-middle"></span> ≥95%</span><span><span class="inline-block size-3 rounded bg-amber-200 align-middle"></span> 70–94%</span><span><span class="inline-block size-3 rounded bg-error/30 align-middle"></span> &lt;70%</span><span><b class="text-success">▲</b>/<b class="text-error">▼</b> pts vs previous run</span><span>n/s, – — not applicable (unsupported)</span><span class="ml-auto">Click a cell → failing tests with HTTP evidence</span></div>`;
   return d.parts.shell({ caption: "A · Matrix first", title: `Last run · ${D.lastRun}`, lead: D.lastRunInfo.replace("6 suites", "3 groups · 6 suites"), body: matrix + legend });
 }
