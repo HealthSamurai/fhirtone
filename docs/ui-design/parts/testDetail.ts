@@ -11,9 +11,11 @@ export default function (ctx: Context, d: types.wireframer.Scope, _opts: {}): st
     { t: "Microsoft FHIR", s: "—", m: "not run" },
     { t: "fhir-candle", s: "—", m: "not run" },
   ];
-  const mark = (s: string) => s === "pass" ? `<span class="grid size-5 place-items-center rounded-full bg-green-600 text-[11px] text-white">✓</span>`
-    : s === "fail" ? `<span class="grid size-5 place-items-center rounded-full bg-red-600 text-[11px] text-white">✗</span>`
-    : s === "n/s" ? `<span class="size-5 rounded-full border-2 border-dashed border-gray-300"></span>` : `<span class="size-1.5 rounded-full bg-gray-300"></span>`;
+  // every mark is one 20px box, so the names after it line up whatever the outcome
+  const box = (inner: string) => `<span class="grid size-5 shrink-0 place-items-center">${inner}</span>`;
+  const mark = (s: string) => s === "pass" ? box(`<span class="grid size-5 place-items-center rounded-full bg-green-600 text-[11px] text-white">✓</span>`)
+    : s === "fail" ? box(`<span class="grid size-5 place-items-center rounded-full bg-red-600 text-[11px] text-white">✗</span>`)
+    : s === "n/s" ? box(`<span class="size-5 rounded-full border-2 border-dashed border-gray-300"></span>`) : box(`<span class="size-1.5 rounded-full bg-gray-300"></span>`);
 
   // header row of the case: servers that never ran this case fold into one column
   const head = `<div class="flex h-12 items-end gap-3 border-b border-gray-200 px-3 pb-2 text-[12px] font-medium text-gray-500" data-widget-id="${d.id}.test.head">
