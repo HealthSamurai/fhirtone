@@ -91,3 +91,9 @@ test('is.unordered: exactly these items in any order, each pattern its own item'
   expect(match(rows, is.unordered([{ id: 'a' }, { id: 'c' }]))).toHaveLength(1);
   expect(match('ab', is.unordered(['a', 'b']))).toHaveLength(1);
 });
+
+test('is.all matches every pattern: an exact length and an ordered prefix together', () => {
+  const entry = [{ id: 'a' }, { id: 'b' }];
+  expect(match(entry, is.all(is.length(2), [{ id: 'a' }, { id: 'b' }]))).toEqual([]);
+  expect(match([...entry, { id: 'c' }], is.all(is.length(2), [{ id: 'a' }, { id: 'b' }])).length).toBe(1);
+});

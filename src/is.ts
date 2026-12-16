@@ -65,6 +65,10 @@ export const is = {
   oneOf: (...ps: unknown[]) => comb(`oneOf(${ps.map(label).join(", ")})`, (a, path, out) => {
     if (!ps.some(p => !match(a, p).length)) out.push({ path: path || "(root)", expected: `is.oneOf(${ps.map(label).join(", ")})`, actual: a });
   }),
+  /** Matches every one of the patterns: entry: is.all(is.length(3), [{ resource: { id: "a" } }, …]). */
+  all: (...ps: unknown[]) => comb(`all(${ps.map(label).join(", ")})`, (a, path, out) => {
+    for (const p of ps) match(a, p, path, out);
+  }),
   /** Does not match: gender: is.not("unknown"). */
   not: (p: unknown) => comb(`not(${label(p)})`, (a, path, out) => {
     if (!match(a, p).length) out.push({ path: path || "(root)", expected: `is.not(${label(p)})`, actual: a });
