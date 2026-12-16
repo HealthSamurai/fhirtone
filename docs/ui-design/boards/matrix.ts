@@ -21,13 +21,13 @@ export default async function (ctx: Context, d: types.wireframer.Scope): Promise
   const open = "fhir-transaction";   // the expanded suite in this mock
   const mark: Record<string, string> = { p: `<span class="text-lg font-bold text-success">✓</span>`, f: `<span class="text-lg font-bold text-error">✗</span>`, u: `<span class="text-subtle">–</span>`, e: `<span class="font-bold text-error">!</span>` };
   const caseRows = (su: any) => (D.cases[su.id] ?? []).map((t: any) => `<tr class="border-t border-base-200 bg-base-100 text-sm" data-widget-id="matrix.case.${t.id}">
-    <td class="py-0 pl-[34px] pr-3"><div class="py-2"><span class="mr-1.5 font-mono text-xs text-subtle">${t.section}</span>${t.title}</div></td>
+    <td class="py-0 pl-[40px] pr-3"><div class="py-2"><span class="mr-1.5 font-mono text-xs text-subtle">${t.section}</span>${t.title}</div></td>
     ${D.servers.map((s: any) => `<td class="text-center">${mark[t.st[s.id]] ?? "—"}</td>`).join("")}</tr>`).join("");
   const suiteRow = (su: any) => { const o = su.id === open;
     return `<tr class="border-t border-base-300" data-widget-id="matrix.row.${su.id}">
-    <td class="py-2 pl-6 pr-3"><div class="flex items-start gap-2"><div class="min-w-0 flex-1"><div class="flex items-baseline gap-1.5"><span class="font-semibold">${su.title}</span><span class="text-xs text-subtle">v${su.version}</span></div>
+    <td class="py-2 pl-3 pr-3"><div class="flex items-start gap-2"><button class="mt-0.5 grid size-5 shrink-0 place-items-center text-subtle" title="${o ? "Collapse" : "Expand"} tests" data-widget-id="matrix.toggle.${su.id}"><svg class="size-4 transition ${o ? "" : "-rotate-90"}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button><div class="min-w-0 flex-1"><div class="flex items-baseline gap-1.5"><span class="font-semibold">${su.title}</span><span class="text-xs text-subtle">v${su.version}</span></div>
       <div class="text-xs text-subtle">${su.about}</div>
-      <div class="text-[11px] text-subtle">${su.tests} test${su.tests === 1 ? "" : "s"} · ${su.asserts} assert${su.asserts === 1 ? "" : "s"} · ${su.ran}</div></div><button class="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md border border-base-300 text-subtle ${o ? "bg-base-200" : ""}" title="${o ? "Collapse" : "Expand"} tests" data-widget-id="matrix.toggle.${su.id}"><svg class="size-4 transition ${o ? "rotate-180" : ""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button></div></td>
+      <div class="text-[11px] text-subtle">${su.tests} test${su.tests === 1 ? "" : "s"} · ${su.asserts} assert${su.asserts === 1 ? "" : "s"} · ${su.ran}</div></div></div></td>
     ${D.servers.map((s: any) => cell(su, s)).join("")}</tr>${o ? caseRows(su) : ""}`; };
   const rows = D.groups.map((g: any) => `<tr class="border-t border-base-300 bg-base-200/60" data-widget-id="matrix.group.${g.id}"><td colspan="${n}" class="px-3 py-2.5 text-base font-semibold">${g.title} <span class="text-sm font-normal text-subtle">· ${g.spec}</span></td></tr>`
     + D.suites.filter((su: any) => su.group === g.id).map(suiteRow).join("")).join("");
