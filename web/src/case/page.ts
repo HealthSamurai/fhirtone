@@ -53,5 +53,13 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
         meta,
         actions: kit.button({ label: "Expand all", variant: "ghost", attrs: `onclick="document.querySelectorAll('details.kit-disclosure').forEach(d=>d.open=true)"` }),
     });
-    return `${header}<div>${head}${rows || kit.empty({ title: "No tests in the last run" })}</div>`;
+    // The suite's helpers (suite.ts, defineFns) the tests call as ctx.fns.<name>: each opens its code in a popover.
+    const fns = await ctx.fns.ft.suiteFns({ suite: su.id });
+    const helpers = fns.length ? `<div class="flex flex-wrap items-center gap-1.5 border-b border-hairline px-2 py-2"><span class="mr-1 text-[11px] font-medium text-ink-subtle">Helpers</span>${(await Promise.all(fns.map(async h => {
+        const id = `fn-${h.name.replace(/[^\w-]/g, "_")}`;
+        const close = `<button type="button" popovertarget="${id}" popovertargetaction="hide" class="text-ink-subtle hover:text-ink" aria-label="Close">✕</button>`;
+        return `<button type="button" popovertarget="${id}" class="inline-flex h-5 items-center rounded bg-accent/10 px-1.5 font-mono text-[11px] font-medium text-accent hover:bg-accent/15" title="${esc(h.doc || "Show the helper")}">${esc(h.name)}</button>`
+            + `<div popover id="${id}" class="kit-popover">${await kit.code({ code: h.code, from: h.from, file: h.file, links: close })}</div>`;
+    }))).join("")}</div>` : "";
+    return `${header}${helpers}<div>${head}${rows || kit.empty({ title: "No tests in the last run" })}</div>`;
 }
