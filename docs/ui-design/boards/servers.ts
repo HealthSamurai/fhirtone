@@ -12,7 +12,7 @@ export default async function (ctx: Context, d: types.wireframer.Scope): Promise
       <div class="flex items-start justify-between"><div><div class="text-xs text-subtle">#${i + 1}</div><div class="text-base font-semibold">${s.title}</div><div class="text-xs text-subtle">${s.version}</div></div>
       <div class="text-right"><div class="text-2xl font-semibold ${s.r >= 90 ? "text-success" : s.r >= 75 ? "text-amber-600" : "text-error"}">${s.r}%</div><div class="text-xs text-subtle">${s.t.pass} pass · ${s.t.fail} fail · ${s.t.uns} n/s</div></div></div>
       <div class="mt-3 space-y-2">${bars}</div>
-      <ul class="mt-3 space-y-1 border-t border-base-300 pt-3 text-xs text-error">${top}</ul>
+      <ul class="mt-3 list-none space-y-1 border-t border-base-300 pt-3 text-xs text-error">${top}</ul>
       <div class="mt-3 flex gap-2">${ui.button({ label: "Open server", size: "sm" as any, href: "#" })}${ui.button({ label: "Re-run", size: "sm" as any, tone: "ghost", href: "#" })}</div></div>`;
   };
   const filters = ui.toolbar({ left: ui.segmented({ items: [{ label: "All suites", value: "all" }, { label: "FHIR core", value: "core" }, { label: "SQL on FHIR", value: "sof" }], value: "core" }), right: `<span class="text-xs text-subtle">Rate = pass / (pass + fail); unsupported excluded</span>` });
