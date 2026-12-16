@@ -2,7 +2,7 @@
 export default async function (ctx: Context, d: types.wireframer.Scope): Promise<string> {
   const ui = ctx.fns.procs.ui;
   const D = d.parts.data({}) as any;
-  const tone = (r: number | null) => r === null ? "border border-base-200 text-subtle" : r >= 95 ? "bg-success/15 text-success" : r >= 70 ? "bg-amber-100 text-amber-700" : "bg-error/15 text-error";
+  const tone = (r: number | null) => r === null ? "text-subtle" : r >= 95 ? "bg-success/15 text-success" : r >= 70 ? "bg-amber-100 text-amber-700" : "bg-error/15 text-error";
   // Arrow vs the previous run of the same suite × server: ▲ better, ▼ worse, nothing on the first run.
   const trend = (c: any, p: any) => {
     if (!c || !p) return "";
@@ -31,7 +31,7 @@ export default async function (ctx: Context, d: types.wireframer.Scope): Promise
     ${D.servers.map((s: any) => cell(su, s)).join("")}</tr>${o ? caseRows(su) : ""}`; };
   const rows = D.groups.map((g: any) => `<tr class="border-t border-base-300" data-widget-id="matrix.group.${g.id}"><td colspan="${n}" class="px-3 py-2.5 text-base font-semibold">${g.title} <span class="text-sm font-normal text-subtle">· ${g.spec}</span></td></tr>`
     + D.suites.filter((su: any) => su.group === g.id).map(suiteRow).join("")).join("");
-  const matrix = `<div class="overflow-hidden rounded-xl border border-base-300 bg-white"><table class="w-full table-fixed text-sm" data-widget-id="matrix.table"><colgroup><col class="w-[26rem]">${D.servers.map(() => "<col>").join("")}</colgroup><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
+  const matrix = `<div class="border-y border-base-300 bg-white"><table class="w-full table-fixed text-sm" data-widget-id="matrix.table"><colgroup><col class="w-[26rem]">${D.servers.map(() => "<col>").join("")}</colgroup><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
   const legend = `<div class="flex items-center gap-4 text-xs text-subtle" data-widget-id="matrix.legend"><span><span class="inline-block size-3 rounded bg-success/20 align-middle"></span> ≥95%</span><span><span class="inline-block size-3 rounded bg-amber-200 align-middle"></span> 70–94%</span><span><span class="inline-block size-3 rounded bg-error/30 align-middle"></span> &lt;70%</span><span><b class="text-success">▲</b>/<b class="text-error">▼</b> pts vs previous run</span><span>n/s, – — not applicable (unsupported)</span><span class="ml-auto">Click a cell → failing tests with HTTP evidence</span></div>`;
   return d.parts.shell({ caption: "A · Matrix first", title: `Last run · ${D.lastRun}`, lead: D.lastRunInfo.replace("6 suites", "3 groups · 6 suites"), body: matrix + legend });
 }
