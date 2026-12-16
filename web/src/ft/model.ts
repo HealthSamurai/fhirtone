@@ -3,8 +3,12 @@ import type { CellRecord, Counts } from "../../../src/store";
 export type ServerCol = { id: string; title: string; version: string };
 export type CaseRow = { id: string; title: string; tests: number };
 export type SuiteRow = { id: string; title: string; about: string; version?: string; tests: number; ran: string; runId: string; spec?: { canonical: string; version: string }; specLabel: string; cases: CaseRow[] };
+/** A group of the matrix: FHIR Core, one per other spec, fhirtone's own checks last. */
+export type GroupRow = { id: string; title: string; spec: string; suites: string[] };
 export type Model = {
     servers: ServerCol[];
+    /** Groups in display order; each lists its suite ids in the order of `suites`. */
+    groups: GroupRow[];
     /** Suite packages, FHIR Core first and fhirtone's own checks last. */
     suites: SuiteRow[];
     latest: Record<string, Record<string, CellRecord>>;   // suite → server → newest cell
@@ -73,5 +77,21 @@ export default async function (ctx: Context, _session: Session | null, _opts: {}
     const score = (sv: string, core: boolean) => suites.reduce((n, s) => n + (core && !isCore(s.spec) ? 0 : sum(latest[s.id]?.[sv]?.counts).pass), 0);
     ids.sort((a, b) => score(b, true) - score(a, true) || score(b, false) - score(a, false) || a.localeCompare(b));
     const servers = ids.map(id => serverCol(id, serverTitles[id], all.find(c => c.server === id)!));
-    return { servers, suites, latest, prev, lastAt: lastAt ? fmt(lastAt) : null, results, fhirtone };
+    // Groups: FHIR Core by its canonical, one group per other spec (title without its version token), fhirtone's own checks last.
+    const groups: GroupRow[] = [];
+    for (const su of suites) {
+        const id = !su.spec ? "fhirtone" : isCore(su.spec) ? `core:${su.spec.canonical}` : su.spec.canonical;
+        let g = groups.find(x => x.id === id);
+        if (!g) {
+            const token = /\s+((?:v|R)\d+)$/.exec(su.title)?.[1];
+            g = !su.spec ? { id, title: "fhirtone checks", spec: "", suites: [] }
+                : isCore(su.spec) ? { id, title: "FHIR Core", spec: `${su.spec.canonical.split("/").pop()} ${su.spec.version}`, suites: [] }
+                : { id, title: token ? su.title.slice(0, -token.length).trim() : su.title, spec: [token, su.spec.version].filter(Boolean).join(" "), suites: [] };
+            groups.push(g);
+        }
+        g.suites.push(su.id);
+    }
+    const own = groups.find(g => g.id === "fhirtone");
+    if (own) own.spec = own.suites.join(", ");
+    return { servers, groups, suites, latest, prev, lastAt: lastAt ? fmt(lastAt) : null, results, fhirtone };
 }

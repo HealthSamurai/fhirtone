@@ -41,3 +41,8 @@ details.kit-disclosure[open] > summary .kit-chevron { transform: rotate(90deg); 
 .kit-fmt label:hover { color: var(--color-ink); }
 .kit-fmt label:has(input:checked) { background: var(--color-surface-2); color: var(--color-ink); }
 .kit-fmt input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+/* An HTTP body inside the evidence: wraps instead of scrolling sideways, never a box of its own */
+.kit-wrap pre.shiki { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: visible; padding: 0; }
+/* The matrix: a row's chevron turns when its part is open */
+.ft-chev { transition: transform 150ms; }
+.ft-closed .ft-chev { transform: rotate(-90deg); }

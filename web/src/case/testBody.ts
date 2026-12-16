@@ -1,8 +1,18 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { reportJson } from "../../../src/ui/privacy";
+
+type Exchange = { method: string; url: string; status?: number; error?: string; ms?: number; note?: string; step?: number; reqHeaders?: Record<string, string>; resHeaders?: Record<string, string>; reqBody?: string; resBody?: string };
+type Step = { name: string; args: string; result?: string; error?: string; ms: number };
+type Outcome = { status: string; reason?: string; message?: string; ms?: number; exchanges?: Exchange[]; steps?: Step[] };
+
 /**
- * The body of one test row on the case page: the test's metadata (id, spec, features, fixtures that open their code
- * in a popup, read-only, tags, order, scalar values of its `data`), the objects and arrays of its `data` as an accordion (YAML or JSON),
- * the highlighted body of its test function, and only the
- * servers where it failed, each with its message and a link to the HTTP evidence (the row already marks the rest).
+ * The opened test, shared by the matrix (a test row opens in place) and the case page: the spec block (suite › page
+ * › section › anchor, the spec's own words from TestDef.quote, "open in spec ↗"), one line of metadata chips
+ * (features, fixtures and the suite helpers it calls, each opening its code in a popover, read-only; the full id on
+ * the right), the body of its test function (keys of its data open their values), and the evidence: an accordion
+ * per server (the failing one open) → per step (ctx.fns call, fixture, or direct calls) → per HTTP exchange that
+ * opens to request and response headers and bodies. One page scroll, no tabs.
  * @param opts.suite Suite id.
  * @param opts.test Test id.
  */
@@ -16,52 +26,61 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
     const t = run?.plan[su.id]?.find(p => p.id === opts.test);
     if (!t) return kit.empty({ title: "This test is not in the latest run" });
     const name = t.id.slice(t.id.indexOf("/") + 1);
-    const [src, def, res] = await Promise.all([
+    const [src, def] = await Promise.all([
         ctx.fns.ft.testSource({ suite: su.id, file: t.file, line: t.line, name }),
         ctx.fns.ft.testDef({ suite: su.id, file: t.file, name }),
-        ctx.fns.ft.statuses({ model: M, suite: su.id }),
     ]);
-    const label = (text: string) => `<div class="mb-1 text-[11px] font-medium text-ink-subtle">${text}</div>`;
-    const chips = (xs: string[]) => `<span class="flex flex-wrap gap-1">${xs.map(x => kit.chip({ text: x, mono: true })).join("")}</span>`;
-    // The test's data: scalars go into the props, objects and arrays into an accordion (kit.data), in key order.
     const data = Object.entries(def?.data ?? {});
-    const short = (v: unknown) => v === null || typeof v !== "object";
-    const inline = (v: unknown) => typeof v === "string" ? esc(v) : `<span class="font-mono text-[12px]">${esc(JSON.stringify(v))}</span>`;
-
-    // A fixture opens its code in a native popover: no script, closes on a click outside or Esc.
     const uid = t.id.replace(/[^\w-]/g, "_");
+    const closeBtn = (id: string) => `<button type="button" popovertarget="${id}" popovertargetaction="hide" class="text-ink-subtle hover:text-ink" aria-label="Close">✕</button>`;
+    const chip = (text: string) => `<span class="inline-flex h-6 shrink-0 items-center rounded bg-surface-2 px-2 font-mono text-[12px] text-ink-muted">${esc(text)}</span>`;
+    const linkChip = (id: string, text: string, title: string) => `<button type="button" popovertarget="${id}" class="inline-flex h-6 shrink-0 items-center rounded bg-accent/10 px-2 font-mono text-[12px] text-accent underline decoration-dotted underline-offset-2 hover:bg-accent/15" title="${esc(title)}">${esc(text)}</button>`;
+
+    // ① The spec: suite › page (the case title before its colon) › section (the "// ---- name" comment above the test) › anchor.
+    const caseTitle = su.cases.find(k => k.id === t.case || t.id.startsWith(k.id + "/"))?.title ?? "";
+    const page = caseTitle.split(":")[0]!.trim();
+    const section = sectionOf(await ctx.fns.ft.suiteDir({ suite: su.id }), t.file, t.line);
+    const trail = [`${su.title}${page ? " · " + page : ""}`, section, t.anchors.join(" ")].filter(Boolean)
+        .map((x, i, a) => `<span class="${i === a.length - 1 && t.anchors.length ? "font-mono" : i === 0 ? "font-medium" : ""}">${esc(x)}</span>`).join(`<span class="text-ink-faint">›</span>`);
+    const quotes = def?.quote.length ? def.quote : t.quote ?? [];
+    const quoteHtml = quotes.map(q => {
+        let href = t.spec;
+        if (q.spec) { try { href = new URL(q.spec, t.spec).href; } catch { href = q.spec; } }
+        const own = href && href !== t.spec ? ` <a class="whitespace-nowrap text-[12px] text-accent hover:underline" href="${esc(href)}" target="_blank" rel="noopener">${esc(href.includes("#") ? href.slice(href.indexOf("#") + 1) : "spec")} ↗</a>` : "";
+        return `<p class="mt-1 text-[14px] leading-6 text-ink">“${esc(q.text)}”${own}</p>`;
+    }).join("");
+    const spec = trail || quotes.length ? `<div data-part="spec">
+    <div class="flex flex-wrap items-center gap-2 text-[12px] text-ink-subtle">${trail}${t.spec ? `<a class="ml-auto text-accent underline underline-offset-2" href="${esc(t.spec)}" target="_blank" rel="noopener">open in spec ↗</a>` : ""}</div>
+    ${quoteHtml}</div>` : "";
+
+    // ② One line of metadata: features, fixtures and helpers (their code in a popover), read-only, the full id on the right.
     const fixtures = await Promise.all((def?.fixtures ?? []).map(async f => {
         const fx = await ctx.fns.ft.fixtureSource({ suite: su.id, file: t.file, name: f });
-        if (!fx) return kit.chip({ text: f, mono: true });
+        if (!fx) return chip(f);
         const id = `fx-${uid}-${f.replace(/[^\w-]/g, "_")}`;
-        const close = `<button type="button" popovertarget="${id}" popovertargetaction="hide" class="text-ink-subtle hover:text-ink" aria-label="Close">✕</button>`;
-        return `<button type="button" popovertarget="${id}" class="inline-flex h-5 items-center rounded bg-accent/10 px-1.5 font-mono text-[11px] font-medium text-accent hover:bg-accent/15" title="Show the fixture">${esc(f)}</button>`
-            + `<div popover id="${id}" class="kit-popover">${await kit.code({ code: fx.code, from: fx.from, file: t.file, links: close })}</div>`;
+        return linkChip(id, f, "Show the fixture") + `<div popover id="${id}" class="kit-popover">${await kit.code({ code: fx.code, from: fx.from, file: t.file, links: closeBtn(id) })}</div>`;
     }));
-    // The suite helpers the test calls (ctx.fns.<name>) open their source the same way.
     const used = new Set([...(src?.code ?? "").matchAll(/ctx\.fns\.(\w+)/g)].map(m => m[1]!));
     const helpers = await Promise.all((await ctx.fns.ft.suiteFns({ suite: su.id })).filter(h => used.has(h.name)).map(async h => {
         const id = `fn-${uid}-${h.name}`;
-        const close = `<button type="button" popovertarget="${id}" popovertargetaction="hide" class="text-ink-subtle hover:text-ink" aria-label="Close">✕</button>`;
-        return `<button type="button" popovertarget="${id}" class="inline-flex h-5 items-center rounded bg-accent/10 px-1.5 font-mono text-[11px] font-medium text-accent hover:bg-accent/15" title="${esc(h.doc || "Show the helper")}">${esc(h.name)}</button>`
-            + `<div popover id="${id}" class="kit-popover">${await kit.code({ code: h.code, from: h.from, file: h.file, links: close })}</div>`;
+        return linkChip(id, h.name, h.doc || "Show the helper") + `<div popover id="${id}" class="kit-popover">${await kit.code({ code: h.code, from: h.from, file: h.file, links: closeBtn(id) })}</div>`;
     }));
-    const props = kit.props({ items: [
-        { label: "Id", value: `<span class="font-mono text-[12px] text-ink-muted">${esc(`${su.id}#${t.id}`)}</span>` },
-        ...(t.spec ? [{ label: "Spec", value: `<a class="text-accent hover:underline" href="${esc(t.spec)}" target="_blank" rel="noopener">${esc(t.anchors?.length ? t.anchors.join(" ") : t.spec)} ↗</a>` }] : []),
-        ...(def?.features.length ? [{ label: "Features", value: chips(def.features) }] : []),
-        ...(fixtures.length ? [{ label: "Fixtures", value: `<span class="flex flex-wrap gap-1">${fixtures.join("")}</span>` }] : []),
-        ...(helpers.length ? [{ label: "Helpers", value: `<span class="flex flex-wrap gap-1">${helpers.join("")}</span>` }] : []),
-        ...(def?.readOnly ? [{ label: "Read-only", value: "yes" }] : []),
-        ...(def?.tags.length ? [{ label: "Tags", value: chips(def.tags) }] : []),
-        ...(def?.after.length ? [{ label: "Runs after", value: chips(def.after) }] : []),
-        ...(def?.timeoutMs ? [{ label: "Timeout", value: `${def.timeoutMs / 1000} s` }] : []),
-        ...data.filter(([, v]) => short(v)).map(([k, v]) => ({ label: k, value: inline(v) })),
-    ] });
-    // The spec's own words for the rule, under the link to it.
-    const quote = def?.quote.length ? await kit.quotes({ quotes: def.quote, spec: t.spec }) : "";
-    const large = data.filter(([, v]) => !short(v));
-    const blocks = large.length ? `<div class="mt-3">${await kit.data({ entries: large, id: uid })}</div>` : "";
+    const label = (s: string) => `<span class="text-ink-subtle">${s}</span>`;
+    const scalars = data.filter(([, v]) => v === null || typeof v !== "object");
+    const meta = `<div class="flex flex-wrap items-center gap-2 text-[12px]" data-part="meta">
+    ${(def?.features ?? []).map(chip).join("")}
+    ${fixtures.length ? label("fixture") + fixtures.join("") : ""}
+    ${helpers.length ? label("helpers") + helpers.join("") : ""}
+    ${def?.readOnly ? `<span class="inline-flex h-6 items-center rounded bg-pass/10 px-2 font-mono text-[12px] text-pass">read-only</span>` : ""}
+    ${(def?.tags ?? []).map(x => chip("#" + x)).join("")}
+    ${def?.after.length ? label("after") + def.after.map(chip).join("") : ""}
+    ${def?.timeoutMs ? label(`timeout ${def.timeoutMs / 1000} s`) : ""}
+    ${scalars.map(([k, v]) => label(`${esc(k)} <span class="font-mono text-ink-muted">${esc(typeof v === "string" ? v : JSON.stringify(v))}</span>`)).join("")}
+    <span class="ml-auto font-mono text-[12px] text-ink-faint">${esc(`${su.id}#${t.id}`)}</span></div>`;
+
+    // ③ The test code; a key of its data, where the code reads it, opens its value in a popover.
+    const large = data.filter(([, v]) => v !== null && typeof v === "object");
+    const blocks = large.length ? await kit.data({ entries: large, id: uid }) : "";
     // A key of the test's data, where the code reads it (a line with test.data / ctx.data), opens its value in a popover.
     const dataPops: string[] = [];
     const linkData = async (html: string) => {
@@ -88,15 +107,99 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
     const code = src ? await linkData(await kit.code({ code: src.code, from: src.from, file: t.file })) + dataPops.join("")
         : `<div class="text-[12px] text-ink-subtle">Source not found in <span class="font-mono">${esc(t.file)}</span></div>`;
 
-    const ran = M.servers.filter(s => M.latest[su.id]?.[s.id]);
-    const failed = ran.flatMap(s => {
-        const r = res[t.id]?.[s.id];
-        return r && (r.status === "fail" || r.status === "error") ? [{ s, r }] : [];
-    });
-    const failures = failed.map(({ s, r }) => {
+    // ④ Evidence: every server that ran the suite, failed first; inside, the calls grouped by step.
+    const { store } = await ctx.fns.ft.store({});
+    const outcomes = await Promise.all(M.servers.map(async s => {
+        const c = M.latest[su.id]?.[s.id];
+        const r = c ? (await store.results(c.runId, su.id, s.id)).find(x => x.test === t.id) : undefined;
+        return { s, r: r ? JSON.parse(reportJson(r)) as Outcome : undefined };
+    }));
+    const kind = (r?: Outcome) => !r ? "none" : r.status === "fail" || r.status === "error" ? "fail" : r.status === "pass" ? "pass" : "na";
+    const order: Record<string, number> = { fail: 0, pass: 1, na: 2, none: 3 };
+    outcomes.sort((a, b) => order[kind(a.r)]! - order[kind(b.r)]!);
+    const count = (k: string) => outcomes.filter(o => kind(o.r) === k).length;
+    const counts = [`${count("fail")} failed`, `${count("pass")} passed`, `${count("na")} n/s`, `${count("none")} not run`].join(" · ");
+    const calls = (n: number) => `${n} call${n === 1 ? "" : "s"}`;
+    const chevron = `<svg class="kit-chevron size-3.5 shrink-0 text-ink-faint transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>`;
+    const box = (inner: string) => `<span class="grid size-5 shrink-0 place-items-center">${inner}</span>`;
+    const mark = (r?: Outcome) => box(kit.status({ status: r?.status }));
+
+    const server = async (s: (typeof M.servers)[number], r: Outcome | undefined, open: boolean) => {
+        const xs = r?.exchanges ?? [], steps = r?.steps ?? [];
+        const ms = r?.ms ?? xs.reduce((n, x) => n + (x.ms ?? 0), 0);
+        const why = !r ? "not run" : r.reason ?? (r.status === "pass" ? "" : r.status === "unsupported" ? "not supported" : r.status);
+        const summary = `${chevron}${mark(r)}<span class="shrink-0 font-medium text-ink">${esc(s.title)}</span><span class="min-w-0 flex-1 truncate text-ink-subtle" title="${esc(why)}">${esc(why)}</span>${r ? `<span class="shrink-0 text-[12px] tabular-nums text-ink-subtle">${calls(xs.length)} · ${ms} ms</span>` : ""}`;
+        if (!r) return `<div class="flex min-h-10 items-center gap-2.5 border-t border-hairline first:border-t-0">${summary.replace(chevron, `<span class="size-3.5 shrink-0"></span>`)}</div>`;
+        // Groups: the fixtures (exchanges with a note), each ctx.fns step in order, then the calls the test made itself.
+        const groups: { name: string; xs: Exchange[]; ms: number; bad: boolean; mono: boolean }[] = [];
+        for (const x of xs) if (x.step === undefined && x.note) {
+            let g = groups.find(y => y.name === x.note);
+            if (!g) groups.push(g = { name: x.note, xs: [], ms: 0, bad: false, mono: true });
+            g.xs.push(x); g.ms += x.ms ?? 0;
+        }
+        steps.forEach((st, i) => {
+            const mine = xs.filter(x => x.step === i);
+            const args = st.args.replace(/^\[|\]$/g, "");
+            const short = args.length > 60 ? args.slice(0, 60).replace(/[{[][^]*$/, "{…}") : args;
+            groups.push({ name: `ctx.fns.${st.name}(${short})`, xs: mine, ms: st.ms, bad: !!st.error, mono: true });
+        });
+        const direct = xs.filter(x => x.step === undefined && !x.note);
+        if (direct.length) groups.push({ name: "direct calls", xs: direct, ms: direct.reduce((n, x) => n + (x.ms ?? 0), 0), bad: false, mono: false });
+        const failed = kind(r) === "fail";
+        // A failing server opens its failing step: one that threw or got an error status, else the last step with calls.
+        const badAt = groups.findIndex(g => g.bad);
+        const lastWithCalls = groups.map(g => g.xs.length > 0).lastIndexOf(true);
+        const pickOpen = !failed ? -1 : badAt >= 0 ? badAt : lastWithCalls;
+        const isBad = (x: Exchange) => !!x.error || (x.status ?? 0) >= 400;
+        const exchange = async (x: Exchange, open: boolean) => {
+            let path = x.url; try { const u = new URL(x.url); path = u.pathname + u.search; } catch {}
+            const bad = !!x.error || (x.status ?? 0) >= 400;
+            const pretty = (b: string) => { try { return JSON.stringify(JSON.parse(b), null, 2); } catch { return b; } };
+            const isJson = (b: string) => { try { JSON.parse(b); return true; } catch { return false; } };
+            const part = async (title: string, h?: Record<string, string>, b?: string) => {
+                const head = Object.entries(h ?? {}).map(([k, v]) => `${k}: ${v}`).join("\n");
+                if (!head && !b) return "";
+                return `<div class="min-w-0"><div class="mb-1 text-[11px] font-medium text-ink-subtle">${title}</div>${head ? `<pre class="whitespace-pre-wrap break-all font-mono text-[11.5px] leading-[17px] text-ink-muted">${esc(head)}</pre>` : ""}${b ? `<div class="kit-code kit-body kit-wrap mt-1">${await kit.highlight({ code: pretty(b), lang: isJson(b) ? "json" : "text" })}</div>` : ""}</div>`;
+            };
+            const body = `${await part("Request", x.reqHeaders, x.reqBody)}${await part("Response", x.resHeaders, x.resBody)}${x.error ? `<div class="font-mono text-[12px] text-fail">${esc(x.error)}</div>` : ""}`;
+            return `<details class="kit-disclosure border-t border-hairline first:border-t-0"${open ? " open" : ""}>
+<summary class="flex h-8 cursor-pointer select-none items-center gap-2.5 font-mono text-[12px] hover:bg-surface-1">${chevron}<span class="w-12 shrink-0 font-semibold text-ink-muted">${esc(x.method)}</span><span class="min-w-0 flex-1 truncate text-ink" title="${esc(x.url)}">${esc(path)}</span><span class="shrink-0 ${bad ? "text-fail" : "text-pass"}">${esc(x.status ?? x.error ?? "?")}</span><span class="w-14 shrink-0 text-right tabular-nums text-ink-faint">${x.ms != null ? x.ms + " ms" : ""}</span></summary>
+<div class="space-y-3 pb-3 pl-6 pt-1">${body || `<div class="text-[12px] text-ink-faint">No headers or bodies recorded</div>`}</div></details>`;
+        };
+        const group = async (g: (typeof groups)[number], gi: number) => {
+            // In the open step the first failing exchange opens, else its last one (usually the checked answer).
+            const firstBad = g.xs.findIndex(isBad);
+            const openX = gi !== pickOpen ? -1 : firstBad >= 0 ? firstBad : g.xs.length - 1;
+            const rows = (await Promise.all(g.xs.map((x, i) => exchange(x, i === openX)))).join("");
+            return `<details class="kit-disclosure border-t border-hairline"${gi === pickOpen ? " open" : ""}>
+<summary class="flex h-8 cursor-pointer select-none items-center gap-2.5 hover:bg-surface-1">${chevron}<span class="min-w-0 flex-1 truncate ${g.mono ? "font-mono text-[12px] font-semibold" : "text-[12px] text-ink-muted"} ${g.bad ? "text-fail" : "text-ink"}" title="${esc(g.name)}">${esc(g.name)}</span><span class="shrink-0 font-mono text-[12px] text-ink-subtle">${calls(g.xs.length)} · ${g.ms} ms</span></summary>
+<div class="pb-2 pl-6">${rows || `<div class="py-1 text-[12px] text-ink-faint">no HTTP calls</div>`}</div></details>`;
+        };
         const msg = r.message?.split(/\n\s+at /)[0]?.trim();
-        const evidence = `<a class="ml-auto shrink-0 text-[12px] text-ink-subtle hover:text-accent" href="/cell/${encodeURIComponent(su.id)}/${encodeURIComponent(s.id)}#${encodeURIComponent(t.id)}">Evidence →</a>`;
-        return `<div class="py-1"><div class="flex min-h-6 items-center gap-2.5">${kit.status({ status: r.status })}<span class="shrink-0 text-ink">${esc(s.title)}</span><span class="min-w-0 flex-1 truncate text-[12px] text-ink-subtle">${esc(r.reason ?? "")}</span>${evidence}</div>${msg && msg !== r.reason ? `<pre class="ml-6 mt-1 overflow-auto whitespace-pre-wrap rounded-md bg-fail/5 px-2.5 py-1.5 text-[11.5px] leading-[17px] text-fail">${esc(msg)}</pre>` : ""}</div>`;
-    }).join("");
-    return `${props}${quote}${blocks}<div class="mt-3">${code}</div>${failures ? `<div class="mt-3">${label(`Failed on ${failed.length} of ${ran.length} servers`)}${failures}</div>` : ""}`;
+        const message = msg && msg !== r.reason ? `<pre class="mb-2 whitespace-pre-wrap font-mono text-[12px] leading-[18px] text-fail">${esc(msg)}</pre>` : "";
+        const inner = (await Promise.all(groups.map(group))).join("") || `<div class="py-1 text-[12px] text-ink-faint">no HTTP calls recorded</div>`;
+        return `<details class="kit-disclosure border-t border-hairline first:border-t-0"${open ? " open" : ""} data-server="${esc(s.id)}">
+<summary class="flex min-h-10 cursor-pointer select-none items-center gap-2.5 hover:bg-surface-1">${summary}</summary>
+<div class="pb-3 pl-6">${message}${inner}</div></details>`;
+    };
+    const firstFail = outcomes.findIndex(o => kind(o.r) === "fail");
+    const servers = (await Promise.all(outcomes.map((o, i) => server(o.s, o.r, i === firstFail)))).join("");
+    const evidence = `<details open class="kit-disclosure" data-part="evidence">
+<summary class="flex h-9 cursor-pointer select-none items-center gap-2.5 border-b border-hairline text-[12px]">${chevron}<span class="font-semibold text-ink">Evidence</span><span class="text-ink-subtle">${counts}</span><span class="ml-auto text-ink-subtle">last run · ${esc(su.ran)}</span></summary>
+<div class="pl-0">${servers}</div></details>`;
+
+    return `<div class="space-y-5 py-4" data-test-detail="${esc(t.id)}">${spec}${meta}${blocks}<div>${code}</div>${evidence}</div>`;
+}
+
+/** The section of a test: the nearest `// ---- name` comment above its line in the case file. */
+function sectionOf(dir: string | null, file: string, line?: number): string {
+    if (!dir || !line) return "";
+    let text: string;
+    try { text = readFileSync(join(dir, file), "utf8"); } catch { return ""; }
+    const lines = text.split("\n").slice(0, line);
+    for (let i = lines.length - 1; i >= 0; i--) {
+        const m = /^\s*\/\/\s*-{6,}\s*(.+?)\s*$/.exec(lines[i]!);
+        if (m) return m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+    }
+    return "";
 }
