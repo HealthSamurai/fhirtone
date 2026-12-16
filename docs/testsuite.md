@@ -36,7 +36,7 @@ export default suite.defineCase({
 |---|---|
 | `title`, `tests` | Required display name and map of stable test ids to definitions. Default order is key order. |
 | `spec` | Optional spec page or anchor, relative to `fhirtone.spec.canonical` in `package.json`, or a full URL. Set the suite version in `package.json`, not here. |
-| `quote` | Optional: what the spec page says the case covers, in its own words. Shown on the case page. |
+| `quote` | Optional: what the spec page says the case covers, in its own words. Shown under the case row on the results page. |
 | `fixtures`, `cleanup` | Named, lazy server-side setup; normally clean up tracked writes at case end (see below). |
 | `data` | Plain inputs and expected values. Not sent to the server. |
 | `config.json` | Default `true`: `ctx.server.fetch` exposes parsed JSON (or `null`) as `r.body`; `text()` and `json()` remain available. Set `false` for a normal response stream. |

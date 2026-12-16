@@ -135,6 +135,12 @@ HTML string. Tokens and the few component rules Tailwind cannot express live in 
 - Lazy content (code, evidence) loads on first open: `<details hx-get=… hx-trigger="toggle once" hx-target="find
   [data-body]">`.
 - State worth sharing lives in the URL (`?open=…`, `#test-id`), not in the browser.
+- The results page is the only page for suites, cases and tests (no separate case or cell pages; old `/case/…` and
+  `/cell/…` URLs answer 302 to it). It renders only the rows open in the URL (`?open=<suite>&cases=<case>&test=<id>`);
+  a closed row has no body in the HTML. Opening one hx-gets the suite's tbody (`GET /matrix/:suite?…`), which answers
+  with `HX-Push-Url` set to the matching home URL, so the link works and Back restores it.
+- A group with exactly one suite has no group row: the suite row takes its place in group styling.
+- One page scroll: no inner scroll boxes (popovers excepted).
 
 ## Do / don't
 

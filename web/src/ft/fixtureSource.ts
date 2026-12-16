@@ -4,7 +4,7 @@ import ts from "typescript";
 
 /**
  * Source of one fixture of a case — its entry in the case's `fixtures: { … }` with the comment above it, dedented —
- * found with the TypeScript AST, for the fixture popup on the case page. Null when the file does not define it.
+ * found with the TypeScript AST, for the fixture popup of an opened test. Null when the file does not define it.
  * @param opts.suite Suite id.
  * @param opts.file Case file, relative to the suite folder.
  * @param opts.name Fixture key, as a test lists it in `fixtures`.

@@ -142,7 +142,7 @@ export interface TestSuite<F = Fields, D extends Fields = Fields, Id extends str
   /** A case: the page it covers, relative to fhirtone.spec.canonical ("http.html") or a full URL.
    *  Legacy suite.ts: { canonical, version }. */
   spec?: string | { canonical: string; version: string };
-  /** A case: what its spec page says the case covers, quoted as written there; one or several. Shown on the case page. */
+  /** A case: what its spec page says the case covers, quoted as written there; one or several. Shown under the case row on the results page. */
   quote?: Quote | Quote[];
   /** Data loaded INTO the server before the tests that need them (create / truncate / setup). */
   fixtures?: { [K in keyof F]: FixtureDef };

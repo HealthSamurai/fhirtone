@@ -7,7 +7,7 @@ type Step = { name: string; args: string; result?: string; error?: string; ms: n
 type Outcome = { status: string; reason?: string; message?: string; ms?: number; exchanges?: Exchange[]; steps?: Step[] };
 
 /**
- * The opened test, shared by the matrix (a test row opens in place) and the case page: the spec block (suite › page
+ * The opened test, opened in place under its row in the results matrix: the spec block (suite › page
  * › section › anchor, the spec's own words from TestDef.quote, "open in spec ↗"), one line of metadata chips
  * (features, fixtures and the suite helpers it calls, each opening its code in a popover, read-only; the full id on
  * the right), the body of its test function (keys of its data open their values), and the evidence: an accordion
