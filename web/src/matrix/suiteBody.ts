@@ -61,9 +61,9 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
       <span class="min-w-0 flex-1"><span class="flex flex-wrap items-baseline gap-1.5"><span class="text-[18px] font-bold text-ink">${esc(su.title)}</span>${su.version ? `<span class="text-[13px] text-ink-subtle">v${esc(su.version)}</span>` : ""}${g.spec ? `<span class="text-[13px] text-ink-subtle">· ${esc(g.spec)}</span>` : ""}</span>
       ${su.about ? `<span class="block text-[12px] leading-4 text-ink-subtle">${esc(su.about)}</span>` : ""}
       <span class="block text-[11px] leading-4 text-ink-subtle">${n(su.tests, "test")} · ${esc(su.ran)}</span></span></button></td>
-    ${M.servers.map(s => cell(s.id, true)).join("")}</tr>` : `<tr class="border-t border-hairline">
-    <td class="py-3 pl-0 pr-3 align-top"><button class="flex w-full min-w-0 cursor-pointer items-start gap-2 text-left" title="${open ? "Collapse" : "Expand"} tests" ${swap(href({ open: !open, cases: shown, test: opts.test }))}><span class="mt-0.5 grid size-5 shrink-0 place-items-center">${chev(open)}</span>
-      <span class="min-w-0 flex-1"><span class="flex items-baseline gap-1.5"><span class="font-semibold text-ink">${esc(su.title)}</span>${su.version ? `<span class="text-[12px] text-ink-subtle">v${esc(su.version)}</span>` : ""}</span>
+    ${M.servers.map(s => cell(s.id, true)).join("")}</tr>` : `<tr class="border-t border-ink/50">
+    <td class="pb-3 pl-0 pr-3 pt-4 align-top"><button class="flex w-full min-w-0 cursor-pointer items-start gap-2 text-left" title="${open ? "Collapse" : "Expand"} tests" ${swap(href({ open: !open, cases: shown, test: opts.test }))}><span class="mt-0.5 grid size-5 shrink-0 place-items-center">${chev(open)}</span>
+      <span class="min-w-0 flex-1"><span class="flex items-baseline gap-1.5"><span class="text-[15px] font-bold text-ink">${esc(su.title)}</span>${su.version ? `<span class="text-[12px] text-ink-subtle">v${esc(su.version)}</span>` : ""}</span>
       ${su.about ? `<span class="block text-[12px] leading-4 text-ink-subtle">${esc(su.about)}</span>` : ""}
       <span class="block text-[11px] leading-4 text-ink-subtle">${n(su.tests, "test")} · ${esc(su.ran)}</span></span></button></td>
     ${M.servers.map(s => cell(s.id)).join("")}</tr>`;
@@ -101,7 +101,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
                 return `<td class="px-2 text-center text-[13px] tabular-nums ${tone(any ? k2.rate : null)}"${any ? ` title="${k2.pass} pass, ${k2.fail} fail, ${k2.na} not applicable"` : ""}>${!any ? "—" : k2.rate === null ? "n/s" : k2.rate + "%"}</td>`;
             }).join("");
             out.push(`<tr class="border-t border-hairline">
-    <td class="py-0 pl-0 pr-3"><div class="flex min-h-10 min-w-0 items-center gap-2 py-1.5"><button class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left" title="${isOpen ? "Hide" : "Show"} tests" ${swap(href({ open: true, cases: next, test: opts.test }))}><span class="grid size-5 shrink-0 place-items-center">${chev(isOpen, "size-3.5")}</span><span class="min-w-0 truncate font-medium text-ink">${esc(k.title)}</span></button>
+    <td class="py-0 pl-0 pr-3"><div class="flex min-h-10 min-w-0 items-center gap-2 py-1.5"><button class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left" title="${isOpen ? "Hide" : "Show"} tests" ${swap(href({ open: true, cases: next, test: opts.test }))}><span class="grid size-5 shrink-0 place-items-center">${chev(isOpen, "size-3.5")}</span><span class="min-w-0 truncate font-normal text-ink">${esc(k.title)}</span></button>
       <span class="shrink-0 text-[12px] text-ink-subtle">${n(mine.length, "test")}</span></div></td>
     ${cells}</tr>`);
             if (!isOpen) continue;
