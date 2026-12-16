@@ -19,7 +19,7 @@ export { ComposeServer } from "./compose-server";
 export type { Bundle, FHIRResponse, StartOpts, ImportResult, SearchParams, RequestOpts } from "./server";
 export type * from "./types";
 export { Unsupported, SetupError, defineSuite, defineCase, defineFns } from "./suite";
-export type { TestSuite, TestDef, FixtureDef, TestCtx, TestInfo, Suite as SuiteHelpers, SuiteFn, BoundFns, CtxFns } from "./suite";
+export type { TestSuite, TestDef, FixtureDef, TestCtx, TestInfo, Suite as SuiteHelpers, SuiteFn, BoundFns, CtxFns, Quote, SpecQuote } from "./suite";
 export type { Gen } from "./gen";
 export type { Receiver, ReceiverOpts, Incoming } from "./receiver";
 export { match } from "./match";

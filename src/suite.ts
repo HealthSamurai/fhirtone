@@ -19,6 +19,14 @@ import type { Is } from "./is";
 import type { Receiver, ReceiverOpts } from "./receiver";
 
 type Fields = Record<string, unknown>;
+
+/** A quote of the spec: its text, or { spec, text } with the place it comes from (relative to the suite's canonical). */
+export type Quote = string | { spec?: string; text: string };
+/** A quote as reports carry it: always an object; `spec` as written in the test (resolve it with specUrl). */
+export interface SpecQuote { text: string; spec?: string }
+/** quote → a list of { text, spec? }: one string, one object or a list of both. */
+export const quotesOf = (q: Quote | Quote[] | undefined): SpecQuote[] =>
+  (q === undefined ? [] : Array.isArray(q) ? q : [q]).map(x => typeof x === "string" ? { text: x } : { text: x.text, ...(x.spec ? { spec: x.spec } : {}) });
 type Resources = Record<string, Resource>;
 
 /** A recorded fetch may substitute parsed JSON for the Web Response's stream. */
@@ -67,7 +75,7 @@ export interface TestInfo<TD = Fields> {
   readonly id: string;
   readonly title: string;
   readonly spec?: string;
-  readonly quote?: string;
+  readonly quote: readonly SpecQuote[];
   readonly features: readonly string[];
   readonly tags: readonly string[];
   readonly fixtures: readonly string[];
@@ -85,9 +93,10 @@ export interface TestDef<F = Fields, D = Fields, Id extends string = string> {
   features?: string[];
   /** The requirement in the spec this test checks, e.g. "http.html#create". */
   spec?: string;
-  /** The words of the spec this test checks, quoted as written there (a sentence or two). Shown with the spec link
-   *  on the web page, in `plan` and in `show`. */
-  quote?: string;
+  /** The words of the spec this test checks, quoted as written there (a sentence or two each). One quote, or several
+   *  when the rule is spread over places: { spec, text } gives a quote its own link (else the test's `spec`).
+   *  Shown under the spec link on the web page and by `plan`. */
+  quote?: Quote | Quote[];
   tags?: string[];
   /** Keys of fixtures this test needs; they are set up first (once per server) and come in ctx.fixtures.<key>.
    *  A fixture that failed → this test is "error"; unsupported → "unsupported". Tests never pass data to each other. */
@@ -133,8 +142,8 @@ export interface TestSuite<F = Fields, D extends Fields = Fields, Id extends str
   /** A case: the page it covers, relative to fhirtone.spec.canonical ("http.html") or a full URL.
    *  Legacy suite.ts: { canonical, version }. */
   spec?: string | { canonical: string; version: string };
-  /** A case: what its spec page says the case covers, quoted as written there. Shown on the case page. */
-  quote?: string;
+  /** A case: what its spec page says the case covers, quoted as written there; one or several. Shown on the case page. */
+  quote?: Quote | Quote[];
   /** Data loaded INTO the server before the tests that need them (create / truncate / setup). */
   fixtures?: { [K in keyof F]: FixtureDef };
   /** Plain data shared by all tests (ctx.data): inputs, expected values, tables. Never sent to the server. */

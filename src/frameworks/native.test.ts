@@ -127,7 +127,7 @@ test('ctx.test is the running test as declared: id, meta and its own data withou
   const [r] = await runNative(source);
   expect(r.status).toBe('pass');
   const [info, data, frozen] = r.message!.split('\n');
-  expect(JSON.parse(info!)).toEqual({ id: 'view.basic', title: 'basic view', spec: 'view.html#basic', features: [], tags: ['engine'], fixtures: [], readOnly: true, after: [], data: { view: { resource: 'Patient' }, expect: [{ id: 'pt1' }] } });
+  expect(JSON.parse(info!)).toEqual({ id: 'view.basic', title: 'basic view', spec: 'view.html#basic', quote: [], features: [], tags: ['engine'], fixtures: [], readOnly: true, after: [], data: { view: { resource: 'Patient' }, expect: [{ id: 'pt1' }] } });
   expect(JSON.parse(data!)).toEqual({ shared: 1, view: { resource: 'Patient' }, expect: [{ id: 'pt1' }] });
   expect(frozen).toBe('true');
 });

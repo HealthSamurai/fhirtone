@@ -59,7 +59,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
         ...data.filter(([, v]) => short(v)).map(([k, v]) => ({ label: k, value: inline(v) })),
     ] });
     // The spec's own words for the rule, under the link to it.
-    const quote = def?.quote ? `<blockquote class="mt-3 border-l-2 border-accent/40 pl-3 text-[13px] leading-5 text-ink-muted">${esc(def.quote)}${t.spec ? ` <a class="whitespace-nowrap text-[12px] text-accent hover:underline" href="${esc(t.spec)}" target="_blank" rel="noopener">${esc(t.anchors?.length ? t.anchors.join(" ") : "spec")} ↗</a>` : ""}</blockquote>` : "";
+    const quote = def?.quote.length ? await kit.quotes({ quotes: def.quote, spec: t.spec }) : "";
     const large = data.filter(([, v]) => !short(v));
     const blocks = large.length ? `<div class="mt-3">${await kit.data({ entries: large, id: uid })}</div>` : "";
     // A key of the test's data, where the code reads it (a line with test.data / ctx.data), opens its value in a popover.

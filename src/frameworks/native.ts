@@ -13,7 +13,7 @@ import { is } from "../is";
 import { match, explain } from "../match";
 
 class MatchError extends Error { name = "MatchError"; }
-import { SetupError, Unsupported, type FixtureDef, type TestCtx, type TestDef, type TestInfo, type TestSuite } from "../suite";
+import { SetupError, Unsupported, quotesOf, type FixtureDef, type TestCtx, type TestDef, type TestInfo, type TestSuite } from "../suite";
 import type { FHIRServer, FHIRResponse } from "../server";
 import type { Cell, Exchange, Framework, PlannedTest, Result, Resource, Step, Stored, Suite } from "../types";
 
@@ -37,7 +37,7 @@ function flatten(tests: TestSuite["tests"]): Flat[] {
 
 /** ctx.test: what the test declares, read-only. */
 const infoOf = (id: string, t: TestDef): TestInfo => Object.freeze({
-  id, title: t.title, spec: t.spec, quote: t.quote, features: t.features ?? [], tags: t.tags ?? [], fixtures: t.fixtures ?? [],
+  id, title: t.title, spec: t.spec, quote: quotesOf(t.quote), features: t.features ?? [], tags: t.tags ?? [], fixtures: t.fixtures ?? [],
   readOnly: t.readOnly === true, after: t.after ?? [], timeoutMs: t.timeoutMs, data: t.data ?? {},
 });
 
@@ -84,7 +84,7 @@ export const nativeFramework: Framework = {
     return (await load(suite)).flatMap(({ case: c, prefix, def, file, text }) => {
       const rel = relative(suite.dir, file);
       return flatten(def.tests).filter(f => selected(suite.only, prefix + f.id))
-        .map(f => ({ id: prefix + f.id, ...(c ? { case: c } : {}), file: rel, path: [], title: f.def.title, anchors: anchorsOf(f.def.title), spec: specUrl(suite, f.def.spec, def.spec), ...(f.def.quote ? { quote: f.def.quote } : {}), line: lineOf(text, f.id) }));
+        .map(f => ({ id: prefix + f.id, ...(c ? { case: c } : {}), file: rel, path: [], title: f.def.title, anchors: anchorsOf(f.def.title), spec: specUrl(suite, f.def.spec, def.spec), ...(f.def.quote ? { quote: quotesOf(f.def.quote).map(q => ({ text: q.text, ...(q.spec ? { spec: specUrl(suite, q.spec) } : {}) })) } : {}), line: lineOf(text, f.id) }));
     });
   },
 

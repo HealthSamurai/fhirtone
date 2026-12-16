@@ -221,7 +221,10 @@ export default suite.defineCase({
     "run-resource-mixed": {
       title: "[run-2] discrete and Bundle resource values are unioned; entries of another type are ignored",
       spec: "OperationDefinition-SQLRun.html#resource-parameter-clarification",
-      quote: "Entries whose type does not match the ViewDefinition's resource are ignored. Mixing discrete resource values and Bundle values in the same request is permitted; the effective input is the union of the discrete resources and every unwrapped bundle entry.",
+      quote: [
+        { spec: "#run-2", text: "When a resource value is a Bundle, the server SHALL unwrap it and run the ViewDefinition against each Bundle.entry[*].resource, exactly as if those entries had been supplied as individual repeated resource values." },
+        "Entries whose type does not match the ViewDefinition's resource are ignored. Mixing discrete resource values and Bundle values in the same request is permitted; the effective input is the union of the discrete resources and every unwrapped bundle entry.",
+      ],
       features: ["op:sql-run"], readOnly: true,
       test: async ctx => {
         const r = await ctx.fns.post("$sql-run", {

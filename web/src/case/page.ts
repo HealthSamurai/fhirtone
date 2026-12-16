@@ -63,6 +63,6 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
             + `<div popover id="${id}" class="kit-popover">${await kit.code({ code: h.code, from: h.from, file: h.file, links: close })}</div>`;
     }))).join("")}</div>` : "";
     // What the spec page says this case covers, in its own words.
-    const quote = cdef?.quote ? `<blockquote class="mx-2 my-3 border-l-2 border-accent/40 pl-3 text-[13px] leading-5 text-ink-muted">${esc(cdef.quote)}${spec ? ` <a class="whitespace-nowrap text-[12px] text-accent hover:underline" href="${esc(spec)}" target="_blank" rel="noopener">spec ↗</a>` : ""}</blockquote>` : "";
+    const quote = cdef?.quote.length ? `<div class="mx-2 mb-3">${await kit.quotes({ quotes: cdef.quote, spec })}</div>` : "";
     return `${header}${quote}${helpers}<div>${head}${rows || kit.empty({ title: "No tests in the last run" })}</div>`;
 }

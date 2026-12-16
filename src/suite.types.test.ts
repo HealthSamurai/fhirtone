@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { quotesOf } from "./suite";
 import { defineFns, defineSuite, type FHIRResponse, type TestCtx, type TestSuite } from "./sdk";
 
 // The compiler checks all callbacks; the runner never needs a live FHIR server for this contract.
@@ -165,4 +166,11 @@ test('defineFns: ctx.fns has the helpers with ctx bound, typed by their own para
     },
   });
   expect(c.fns).toBe(suite.fns);
+});
+
+test('quote: one string, an object with its own place, or a list of both', () => {
+  expect(quotesOf("a")).toEqual([{ text: "a" }]);
+  expect(quotesOf({ spec: "#run-2", text: "b" })).toEqual([{ text: "b", spec: "#run-2" }]);
+  expect(quotesOf(["a", { text: "b" }])).toEqual([{ text: "a" }, { text: "b" }]);
+  expect(quotesOf(undefined)).toEqual([]);
 });

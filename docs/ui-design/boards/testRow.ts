@@ -64,12 +64,12 @@ ctx.<span class="text-purple-700">match</span>(r, {
       <summary class="flex h-7 cursor-pointer list-none items-center gap-2"><span class="text-gray-400 transition group-open:rotate-90">›</span><span class="w-10 font-semibold">${o.m}</span><span class="min-w-0 flex-1 truncate">${o.path}</span><span class="${o.st >= 400 ? "text-red-600" : "text-green-700"}">${o.st}</span></summary>
       ${o.body ? `<pre class="mb-2 ml-4 whitespace-pre-wrap rounded bg-gray-50 p-2 leading-5">${o.body}</pre>` : ""}${o.bad ? `<div class="mb-2 ml-4 text-[11px] text-red-600">${o.bad}</div>` : ""}
     </details>`;
-  const evidence = `<div class="self-start" data-widget-id="testRow.evidence">
-    <div class="flex h-8 items-center gap-2 border-b border-gray-200 text-[12px]">
+  const evidence = `<div class="overflow-hidden rounded-lg border border-gray-200" data-widget-id="testRow.evidence">
+    <div class="flex h-9 items-center gap-2 border-b border-gray-200 px-3 text-[12px]">
       <span class="text-gray-500">Evidence</span>
       <span class="rounded bg-gray-900 px-1.5 py-0.5 text-white">sof-js ✗</span><span class="rounded px-1.5 py-0.5 text-gray-500">Aidbox n/s</span>
       <span class="ml-auto text-gray-400">4 calls · 41 ms</span>${note("4")}</div>
-    <div class="font-mono text-[12px] text-gray-700">
+    <div class="px-3 pb-2 font-mono text-[12px] text-gray-700">
       <div class="pt-2 text-[11px] text-gray-400">fixture data</div>
       ${call({ m: "POST", path: "/ (transaction, 16 entries)", st: 200, ms: 9 })}
       ${call({ step: 'post("$sql-run", {…})', m: "POST", path: "/$sql-run", st: 200, ms: 14 })}
@@ -87,11 +87,11 @@ ctx.<span class="text-purple-700">match</span>(r, {
     <li>Servers that never ran this case fold into one column: the row is not six dots wide.</li>
     <li>The spec comes first: suite › page › section › anchor, the quote, and one link (now the link is shown twice).</li>
     <li>Metadata in one line of chips instead of a seven-row table; the full id is small and copies on click.</li>
-    <li>Code and evidence side by side. Many requests: one compact row per call under its helper step, no inner scroll; the failing call is open, the rest open in place on a click; the code stays in view (sticky) while the evidence grows.</li>
+    <li>Evidence in its own frame under the code, the full width. Many requests: an accordion — one compact row per call under its helper step, the failing call open, the rest open in place on a click; no inner scroll box.</li>
     <li>Every server in one strip with its reason (pass time, unsupported why, failure message); a failing one opens its evidence.</li>
   </ol>`;
 
   const body = `<div class="bg-white p-4 text-sm" data-widget-id="testRow.page">${head}${summary}
-    <div class="space-y-3 pb-4 pl-10 pr-3">${spec}${meta}<div class="grid grid-cols-2 items-start gap-4"><div class="sticky top-0">${code}</div>${evidence}</div>${results}</div>${notes}</div>`;
+    <div class="space-y-3 pb-4 pl-10 pr-3">${spec}${meta}<div class="space-y-3">${code}${evidence}</div>${results}</div>${notes}</div>`;
   return d.board({ title: "Opened test — proposal", body });
 }
