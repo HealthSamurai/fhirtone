@@ -31,6 +31,8 @@ details.kit-disclosure[open] > summary .kit-chevron { transform: rotate(90deg); 
 .kit-popover { width: min(760px, 92vw); max-height: 80vh; overflow: auto; margin: auto; padding: 0; border: 0; border-radius: 8px; background: #fff; box-shadow: 0 16px 48px rgb(28 29 33 / 0.18), 0 0 0 1px var(--color-hairline); }
 .kit-popover::backdrop { background: rgb(28 29 33 / 0.12); }
 .kit-popover > .kit-code { border: 0; }
+/* one scroll: code in a popover wraps instead of scrolling sideways */
+.kit-popover pre.shiki { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: visible; }
 /* procs paints every span with --shiki-light-bg (white): keep the block's own background behind the text */
 .kit .shiki { --shiki-light-bg: transparent !important; }
 /* kit.data: one switch shows every value of the group as YAML or JSON; long lines wrap, an open value is never a scroll box */

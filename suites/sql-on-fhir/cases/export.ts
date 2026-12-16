@@ -26,7 +26,10 @@ export default suite.defineCase({
   quote: "Export one or more subjects - ViewDefinitions, SQLQuery Libraries and SQLView Libraries, in any mixture - as a single asynchronous job, using the FHIR Asynchronous Interaction Request Pattern.",
 
   fixtures: {
-    data: { title: "ftsof-* patients, observations, groups, views, libraries", import: ["data/sof.ndjson"] },
+    data: {
+      title: "ftsof-* patients, observations, groups, views, libraries",
+      import: ["data/sof.ndjson"],
+    },
   },
 
   tests: {

@@ -23,7 +23,10 @@ export default suite.defineCase({
   config: { safe: [/\/\$sql-run(\?|$)/] }, // $sql-run is a safe operation even over POST
 
   fixtures: {
-    data: { title: "ftsof-* patients, observations, groups, views, libraries", import: ["data/sof.ndjson"] },
+    data: {
+      title: "ftsof-* patients, observations, groups, views, libraries",
+      import: ["data/sof.ndjson"],
+    },
   },
 
   tests: {
