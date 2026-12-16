@@ -10,7 +10,7 @@ import { join, normalize } from "node:path";
  * @param opts.name Test key in its case: `vread` for `crud/vread`, `basic.basic-attribute` for `engine/basic.basic-attribute`.
  */
 export default async function (ctx: Context, _session: Session | null, opts: { suite: string; file: string; name: string }): Promise<{
-    features: string[]; fixtures: string[]; readOnly: boolean; tags: string[]; after: string[]; timeoutMs?: number; data: Record<string, unknown>;
+    features: string[]; fixtures: string[]; readOnly: boolean; tags: string[]; after: string[]; timeoutMs?: number; data: Record<string, unknown>; quote?: string;
 } | null> {
     const dir = await ctx.fns.ft.suiteDir({ suite: opts.suite });
     if (!dir || normalize(opts.file).startsWith("..") || /\.test\.[cm]?[jt]sx?$/.test(opts.file)) return null;
@@ -24,6 +24,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
             features: list(t.features), fixtures: list(t.fixtures), readOnly: t.readOnly === true, tags: list(t.tags), after: list(t.after),
             timeoutMs: typeof t.timeoutMs === "number" ? t.timeoutMs : undefined,
             data: t.data && typeof t.data === "object" && !Array.isArray(t.data) ? t.data : {},
+            quote: typeof t.quote === "string" ? t.quote : undefined,
         };
     } catch (e) {
         console.error(`ft.testDef ${opts.file}: ${e instanceof Error ? e.message : e}`);

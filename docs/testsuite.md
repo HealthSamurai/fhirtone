@@ -28,6 +28,7 @@ export default defineCase({
 |---|---|
 | `title`, `tests` | Required display name and map of stable test ids to definitions. Default order is key order. |
 | `spec` | Optional spec page or anchor, relative to `fhirtone.spec.canonical` in `package.json`, or a full URL. Set the suite version in `package.json`, not here. |
+| `quote` | Optional: what the spec page says the case covers, in its own words. Shown on the case page. |
 | `fixtures`, `cleanup` | Named, lazy server-side setup; normally clean up tracked writes at case end (see below). |
 | `data` | Plain inputs and expected values. Not sent to the server. |
 | `config.json` | Default `true`: `ctx.server.fetch` exposes parsed JSON (or `null`) as `r.body`; `text()` and `json()` remain available. Set `false` for a normal response stream. |
@@ -37,6 +38,7 @@ export default defineCase({
 |---|---|
 | `title`, `test(ctx)` | Required description and sync/async check. Return normally to pass; a returned value is not passed to another test. |
 | `spec`, `tags` | Optional requirement link (e.g. `http.html#trules`), resolved against `fhirtone.spec.canonical` (a case-level `spec` is the default); `fhirtone plan` prints it as `rule:` and every result stores the full URL as `spec`. `tags` are string labels. Report anchors come from **title**, not these fields: `[3.1.0.11.2]` or `[search-result]` (dotted number or hyphenated key); `[read]` is not an anchor. Multiple anchors are allowed. |
+| `quote` | Optional: the spec's own words for the rule, copied as written (a sentence or two, not a paraphrase). Shown under the spec link on the web page; `fhirtone plan` prints it as `says:`. |
 | `features`, `fixtures` | Required capabilities and names of fixtures to prepare. Both optional. |
 | `data` | Shallow overlay on case `data`: a same-named test field replaces the whole case field. Fixture setup sees only case data. |
 | `after` | Array of local test keys from the same case to execute first, even if not selected for reporting. Order only: a predecessor's failure does not block the test. |

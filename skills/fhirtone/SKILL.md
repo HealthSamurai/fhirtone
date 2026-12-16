@@ -129,6 +129,10 @@ expected answer. Repeating data between tests is fine; indirection is not.
   web page lists the helpers on the case page and opens their code.
 - **Follow the spec page.** One case per spec page, a `// ----` section per chapter in the page's order, one test
   per rule of a subsection or per row of an error table, the rule's anchor in the title (`[run-1]`).
+- **Link and quote the spec.** Every test and every case has `spec` (the page and anchor of the rule:
+  `"OperationDefinition-SQLRun.html#run-2"`) and `quote` (the spec's own words for that rule, copied as written,
+  a sentence or two — not a paraphrase). A case's quote says what the page covers. The web page shows the quote
+  under the link, `fhirtone plan` prints it as `says:`.
 
 Bad — the reader has to decode helpers and jump to `data`:
 

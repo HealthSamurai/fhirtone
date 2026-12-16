@@ -14,6 +14,7 @@ import { suite } from "../suite";
 export default suite.defineCase({
   title: "$sql-run: subject, inline resources, validation",
   spec: "OperationDefinition-SQLRun.html",
+  quote: "Execute one subject - a ViewDefinition, a SQLQuery Library or a SQLView Library - synchronously, returning the result in the requested output format.",
   config: { safe: [/\/\$sql-run(\?|$)/] }, // $sql-run is a safe operation even over POST
 
   fixtures: {
@@ -24,6 +25,8 @@ export default suite.defineCase({
     // ---------------------------------------------------------------- naming the subject
     "run-reference": {
       title: "[run-1] subjectReference over GET runs a stored ViewDefinition",
+      spec: "OperationDefinition-SQLRun.html#subject-clarification",
+      quote: "subjectReference \u2014 A literal location: a relative URL on this server (e.g. ViewDefinition/123 or Library/patient-bp-query) or an absolute URL. This is not a canonical URL.",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
         const r = await ctx.fns.get("$sql-run", { subjectReference: "ViewDefinition/ftsof-patients", _format: "json" });
@@ -40,6 +43,8 @@ export default suite.defineCase({
     },
     "run-canonical": {
       title: "[run-1] subjectCanonical over GET runs a stored ViewDefinition",
+      spec: "OperationDefinition-SQLRun.html#subject-clarification",
+      quote: "subjectCanonical \u2014 Its canonical URL, optionally with a |version suffix pinning a version (e.g. http://example.org/ViewDefinition/patient_demographics|2.0.0).",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
         const r = await ctx.fns.get("$sql-run", { subjectCanonical: "http://fhirtone.dev/sof/ViewDefinition/ftsof-patients", _format: "json" });
@@ -55,6 +60,8 @@ export default suite.defineCase({
     },
     "run-canonical-version-mismatch": {
       title: "subjectCanonical pinning a version the server does not hold is 404 not-found naming the subject",
+      spec: "OperationDefinition-SQLRun.html#subject-clarification",
+      quote: "A subjectCanonical or subjectReference the server cannot resolve is rejected with 404 Not Found and an OperationOutcome.",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
         const r = await ctx.fns.get("$sql-run", { subjectCanonical: "http://fhirtone.dev/sof/ViewDefinition/ftsof-patients|9.9.9", _format: "json" });
@@ -66,6 +73,8 @@ export default suite.defineCase({
     },
     "run-reference-absolute": {
       title: "subjectReference as an absolute URL under the server base runs the stored ViewDefinition",
+      spec: "OperationDefinition-SQLRun.html#subject-clarification",
+      quote: "How a server resolves a canonical URL or an absolute reference - from a local artefact registry, by dereferencing the URL, or not at all - is an implementation matter.",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
         const absolute = `${await ctx.fns.baseUrl()}/ViewDefinition/ftsof-patients`;
@@ -84,6 +93,8 @@ export default suite.defineCase({
     },
     "run-inline": {
       title: "[run-1] subjectResource over POST runs an inline ViewDefinition",
+      spec: "OperationDefinition-SQLRun.html#subject-clarification",
+      quote: "subjectResource \u2014 Carrying the artefact itself in the request.",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
         const r = await ctx.fns.post("$sql-run", {
@@ -105,6 +116,8 @@ export default suite.defineCase({
     },
     "run-no-subject": {
       title: "[run-1] no subject is 400 required",
+      spec: "OperationDefinition-SQLRun.html#run-1",
+      quote: "A request SHALL supply exactly one of the three. Supplying none, or more than one, is rejected with 400 Bad Request and an OperationOutcome naming the problem.",
       features: ["op:sql-run"], readOnly: true,
       test: async ctx => {
         const r = await ctx.fns.get("$sql-run", { _format: "json" });
@@ -113,6 +126,8 @@ export default suite.defineCase({
     },
     "run-two-subjects": {
       title: "[run-1] two subject forms at once is 400 invalid",
+      spec: "OperationDefinition-SQLRun.html#run-1",
+      quote: "A request SHALL supply exactly one of the three. Supplying none, or more than one, is rejected with 400 Bad Request and an OperationOutcome naming the problem.",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
         const r = await ctx.fns.get("$sql-run", {
@@ -124,6 +139,8 @@ export default suite.defineCase({
     },
     "run-unknown-subject": {
       title: "unresolvable subjectReference is 404 not-found naming subjectReference",
+      spec: "OperationDefinition-SQLRun.html#subject-clarification",
+      quote: "A subjectCanonical or subjectReference the server cannot resolve is rejected with 404 Not Found and an OperationOutcome.",
       features: ["op:sql-run"], readOnly: true,
       test: async ctx => {
         const r = await ctx.fns.get("$sql-run", { subjectReference: "ViewDefinition/ftsof-does-not-exist" });
@@ -135,6 +152,8 @@ export default suite.defineCase({
     },
     "run-not-an-artefact": {
       title: "a subject conforming to none of ViewDefinition, SQLQuery or SQLView is 422 invalid",
+      spec: "OperationDefinition-SQLRun.html#subject-clarification",
+      quote: "A resolved artefact conforming to none of the three profiles is rejected with 422 Unprocessable Entity.",
       features: ["op:sql-run"], readOnly: true,
       test: async ctx => {
         const r = await ctx.fns.post("$sql-run", {
@@ -156,6 +175,8 @@ export default suite.defineCase({
     // ---------------------------------------------------------------- inline resources
     "run-resource": {
       title: "resource: the ViewDefinition runs over inline resources, not server data",
+      spec: "OperationDefinition-SQLRun.html#resource-parameter-clarification",
+      quote: "The resource parameter is repeatable and carries the discrete FHIR resources to transform instead of using server data.",
       features: ["op:sql-run"], readOnly: true,
       test: async ctx => {
         const r = await ctx.fns.post("$sql-run", {
@@ -173,6 +194,8 @@ export default suite.defineCase({
     },
     "run-resource-bundle": {
       title: "[run-2] a Bundle in resource is unwrapped into its entries",
+      spec: "OperationDefinition-SQLRun.html#run-2",
+      quote: "When a resource value is a Bundle, the server SHALL unwrap it and run the ViewDefinition against each Bundle.entry[*].resource, exactly as if those entries had been supplied as individual repeated resource values.",
       features: ["op:sql-run"], readOnly: true,
       test: async ctx => {
         const r = await ctx.fns.post("$sql-run", {
@@ -197,6 +220,8 @@ export default suite.defineCase({
     },
     "run-resource-mixed": {
       title: "[run-2] discrete and Bundle resource values are unioned; entries of another type are ignored",
+      spec: "OperationDefinition-SQLRun.html#resource-parameter-clarification",
+      quote: "Entries whose type does not match the ViewDefinition's resource are ignored. Mixing discrete resource values and Bundle values in the same request is permitted; the effective input is the union of the discrete resources and every unwrapped bundle entry.",
       features: ["op:sql-run"], readOnly: true,
       test: async ctx => {
         const r = await ctx.fns.post("$sql-run", {
@@ -238,6 +263,8 @@ export default suite.defineCase({
     // ---------------------------------------------------------------- request validation
     "run-resource-over-get": {
       title: "a resource-carrying parameter over GET is 400 invalid naming that parameter",
+      spec: "OperationDefinition-SQLRun.html",
+      quote: "Each of those four carries a resource, which is the reason it cannot be expressed as a query string. Supplying one over GET is rejected with 400 Bad Request.",
       features: ["op:sql-run"], readOnly: true,
       test: async ctx => {
         const r = await ctx.fns.get("$sql-run", { subjectResource: JSON.stringify({ resourceType: "ViewDefinition", resource: "Patient", select: [] }) });
@@ -249,6 +276,8 @@ export default suite.defineCase({
     },
     "run-unsupported-parameter": {
       title: "a parameter the server does not support (source) is 400 not-supported naming it",
+      spec: "operations-capability.html#partial-operation-support",
+      quote: "A request carrying a parameter the server does not support is rejected with 400 Bad Request and an OperationOutcome.",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
         // source is a parameter of the guide's definition: a server citing that definition claims it (cap-4); one that
@@ -266,6 +295,8 @@ export default suite.defineCase({
     },
     "run-body-not-parameters": {
       title: "[run-9] a POST body that is not a Parameters resource is 400 with an OperationOutcome",
+      spec: "OperationDefinition-SQLRun.html#run-9",
+      quote: "All error responses (4xx and 5xx) SHOULD include an OperationOutcome resource providing details about the error.",
       features: ["op:sql-run"], readOnly: true,
       test: async ctx => {
         const r = await ctx.fns.post("$sql-run", { resourceType: "Patient" });
@@ -276,6 +307,8 @@ export default suite.defineCase({
     // ---------------------------------------------------------------- errors
     "errors-have-outcome": {
       title: "[run-9] a 422 (bad FHIRPath) carries an OperationOutcome",
+      spec: "OperationDefinition-SQLRun.html#run-9",
+      quote: "All error responses (4xx and 5xx) SHOULD include an OperationOutcome resource providing details about the error.",
       features: ["op:sql-run"], readOnly: true,
       test: async ctx => {
         const r = await ctx.fns.post("$sql-run", {
@@ -290,6 +323,8 @@ export default suite.defineCase({
     },
     "run-sql-syntax-error": {
       title: "[run-9] an SQL syntax error in a conformant SQLQuery is 422 invalid",
+      spec: "OperationDefinition-SQLRun.html#run-9",
+      quote: "422 Unprocessable Entity \u2014 invalid \u2014 subject: A conformant subject that cannot be processed, such as an invalid FHIRPath expression or an SQL syntax error.",
       features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
       test: async ctx => {
         const r = await ctx.fns.post("$sql-run", {

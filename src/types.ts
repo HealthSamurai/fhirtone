@@ -155,6 +155,8 @@ export interface PlannedTest {
   anchors: string[];     // from "[exp-6]" in titles
   /** Full URL of the rule: the test's (or its case's) spec resolved against the suite's spec.canonical. */
   spec?: string;
+  /** The spec's own words for the rule (TestDef.quote). */
+  quote?: string;
   line?: number;
 }
 /** One cell of the matrix as the framework receives it. */

@@ -268,6 +268,7 @@ if (cmd === "plan" || cmd === "caps" || cmd === "suites") {
       for (const t of tests) {
         console.log(`${t.id.padEnd(w)}  ${t.title}${t.readOnly ? "  (read-only)" : ""}`);
         if (t.spec) console.log(`${"".padEnd(w)}  rule: ${t.spec}`);
+        if (t.quote) console.log(`${"".padEnd(w)}  says: "${t.quote.replace(/\s+/g, " ")}"`);
         if (t.features.length) console.log(`${"".padEnd(w)}  features: ${t.features.join(", ")}`);
         for (const f of t.fixtures) console.log(`${"".padEnd(w)}  fixture ${f.key} (${f.steps.join(", ") || "empty"})${f.features.length ? " features: " + f.features.join(", ") : ""}`);
       }

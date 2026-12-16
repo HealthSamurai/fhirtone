@@ -58,6 +58,8 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
         ...(def?.timeoutMs ? [{ label: "Timeout", value: `${def.timeoutMs / 1000} s` }] : []),
         ...data.filter(([, v]) => short(v)).map(([k, v]) => ({ label: k, value: inline(v) })),
     ] });
+    // The spec's own words for the rule, under the link to it.
+    const quote = def?.quote ? `<blockquote class="mt-3 border-l-2 border-accent/40 pl-3 text-[13px] leading-5 text-ink-muted">${esc(def.quote)}${t.spec ? ` <a class="whitespace-nowrap text-[12px] text-accent hover:underline" href="${esc(t.spec)}" target="_blank" rel="noopener">${esc(t.anchors?.length ? t.anchors.join(" ") : "spec")} ↗</a>` : ""}</blockquote>` : "";
     const large = data.filter(([, v]) => !short(v));
     const blocks = large.length ? `<div class="mt-3">${await kit.data({ entries: large, id: uid })}</div>` : "";
     // A key of the test's data, where the code reads it (a line with test.data / ctx.data), opens its value in a popover.
@@ -96,5 +98,5 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
         const evidence = `<a class="ml-auto shrink-0 text-[12px] text-ink-subtle hover:text-accent" href="/cell/${encodeURIComponent(su.id)}/${encodeURIComponent(s.id)}#${encodeURIComponent(t.id)}">Evidence →</a>`;
         return `<div class="py-1"><div class="flex min-h-6 items-center gap-2.5">${kit.status({ status: r.status })}<span class="shrink-0 text-ink">${esc(s.title)}</span><span class="min-w-0 flex-1 truncate text-[12px] text-ink-subtle">${esc(r.reason ?? "")}</span>${evidence}</div>${msg && msg !== r.reason ? `<pre class="ml-6 mt-1 overflow-auto whitespace-pre-wrap rounded-md bg-fail/5 px-2.5 py-1.5 text-[11.5px] leading-[17px] text-fail">${esc(msg)}</pre>` : ""}</div>`;
     }).join("");
-    return `${props}${blocks}<div class="mt-3">${code}</div>${failures ? `<div class="mt-3">${label(`Failed on ${failed.length} of ${ran.length} servers`)}${failures}</div>` : ""}`;
+    return `${props}${quote}${blocks}<div class="mt-3">${code}</div>${failures ? `<div class="mt-3">${label(`Failed on ${failed.length} of ${ran.length} servers`)}${failures}</div>` : ""}`;
 }

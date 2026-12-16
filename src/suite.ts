@@ -67,6 +67,7 @@ export interface TestInfo<TD = Fields> {
   readonly id: string;
   readonly title: string;
   readonly spec?: string;
+  readonly quote?: string;
   readonly features: readonly string[];
   readonly tags: readonly string[];
   readonly fixtures: readonly string[];
@@ -84,6 +85,9 @@ export interface TestDef<F = Fields, D = Fields, Id extends string = string> {
   features?: string[];
   /** The requirement in the spec this test checks, e.g. "http.html#create". */
   spec?: string;
+  /** The words of the spec this test checks, quoted as written there (a sentence or two). Shown with the spec link
+   *  on the web page, in `plan` and in `show`. */
+  quote?: string;
   tags?: string[];
   /** Keys of fixtures this test needs; they are set up first (once per server) and come in ctx.fixtures.<key>.
    *  A fixture that failed → this test is "error"; unsupported → "unsupported". Tests never pass data to each other. */
@@ -129,6 +133,8 @@ export interface TestSuite<F = Fields, D extends Fields = Fields, Id extends str
   /** A case: the page it covers, relative to fhirtone.spec.canonical ("http.html") or a full URL.
    *  Legacy suite.ts: { canonical, version }. */
   spec?: string | { canonical: string; version: string };
+  /** A case: what its spec page says the case covers, quoted as written there. Shown on the case page. */
+  quote?: string;
   /** Data loaded INTO the server before the tests that need them (create / truncate / setup). */
   fixtures?: { [K in keyof F]: FixtureDef };
   /** Plain data shared by all tests (ctx.data): inputs, expected values, tables. Never sent to the server. */

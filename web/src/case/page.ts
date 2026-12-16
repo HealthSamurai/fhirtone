@@ -39,6 +39,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
     }).join("");
 
     const file = plan[0]?.file;
+    const cdef = file ? await ctx.fns.ft.caseDef({ suite: su.id, file }) : null;
     const spec = plan.find(t => t.spec)?.spec?.replace(/#.*$/, "");
     const meta = [
         `${plan.length} tests`,
@@ -61,5 +62,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
         return `<button type="button" popovertarget="${id}" class="inline-flex h-5 items-center rounded bg-accent/10 px-1.5 font-mono text-[11px] font-medium text-accent hover:bg-accent/15" title="${esc(h.doc || "Show the helper")}">${esc(h.name)}</button>`
             + `<div popover id="${id}" class="kit-popover">${await kit.code({ code: h.code, from: h.from, file: h.file, links: close })}</div>`;
     }))).join("")}</div>` : "";
-    return `${header}${helpers}<div>${head}${rows || kit.empty({ title: "No tests in the last run" })}</div>`;
+    // What the spec page says this case covers, in its own words.
+    const quote = cdef?.quote ? `<blockquote class="mx-2 my-3 border-l-2 border-accent/40 pl-3 text-[13px] leading-5 text-ink-muted">${esc(cdef.quote)}${spec ? ` <a class="whitespace-nowrap text-[12px] text-accent hover:underline" href="${esc(spec)}" target="_blank" rel="noopener">spec ↗</a>` : ""}</blockquote>` : "";
+    return `${header}${quote}${helpers}<div>${head}${rows || kit.empty({ title: "No tests in the last run" })}</div>`;
 }
