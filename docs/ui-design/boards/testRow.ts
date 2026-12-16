@@ -58,11 +58,17 @@ ctx.<span class="text-purple-700">match</span>(r, {
 });</pre></div>`;
   // ④ evidence for several requests: one compact row per call (no inner scroll box — the page is the only scroll);
   //   a row opens in place to its headers and body; the failing call is open by default, the others are closed.
-  const call = (o: { step?: string; m: string; path: string; st: number; ms: number; open?: boolean; body?: string; bad?: string }) =>
-    `${o.step ? `<div class="flex items-center gap-2 pt-2 text-gray-700"><span class="font-semibold">ctx.fns.${o.step}</span><span class="ml-auto text-gray-400">${o.ms} ms</span></div>` : ""}
-    <details class="group border-t border-gray-100 pl-4"${o.open ? " open" : ""}>
-      <summary class="flex h-7 cursor-pointer list-none items-center gap-2"><span class="text-gray-400 transition group-open:rotate-90">›</span><span class="w-10 font-semibold">${o.m}</span><span class="min-w-0 flex-1 truncate">${o.path}</span><span class="${o.st >= 400 ? "text-red-600" : "text-green-700"}">${o.st}</span></summary>
-      ${o.body ? `<pre class="mb-2 ml-4 whitespace-pre-wrap rounded bg-gray-50 p-2 leading-5">${o.body}</pre>` : ""}${o.bad ? `<div class="mb-2 ml-4 text-[11px] text-red-600">${o.bad}</div>` : ""}
+  // one HTTP call: a row that opens to headers and body
+  const call = (o: { m: string; path: string; st: number; open?: boolean; body?: string; bad?: string }) =>
+    `<details class="group/c border-t border-gray-100 first:border-t-0"${o.open ? " open" : ""}>
+      <summary class="flex h-7 cursor-pointer list-none items-center gap-2 pl-4"><span class="text-gray-400 transition group-open/c:rotate-90">›</span><span class="w-10 font-semibold">${o.m}</span><span class="min-w-0 flex-1 truncate">${o.path}</span><span class="${o.st >= 400 ? "text-red-600" : "text-green-700"}">${o.st}</span></summary>
+      ${o.body ? `<pre class="mb-2 ml-8 whitespace-pre-wrap rounded bg-gray-50 p-2 leading-5">${o.body}</pre>` : ""}${o.bad ? `<div class="mb-2 ml-8 text-[11px] text-red-600">${o.bad}</div>` : ""}
+    </details>`;
+  // one step — a helper call (ctx.fns.get(…)) or the fixture — as an accordion of its HTTP calls; a failing step is open
+  const step = (o: { name: string; calls: string[]; ms: number; bad?: boolean; open?: boolean }) =>
+    `<details class="group/st border-t border-gray-200 first:border-t-0"${o.open ? " open" : ""}>
+      <summary class="flex h-8 cursor-pointer list-none items-center gap-2"><span class="text-gray-400 transition group-open/st:rotate-90">›</span><span class="font-semibold ${o.bad ? "text-red-600" : "text-gray-800"}">${o.name}</span><span class="ml-auto text-gray-400">${o.calls.length} call${o.calls.length === 1 ? "" : "s"} · ${o.ms} ms</span></summary>
+      <div class="pb-2">${o.calls.join("")}</div>
     </details>`;
   // ④ evidence as an accordion: one section per server (its mark, reason, calls and time); a section opens in place to
   //   its calls, which open in turn to headers and body. The failing server is open; no inner scroll box.
@@ -74,13 +80,14 @@ ctx.<span class="text-purple-700">match</span>(r, {
   const evidence = `<div class="overflow-hidden rounded-lg border border-gray-200" data-widget-id="testRow.evidence">
     <div class="flex h-9 items-center gap-2 border-b border-gray-200 px-3 text-[12px] text-gray-500">Evidence<span class="ml-auto">last run · Dec 3 00:11</span>${note("4")}</div>
     ${server({ t: "sof-js", s: "fail", why: "match: body — expected 3 items in any order, got 2", meta: "4 calls · 41 ms", open: true, body: `
-      <div class="pt-1 text-[11px] text-gray-400">fixture data</div>
-      ${call({ m: "POST", path: "/ (transaction, 16 entries)", st: 200, ms: 9 })}
-      ${call({ step: 'post("$sql-run", {…})', m: "POST", path: "/$sql-run", st: 200, ms: 14 })}
-      ${call({ step: 'get("$sql-run", {…})', m: "GET", path: "/$sql-run?subjectReference=ViewDefinition/ftsof-patients&amp;_format=json", st: 200, ms: 12, open: true,
-        body: `content-type: application/json\n\n[{"id":"ftsof-p1","gender":"male","birth_date":"1980-01-01"},\n {"id":"ftsof-p2","gender":"female","birth_date":"1990-05-05"}]`,
-        bad: "match: body — expected 3 items in any order, got 2 (ftsof-p3 missing)" })}
-      ${call({ m: "GET", path: "/metadata", st: 200, ms: 6 })}` })}
+      ${step({ name: "fixture data", ms: 9, calls: [call({ m: "POST", path: "/ (transaction, 16 entries)", st: 200 })] })}
+      ${step({ name: 'ctx.fns.post("$sql-run", {…})', ms: 14, calls: [call({ m: "POST", path: "/$sql-run", st: 200 })] })}
+      ${step({ name: 'ctx.fns.get("$sql-run", {…})', ms: 18, bad: true, open: true, calls: [
+        call({ m: "GET", path: "/$sql-run?subjectReference=ViewDefinition/ftsof-patients&amp;_format=json", st: 200, open: true,
+          body: `content-type: application/json\n\n[{"id":"ftsof-p1","gender":"male","birth_date":"1980-01-01"},\n {"id":"ftsof-p2","gender":"female","birth_date":"1990-05-05"}]`,
+          bad: "match: body — expected 3 items in any order, got 2 (ftsof-p3 missing)" }),
+        call({ m: "GET", path: "/metadata", st: 200 }),
+      ] })}` })}
     ${server({ t: "HAPI FHIR JPA", s: "pass", why: "", meta: "3 calls · 28 ms" })}
     ${server({ t: "Aidbox", s: "n/s", why: "no op:sql-run in CapabilityStatement", meta: "1 call" })}
     ${server({ t: "Medplum", s: "—", why: "not run", meta: "" })}
@@ -94,7 +101,7 @@ ctx.<span class="text-purple-700">match</span>(r, {
     <li>Servers that never ran this case fold into one column: the row is not six dots wide.</li>
     <li>The spec comes first: suite › page › section › anchor, the quote, and one link (now the link is shown twice).</li>
     <li>Metadata in one line of chips instead of a seven-row table; the full id is small and copies on click.</li>
-    <li>Evidence under the code as an accordion: a section per server with its mark, reason and number of calls; the failing server is open. Inside, a row per call under its helper step, opening to headers and body. No tabs, no inner scroll.</li>
+    <li>Evidence under the code as an accordion: a section per server with its mark, reason and number of calls; the failing server is open. Inside, a nested accordion: a section per step (the fixture, each ctx.fns call) with its number of calls and time, the failing step open; a row per HTTP call, opening to headers and body. No tabs, no inner scroll.</li>
   </ol>`;
 
   const body = `<div class="bg-white p-4 text-sm" data-widget-id="testRow.page">${head}${summary}
