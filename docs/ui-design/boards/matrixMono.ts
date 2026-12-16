@@ -19,7 +19,7 @@ export default async function (ctx: Context, d: types.wireframer.Scope): Promise
       <div class="text-base font-semibold">${r === null ? (c ? "n/s" : "—") : r + "%"}${trend(c, p)}</div>
       </div></a></td>`; };
   const open = "fhir-transaction";   // the expanded suite in this mock
-  const mark: Record<string, string> = { p: `<span class="text-lg font-bold text-gray-400">✓</span>`, f: `<span class="text-lg font-bold text-black">✗</span>`, u: `<span class="text-subtle">–</span>`, e: `<span class="font-bold text-black">!</span>` };
+  const mark: Record<string, string> = { p: `<span class="text-lg font-bold text-green-600">✓</span>`, f: `<span class="text-lg font-bold text-red-600">✗</span>`, u: `<span class="text-subtle">–</span>`, e: `<span class="font-bold text-red-600">!</span>` };
   const caseRows = (su: any) => (D.cases[su.id] ?? []).map((t: any) => `<tr class="border-t border-base-200 text-sm" data-widget-id="matrixMono.case.${t.id}">
     <td class="py-0 pl-[40px] pr-3"><div class="py-2"><span class="mr-1.5 font-mono text-xs text-subtle">${t.section}</span>${t.title}</div></td>
     ${D.servers.map((s: any) => `<td class="text-center">${mark[t.st[s.id]] ?? "—"}</td>`).join("")}</tr>`).join("");
