@@ -92,11 +92,27 @@ The runner audits requests through the test's `ctx.server.fetch`, including help
 
 ## Readable tests, test data and `ctx.test`
 
-A test reads top to bottom as the HTTP exchange it checks: the request as it goes over the wire, then the whole
-expected answer in one `ctx.match`. Inline the resources, the view, the query and the expected rows, even when a
-neighbouring test repeats them; write every test out in full, no tables of rows, no loops that make tests. Request
-helpers keep REST semantics (`get(path, query)`, `post(path, body)`) and parse the body, the test asserts. Rows whose
-order the spec leaves open: `ctx.is.unordered([...])`.
+A test reads top to bottom as the HTTP exchange it checks: the request as it goes over the wire (method, path,
+headers, body inline), then the whole expected answer in one `ctx.match`. Inline the resources, the query and the
+expected values, even when a neighbouring test repeats them; write every test out in full, no tables of rows, no
+loops or `cases()` that make tests. Every test and case has `spec` (page#anchor, relative to the suite's
+`fhirtone.spec.canonical`) and `quote` (the spec's own words, verbatim; a list for several). Tests follow the spec
+page's chapters, a `// ---- 3.1.0.2 read` comment opening each section.
+
+Requests go through the SDK's REST helpers, put on `ctx.fns` by the suite's `suite.ts`:
+
+```ts
+// suite.ts
+import { defineFns, rest } from "fhirtone";
+export const suite = defineFns({ ...rest });          // get, post, put, patch, delete — plus the suite's own helpers
+```
+
+`ctx.fns.get(path, query?, headers?)`, `post(path, body, headers?)`, `put(path, body, headers?)`,
+`patch(path, body, headers?)`, `delete(path, headers?)` send through `ctx.server.fetch` (recorded, auth added,
+Accept/Content-Type `application/fhir+json` unless given) and return `{ status, headers, text, body }`, `body`
+parsed by Content-Type (json, ndjson → rows, csv → row objects, empty → null). They never assert or throw on
+4xx/5xx. Use them in tests instead of `ctx.server.read/create/…`, which hide method and path; those stay for fixtures.
+Rows whose order the spec leaves open: `ctx.is.unordered([...])`.
 
 ```ts
 "run-resource": {

@@ -63,21 +63,31 @@ fhirtone new case my-ig read                                                  # 
 ```
 
 ```ts
-import { defineCase } from "fhirtone";
+// suite.ts — the suite's helpers on ctx.fns: the REST helpers of the SDK plus your own
+import { defineFns, rest } from "fhirtone";
+export const suite = defineFns({ ...rest });
 
-export default defineCase({
-  title: "Read",
+// cases/crud.ts
+import { suite } from "../suite";
+
+export default suite.defineCase({
+  title: "RESTful API: read",
+  spec: "http.html",                                            // resolved against fhirtone.spec.canonical
+  quote: "This page describes the RESTful interactions of FHIR.",
   fixtures: { patient: { resources: { pt: { resourceType: "Patient", birthDate: "1990-02-03" } } } },
   tests: {
+    // ---- 3.1.0.2 read
     read: {                                                     // stable id: results are compared by it
       title: "[3.1.0.2] read returns 200 and the same content", // [section] or [req-id] of the rule
-      spec: "http.html#read",                                   // resolved against fhirtone.spec.canonical
+      spec: "http.html#read",
+      quote: "The read interaction accesses the current contents of a resource.",
       features: ["interaction:Patient.read"],                   // not declared by the server → unsupported
       readOnly: true,                                           // the runner checks the test only reads
       fixtures: ["patient"],
       async test(ctx) {
         const { pt } = ctx.fixtures.patient;
-        ctx.match(await ctx.server.read("Patient", pt.id), { status: 200, body: { id: pt.id, birthDate: "1990-02-03" } });
+        const r = await ctx.fns.get(`Patient/${pt.id}`);
+        ctx.match(r, { status: 200, body: { resourceType: "Patient", id: pt.id, birthDate: "1990-02-03" } });
       },
     },
   },
@@ -89,7 +99,7 @@ export default defineCase({
 2. **One test, one rule.** Stable id, a `spec` link and a `[3.1.0.2]` or `[req-id]` anchor in the title (only a
    dotted section number or a hyphenated id counts). Declare `features` against `/metadata`: a missing required
    interaction is `unsupported`; an omitted optional flag lets the test run; `"a or b"` is met by either. Write
-   every test out in full: no tables of rows, no loops that make tests. When many tests differ only in data,
+   every test out in full: no `cases()`, no tables of rows, no loops that make tests. When many tests differ only in data,
    generate the case file (every test still written out in it). Bump `version` in `package.json` when tests change.
    See **Readable tests** below.
 3. **Isolate data.** Disposable servers, lazy fixtures for shared setup, fresh `ctx.gen` data for tests that write
@@ -114,20 +124,23 @@ expected answer. Repeating data between tests is fine; indirection is not.
 - **Inline the request and the expected values.** Put the resources, the view, the query and the expected rows
   right in the call and in `ctx.match`, even when a neighbouring test has the same ones. Do not move them into
   `data` or a constant just to share them. `data` + `ctx.test.data` is only for a generated case file.
-- **Helpers keep REST semantics.** A request helper is named after the HTTP method and takes the path, the query
-  as an object and the body as an object: `ctx.fns.get("$sql-run", { subjectReference: "ViewDefinition/x",
-  _format: "json" })`, `ctx.fns.post("$sql-run", { resourceType: "Parameters", parameter: [...] })`. No
-  operation-specific wrappers (`runPost(params)`) that hide the method, the path or the body.
-- **The helper parses, the test asserts.** A request helper returns `{ status, headers, text, body }` with `body`
-  parsed by its Content-Type (json/ndjson → rows, csv → row objects by the header, an error → OperationOutcome),
-  so the test needs no `json(…)`, `ids(…)`, `csvRows(…)` chains. Helpers never assert.
+- **Requests as over the wire.** Method, path, query, headers and body stay visible in the test. The SDK's
+  `rest` helpers do that: `ctx.fns.get(path, query?, headers?)`, `post(path, body, headers?)`,
+  `put(path, body, headers?)`, `patch(path, body, headers?)`, `delete(path, headers?)` —
+  `ctx.fns.put(`Patient/${id}`, { resourceType: "Patient", id, gender: "male" }, { "If-Match": 'W/"1"' })`,
+  `ctx.fns.post("", { resourceType: "Bundle", type: "transaction", entry: [...] })`. Not `ctx.server.read/create/…`
+  in tests, and no operation wrappers (`runPost(params)`, `createPatient()`) that hide the method, path or body.
+  Accept and Content-Type default to `application/fhir+json`. `ctx.server.*` stays for fixture setup.
+- **The helper parses, the test asserts.** Each returns `{ status, headers, text, body }` with `body` parsed by
+  its Content-Type (json → value, ndjson → rows, csv → row objects by the header, empty → null), so the test needs
+  no `json(…)`, `ids(…)` chains. Helpers never assert and do not throw on 4xx/5xx.
 - **One `ctx.match` for the answer.** Status, headers and body in one pattern. Rows whose order the spec leaves
   open: `body: ctx.is.unordered([{ id: "p1", … }, { id: "p2", … }])` (exactly these, any order).
-- **Shared helpers live in the suite object.** `suite.ts` exports `defineFns({ get, post, … }, { sqlQuery, … })`:
+- **Shared helpers live in the suite object.** `suite.ts` exports `defineFns({ ...rest, kickOff, … }, { sqlQuery, … })`:
   the first group gets the test's ctx and each call is a step in the report with its HTTP calls under it, the
   second group are plain builders and parsers. Cases use `suite.defineCase({...})` and call `ctx.fns.<name>`; the
   web page lists the helpers on the case page and opens their code.
-- **Follow the spec page.** One case per spec page, a `// ----` section per chapter in the page's order, one test
+- **Follow the spec page.** One case per spec page, a `// ---- 3.1.0.2 read` section per chapter in the page's order, one test
   per rule of a subsection or per row of an error table, the rule's anchor in the title (`[run-1]`).
 - **Link and quote the spec.** Every test and every case has `spec` (the page and anchor of the rule:
   `"OperationDefinition-SQLRun.html#run-2"`) and `quote` (the spec's own words for that rule, copied as written,
