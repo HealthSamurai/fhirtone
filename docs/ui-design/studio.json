@@ -4,6 +4,7 @@
   "boards": [
     "testRow",
     "matrix",
+    "matrixMono",
     "servers",
     "findings"
   ],
