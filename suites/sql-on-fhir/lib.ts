@@ -162,13 +162,14 @@ export function param(resource: unknown, name: string): Row | undefined {
   return rows((resource as Row).parameter).find(p => p.name === name);
 }
 
-/** POST $sql-export with Prefer: respond-async (unless headers override it) and a Parameters body; raw response,
- *  body as text. A rejection is synchronous, so this is the whole answer for a bad request. */
-export async function kickOff(ctx: TestCtx, parameter: unknown[], headers: Record<string, string> = {}) {
+/** POST [base]/$sql-export with Prefer: respond-async (unless headers override it) and the body
+ *  { resourceType: "Parameters", parameter }. The answer with its body parsed (see Answer). A rejection is
+ *  synchronous, so this is the whole answer for a bad request. */
+export async function kickOff(ctx: TestCtx, parameter: unknown[], headers: Record<string, string> = {}): Promise<Answer> {
   const h = new Headers({ prefer: "respond-async", ...headers });
   if (!h.get("prefer")) h.delete("prefer"); // prefer: "" sends no Prefer header at all
   const r = await ctx.server.fetch("$sql-export", { method: "POST", headers: h, body: JSON.stringify(P(parameter)) });
-  return { status: r.status, headers: r.headers, text: await r.text() };
+  return answer(r.status, r.headers, await r.text());
 }
 
 /** Poll a status URL (redirects not followed) until it stops answering 202; the last response, body as text. */
@@ -185,7 +186,7 @@ export async function pollDone(ctx: TestCtx, statusUrl: string) {
  *  status completed). Returns the kick-off body, the status and result URLs, the manifest and its output entries. */
 export async function exportRun(ctx: TestCtx, parameter: unknown[], headers: Record<string, string> = {}) {
   const k = await kickOff(ctx, parameter, headers);
-  ctx.match(reply(k), { status: 202 });
+  ctx.match(k, { status: 202 });
   ctx.match(k.headers, { "content-location": ctx.is.String });
   const statusUrl = string(k.headers.get("content-location"));
   const done = await pollDone(ctx, statusUrl);
@@ -195,8 +196,8 @@ export async function exportRun(ctx: TestCtx, parameter: unknown[], headers: Rec
   const m = await ctx.server.request("GET", resultUrl);
   ctx.match(m, { status: 200, body: { resourceType: "Parameters", parameter: ctx.is.contains({ name: "status", valueCode: "completed" }) } });
   const manifest = object(ctx.ok(m));
-  let accepted: unknown = null;
-  try { accepted = json(k.text); } catch { /* the kick-off body is optional (com-19) */ }
+  // the kick-off body is optional (com-19): null when there is none
+  const accepted: unknown = k.body && typeof k.body === "object" ? k.body : null;
   return { accepted, statusUrl, resultUrl, manifest, outputs: rows(manifest.parameter).filter(p => p.name === "output") };
 }
 
@@ -212,8 +213,8 @@ export function outputUrl(ctx: TestCtx, outputs: Row[], name: string) {
   return outputPart(o, "location", "valueUri");
 }
 
-/** GET an export file (any media type); raw response, body as text. */
-export async function download(ctx: TestCtx, url: string) {
+/** GET an export file (any media type). The answer with its body parsed by its Content-Type (see Answer). */
+export async function download(ctx: TestCtx, url: string): Promise<Answer> {
   const r = await ctx.server.fetch(url, { headers: { accept: "*/*" } });
-  return { status: r.status, headers: r.headers, text: await r.text() };
+  return answer(r.status, r.headers, await r.text());
 }
