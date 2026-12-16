@@ -127,6 +127,19 @@ expected answer. Repeating data between tests is fine; indirection is not.
   the first group gets the test's ctx and each call is a step in the report with its HTTP calls under it, the
   second group are plain builders and parsers. Cases use `suite.defineCase({...})` and call `ctx.fns.<name>`; the
   web page lists the helpers on the case page and opens their code.
+- **Follow the spec page.** One case per spec page, a `// ----` section per chapter in the page's order, one test
+  per rule of a subsection or per row of an error table, the rule's anchor in the title (`[run-1]`).
+
+Bad — the reader has to decode helpers and jump to `data`:
+
+```ts
+const { view, resource, expect } = ctx.test.data;
+const r = await runPost(ctx, [{ name: "subjectResource", resource: view }, ...resource.map(resource => ({ name: "resource", resource }))]);
+ctx.expect(r.status).toBe(200);
+ctx.expect(ids(json(r.text))).toEqual(expect);
+```
+
+Good — the request and the answer as they are:
 
 ```ts
 "run-resource": {
