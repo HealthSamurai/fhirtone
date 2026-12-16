@@ -12,8 +12,9 @@ resources.
   [sqlRun.test.js](https://github.com/FHIR/sql-on-fhir.js/blob/b38530d/sof-js/tests/server/sqlRun.test.js) and
   [sqlExport.test.js](https://github.com/FHIR/sql-on-fhir.js/blob/b38530d/sof-js/tests/server/sqlExport.test.js)
   (John Grimes, MIT), on this data instead of Synthea.
-- Helpers are in [lib.ts](lib.ts): `run` / `runPost` for `$sql-run`; `kickOff`, `exportRun` (kick-off, poll, manifest)
-  and `download` for `$sql-export`; `sqlQuery` / `sqlView` for inline SQL Libraries; `reply`, `csvRows`, `fhirRows`.
+- Helpers are the suite object in [suite.ts](suite.ts), called in tests as `ctx.fns.<name>`: the REST helpers
+  `get` / `post` (and `matchGet` / `matchPost`) for `$sql-run`; `kickOff`, `exportRun` (kick-off, poll, manifest) and
+  `download` for `$sql-export`; `sqlQuery` / `sqlView` build inline SQL Libraries. The code is in [lib.ts](lib.ts).
 
 Eight cases, one per spec section:
 
