@@ -134,6 +134,10 @@ expected answer. Repeating data between tests is fine; indirection is not.
 - **The helper parses, the test asserts.** Each returns `{ status, headers, text, body }` with `body` parsed by
   its Content-Type (json → value, ndjson → rows, csv → row objects by the header, empty → null), so the test needs
   no `json(…)`, `ids(…)` chains. Helpers never assert and do not throw on 4xx/5xx.
+- **One request, one check: `match*`.** When the test needs nothing else from the answer, `matchGet(path, query,
+  pattern, headers?)`, `matchPost(path, body, pattern, headers?)`, `matchPut`, `matchPatch`, `matchDelete(path,
+  pattern, headers?)` send and `ctx.match` in one step: `await ctx.fns.matchGet(`Patient/${pt.id}`, {}, { status:
+  200, body: { id: pt.id } })`. Keep `get`/`post` + `ctx.match` when the answer is used later.
 - **One `ctx.match` for the answer.** Status, headers and body in one pattern. Rows whose order the spec leaves
   open: `body: ctx.is.unordered([{ id: "p1", … }, { id: "p2", … }])` (exactly these, any order).
 - **Shared helpers live in the suite object.** `suite.ts` exports `defineFns({ ...rest, kickOff, … }, { sqlQuery, … })`:

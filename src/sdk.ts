@@ -23,7 +23,7 @@ export type { TestSuite, TestDef, FixtureDef, TestCtx, TestInfo, Suite as SuiteH
 export type { Gen } from "./gen";
 export type { Receiver, ReceiverOpts, Incoming } from "./receiver";
 export { match } from "./match";
-export { rest, get, post, put, patch, answer } from "./rest";
+export { rest, get, post, put, patch, answer, matchGet, matchPost, matchPut, matchPatch, matchDelete } from "./rest";
 export type { Answer, Query } from "./rest";
 export { is } from "./is";
 

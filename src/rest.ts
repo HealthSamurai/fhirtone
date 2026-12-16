@@ -82,5 +82,27 @@ export const patch = (ctx: TestCtx, path: string, body: unknown, headers: Record
 const del = (ctx: TestCtx, path: string, headers: Record<string, string> = {}) =>
   send(ctx, "DELETE", path, undefined, headers);
 
-/** The REST helpers for defineFns: get, post, put, patch, delete. */
-export const rest = { get, post, put, patch, delete: del };
+// One request + one match, for tests that need nothing else from the answer: the same arguments as get/post/…, the
+// pattern next (before the optional headers, so it is easy to spot); they run ctx.match(answer, pattern) — a
+// mismatch fails the test — and return the answer. One step in the report.
+//   await ctx.fns.matchGet("Patient/pt-1", {}, { status: 200, body: { id: "pt-1" } });
+//   await ctx.fns.matchPost("Patient", { resourceType: "Patient" }, { status: 201, headers: { location: /Patient\// } });
+const checked = (ctx: TestCtx, pattern: unknown) => (a: Answer) => { ctx.match(a, pattern); return a; };
+/** GET then ctx.match(answer, pattern): matchGet("Patient/pt-1", {}, { status: 200, body: { id: "pt-1" } }). */
+export const matchGet = (ctx: TestCtx, path: string, query: Query, pattern: unknown, headers: Record<string, string> = {}) =>
+  get(ctx, path, query, headers).then(checked(ctx, pattern));
+/** POST then ctx.match(answer, pattern): matchPost("Patient", resource, { status: 201 }, { Prefer: "return=minimal" }). */
+export const matchPost = (ctx: TestCtx, path: string, body: unknown, pattern: unknown, headers: Record<string, string> = {}) =>
+  post(ctx, path, body, headers).then(checked(ctx, pattern));
+/** PUT then ctx.match(answer, pattern). */
+export const matchPut = (ctx: TestCtx, path: string, body: unknown, pattern: unknown, headers: Record<string, string> = {}) =>
+  put(ctx, path, body, headers).then(checked(ctx, pattern));
+/** PATCH then ctx.match(answer, pattern). */
+export const matchPatch = (ctx: TestCtx, path: string, body: unknown, pattern: unknown, headers: Record<string, string> = {}) =>
+  patch(ctx, path, body, headers).then(checked(ctx, pattern));
+/** DELETE then ctx.match(answer, pattern): matchDelete("Patient/pt-1", { status: { $enum: [200, 204] } }). */
+export const matchDelete = (ctx: TestCtx, path: string, pattern: unknown, headers: Record<string, string> = {}) =>
+  del(ctx, path, headers).then(checked(ctx, pattern));
+
+/** The REST helpers for defineFns: get, post, put, patch, delete and their match* forms. */
+export const rest = { get, post, put, patch, delete: del, matchGet, matchPost, matchPut, matchPatch, matchDelete };

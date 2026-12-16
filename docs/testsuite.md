@@ -113,6 +113,14 @@ Accept/Content-Type `application/fhir+json` unless given) and return `{ status, 
 parsed by Content-Type (json, ndjson → rows, csv → row objects, empty → null). They never assert or throw on
 4xx/5xx. Use them in tests instead of `ctx.server.read/create/…`, which hide method and path; those stay for fixtures.
 Rows whose order the spec leaves open: `ctx.is.unordered([...])`.
+A test that is one request and one check uses the `match*` form — same arguments, the pattern before the optional
+headers; it matches, fails the test on a mismatch and returns the answer:
+
+```ts
+await ctx.fns.matchPost("Patient", { resourceType: "Patient", gender: "female" },
+  { status: 201, headers: { location: /Patient\// } }, { Prefer: "return=minimal" });
+```
+
 
 ```ts
 "run-resource": {
