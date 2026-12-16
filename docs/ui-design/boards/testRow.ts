@@ -56,19 +56,27 @@ ctx.<span class="text-purple-700">match</span>(r, {
     { id: <span class="text-blue-800">"ftsof-p3"</span>, gender: <span class="text-blue-800">"female"</span>, birth_date: <span class="text-blue-800">"2001-09-09"</span> },
   ]),
 });</pre></div>`;
-  const evidence = `<div class="overflow-hidden rounded-lg border border-gray-200" data-widget-id="testRow.evidence">
-    <div class="flex h-8 items-center gap-2 border-b border-gray-200 px-3 text-[12px]">
+  // ④ evidence for several requests: one compact row per call (no inner scroll box — the page is the only scroll);
+  //   a row opens in place to its headers and body; the failing call is open by default, the others are closed.
+  const call = (o: { step?: string; m: string; path: string; st: number; ms: number; open?: boolean; body?: string; bad?: string }) =>
+    `${o.step ? `<div class="flex items-center gap-2 pt-2 text-gray-700"><span class="font-semibold">ctx.fns.${o.step}</span><span class="ml-auto text-gray-400">${o.ms} ms</span></div>` : ""}
+    <details class="group border-t border-gray-100 pl-4"${o.open ? " open" : ""}>
+      <summary class="flex h-7 cursor-pointer list-none items-center gap-2"><span class="text-gray-400 transition group-open:rotate-90">›</span><span class="w-10 font-semibold">${o.m}</span><span class="min-w-0 flex-1 truncate">${o.path}</span><span class="${o.st >= 400 ? "text-red-600" : "text-green-700"}">${o.st}</span></summary>
+      ${o.body ? `<pre class="mb-2 ml-4 whitespace-pre-wrap rounded bg-gray-50 p-2 leading-5">${o.body}</pre>` : ""}${o.bad ? `<div class="mb-2 ml-4 text-[11px] text-red-600">${o.bad}</div>` : ""}
+    </details>`;
+  const evidence = `<div class="self-start" data-widget-id="testRow.evidence">
+    <div class="flex h-8 items-center gap-2 border-b border-gray-200 text-[12px]">
       <span class="text-gray-500">Evidence</span>
-      <span class="rounded bg-gray-900 px-1.5 py-0.5 text-white">sof-js ✓</span><span class="rounded px-1.5 py-0.5 text-gray-500">Aidbox n/s</span>${note("4")}</div>
-    <div class="space-y-2 px-3 py-2 font-mono text-[12px] text-gray-700">
-      <div class="flex items-center gap-2"><span class="font-semibold">ctx.fns.get</span>("$sql-run", {…}) <span class="ml-auto text-gray-400">12 ms</span></div>
-      <div class="flex items-center gap-2 pl-4"><span class="w-10 font-semibold">GET</span><span>/$sql-run?subjectReference=ViewDefinition/ftsof-patients&amp;_format=json</span><span class="ml-auto text-green-700">200</span></div>
-      <pre class="ml-4 rounded bg-gray-50 p-2 leading-5">content-type: application/json
-
-[{"id":"ftsof-p1","gender":"male","birth_date":"1980-01-01"},
- {"id":"ftsof-p2","gender":"female","birth_date":"1990-05-05"},
- {"id":"ftsof-p3","gender":"female","birth_date":"2001-09-09"}]</pre>
-      <div class="pl-4 text-[11px] text-gray-400">match: 3 of 3 checks passed</div>
+      <span class="rounded bg-gray-900 px-1.5 py-0.5 text-white">sof-js ✗</span><span class="rounded px-1.5 py-0.5 text-gray-500">Aidbox n/s</span>
+      <span class="ml-auto text-gray-400">4 calls · 41 ms</span>${note("4")}</div>
+    <div class="font-mono text-[12px] text-gray-700">
+      <div class="pt-2 text-[11px] text-gray-400">fixture data</div>
+      ${call({ m: "POST", path: "/ (transaction, 16 entries)", st: 200, ms: 9 })}
+      ${call({ step: 'post("$sql-run", {…})', m: "POST", path: "/$sql-run", st: 200, ms: 14 })}
+      ${call({ step: 'get("$sql-run", {…})', m: "GET", path: "/$sql-run?subjectReference=ViewDefinition/ftsof-patients&amp;_format=json", st: 200, ms: 12, open: true,
+        body: `content-type: application/json\n\n[{"id":"ftsof-p1","gender":"male","birth_date":"1980-01-01"},\n {"id":"ftsof-p2","gender":"female","birth_date":"1990-05-05"}]`,
+        bad: "match: body — expected 3 items in any order, got 2 (ftsof-p3 missing)" })}
+      ${call({ m: "GET", path: "/metadata", st: 200, ms: 6 })}
     </div></div>`;
 
   // ⑤ every server in one strip, with its reason — not only the failures
@@ -79,11 +87,11 @@ ctx.<span class="text-purple-700">match</span>(r, {
     <li>Servers that never ran this case fold into one column: the row is not six dots wide.</li>
     <li>The spec comes first: suite › page › section › anchor, the quote, and one link (now the link is shown twice).</li>
     <li>Metadata in one line of chips instead of a seven-row table; the full id is small and copies on click.</li>
-    <li>Code and evidence side by side: what the test expects next to what the chosen server answered, helper steps with their HTTP calls.</li>
+    <li>Code and evidence side by side. Many requests: one compact row per call under its helper step, no inner scroll; the failing call is open, the rest open in place on a click; the code stays in view (sticky) while the evidence grows.</li>
     <li>Every server in one strip with its reason (pass time, unsupported why, failure message); a failing one opens its evidence.</li>
   </ol>`;
 
   const body = `<div class="bg-white p-4 text-sm" data-widget-id="testRow.page">${head}${summary}
-    <div class="space-y-3 pb-4 pl-10 pr-3">${spec}${meta}<div class="grid grid-cols-2 gap-3">${code}${evidence}</div>${results}</div>${notes}</div>`;
+    <div class="space-y-3 pb-4 pl-10 pr-3">${spec}${meta}<div class="grid grid-cols-2 items-start gap-4"><div class="sticky top-0">${code}</div>${evidence}</div>${results}</div>${notes}</div>`;
   return d.board({ title: "Opened test — proposal", body });
 }
