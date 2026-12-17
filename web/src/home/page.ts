@@ -51,7 +51,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { o
         if (folded) continue;
         for (const su of M.suites.filter(s => g.suites.includes(s.id))) bodies.push(await ctx.fns.matrix.suiteBody({ model: M, suite: su, open: open.has(su.id), cases: opts.cases, test: opts.test }));
     }
-    const table = `<table class="w-full table-fixed text-[13px]"><colgroup><col class="w-[26rem]">${M.servers.map(() => "<col>").join("")}</colgroup>${head}${bodies.join("")}</table>`;
+    const table = `<table class="w-full table-fixed text-[13px]"><colgroup><col>${M.servers.map(() => `<col class="w-28">`).join("")}</colgroup>${head}${bodies.join("")}</table>`;
     const legend = `<div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-1 text-[12px] text-ink-subtle"><span>≥95%</span><span>70–94%</span><span>&lt;70%</span><span>▲/▼ pts vs previous run</span><span>n/s, – — not applicable (unsupported)</span><span>— not run</span><span class="ml-auto">Click a percent → the suite's cases and tests</span></div>`;
     const lead = [`${M.servers.length} servers`, `${M.groups.length} groups`, `${M.suites.length} suites`, `${M.results.toLocaleString("en-US")} results`, M.fhirtone ? `fhirtone ${M.fhirtone}` : ""].filter(Boolean).join(" · ");
     return `<section data-page="home" class="pt-6"><h1 class="text-[24px] font-bold tracking-[-0.012em] text-ink">Last run · ${esc(M.lastAt)}</h1><div class="mt-1 text-[13px] text-ink-subtle">${esc(lead)}</div><div class="mt-8">${table}${legend}</div></section>`;
