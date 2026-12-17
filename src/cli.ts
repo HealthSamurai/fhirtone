@@ -154,10 +154,13 @@ options: --config fhirtone.config.ts  --out dir  --store <spec>  --registry <git
   process.exit(!cmd || cmd === "--help" || cmd === "-h" || cmd === "help" ? 0 : 1);
 }
 const configPath = resolve(flag("config") ?? "fhirtone.config.ts");
-const servers = flag("server")?.split(",");
+let servers = flag("server")?.split(",");
 const storeFlag = flag("store");
 const runId = flag("run-id");
 const config = existsSync(configPath) ? (await import(configPath)).default : {};
+// a project may fix its servers and suites: fhirtone.config.ts { servers: ["aidbox"], suites: ["sql-on-fhir"] } — flags still win
+if (!servers && Array.isArray(config.servers)) servers = config.servers;
+if (cmd === "run" && !args.length && Array.isArray(config.suites)) args.push(...config.suites);
 const baseDir = dirname(configPath);
 const out = flag("out");
 const outDir = resolve(baseDir, (cmd === "report" ? undefined : out) ?? config.out ?? ".fhirtone/reports");

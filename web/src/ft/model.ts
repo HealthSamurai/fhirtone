@@ -40,8 +40,10 @@ const sum = (c?: Counts) => ({ pass: c?.pass ?? 0, fail: (c?.fail ?? 0) + (c?.er
  * suite metadata from the newest run of each suite, servers ranked by passes in FHIR suites.
  */
 export default async function (ctx: Context, _session: Session | null, _opts: {}): Promise<Model> {
-    const { store } = await ctx.fns.ft.store({});
-    const all = await store.cells();                                  // newest first
+    const { store, config } = await ctx.fns.ft.store({});
+    // a project that fixes its servers / suites (fhirtone.config.ts) shows only those
+    const only = (list: unknown, id: string) => !Array.isArray(list) || list.includes(id);
+    const all = (await store.cells()).filter(c => only(config.servers, c.server) && only(config.suites, c.suite)); // newest first
     const latest: Model["latest"] = {}, prev: Model["prev"] = {};
     for (const c of all) {
         const l = (latest[c.suite] ??= {});
