@@ -194,3 +194,11 @@ test('ctx.fns: a suite helper call is a step, and the HTTP calls made inside it 
   expect(results[1].steps).toEqual([{ name: 'boom', args: '[]', error: 'no', ms: expect.any(Number) }]);
   expect(results[1].exchanges!.map(x => x.step)).toEqual([0]);
 });
+
+test('level is part of ctx.test and of the plan', async () => {
+  const [r] = await runNative(`export default { tests: {
+    a: { title: 'a', level: 'SHOULD', test: ctx => ctx.log(ctx.test.level) },
+  } }`);
+  expect(r.status).toBe('pass');
+  expect(r.message).toBe('SHOULD');
+});

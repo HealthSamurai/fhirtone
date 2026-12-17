@@ -68,6 +68,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
     const label = (s: string) => `<span class="text-ink-subtle">${s}</span>`;
     const scalars = data.filter(([, v]) => v === null || typeof v !== "object");
     const meta = `<div class="flex flex-wrap items-center gap-2 text-[12px]" data-part="meta">
+    ${def?.level ? `<span class="inline-flex h-6 items-center rounded px-2 font-mono text-[12px] font-bold ${def.level === "SHALL" ? "bg-ink text-white" : def.level === "SHOULD" ? "border border-ink text-ink" : "border border-hairline text-ink-subtle"}" title="conformance level of the rule">${def.level}</span>` : ""}
     ${(def?.features ?? []).map(chip).join("")}
     ${fixtures.length ? label("fixture") + fixtures.join("") : ""}
     ${helpers.length ? label("helpers") + helpers.join("") : ""}

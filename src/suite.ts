@@ -20,6 +20,8 @@ import type { Receiver, ReceiverOpts } from "./receiver";
 
 type Fields = Record<string, unknown>;
 
+/** Conformance level of a rule, as the spec words it (RFC 2119). */
+export type Level = "SHALL" | "SHOULD" | "MAY";
 /** A quote of the spec: its text, or { spec, text } with the place it comes from (relative to the suite's canonical). */
 export type Quote = string | { spec?: string; text: string };
 /** A quote as reports carry it: always an object; `spec` as written in the test (resolve it with specUrl). */
@@ -76,6 +78,7 @@ export interface TestInfo<TD = Fields> {
   readonly title: string;
   readonly spec?: string;
   readonly quote: readonly SpecQuote[];
+  readonly level?: Level;
   readonly features: readonly string[];
   readonly tags: readonly string[];
   readonly fixtures: readonly string[];
@@ -97,6 +100,9 @@ export interface TestDef<F = Fields, D = Fields, Id extends string = string> {
    *  when the rule is spread over places: { spec, text } gives a quote its own link (else the test's `spec`).
    *  Shown under the spec link on the web page and by `plan`. */
   quote?: Quote | Quote[];
+  /** How strong the rule is in the spec: SHALL (must), SHOULD (recommended), MAY (optional). Shown next to the test;
+   *  a failed SHOULD is still a fail, but reports can tell it from a failed SHALL. */
+  level?: Level;
   tags?: string[];
   /** Keys of fixtures this test needs; they are set up first (once per server) and come in ctx.fixtures.<key>.
    *  A fixture that failed → this test is "error"; unsupported → "unsupported". Tests never pass data to each other. */

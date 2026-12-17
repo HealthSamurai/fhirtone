@@ -11,7 +11,7 @@ import { quotesOf, type TestSuite } from "./suite";
 import type { Capabilities, Resource, Suite } from "./types";
 import { objects, strings, string, serverRests, type JsonObject } from "./caps-json";
 
-export interface PlannedNative { id: string; title: string; features: string[]; fixtures: { key: string; features: string[]; steps: string[] }[]; readOnly?: boolean; spec?: string; quote?: { text: string; spec?: string }[] }
+export interface PlannedNative { id: string; title: string; features: string[]; fixtures: { key: string; features: string[]; steps: string[] }[]; readOnly?: boolean; spec?: string; level?: string; quote?: { text: string; spec?: string }[] }
 
 /** The case files of a native suite (one unit for a legacy suite.ts). */
 export async function loadNative(suite: Suite) {
@@ -35,7 +35,7 @@ function planUnit(suite: Suite, prefix: string, def: TestSuite): PlannedNative[]
     return [...fixtureChain(f.fixtures ?? [], seen), { key: k, features: f.features ?? [], steps }];
   });
   return Object.entries(def.tests).filter(([id]) => selected(suite.only, prefix + id))
-    .map(([id, t]) => ({ id: prefix + id, title: t.title, features: t.features ?? [], fixtures: fixtureChain(t.fixtures ?? []), readOnly: t.readOnly, spec: specUrl(suite, t.spec, def.spec), ...(t.quote ? { quote: quotesOf(t.quote).map(q => ({ text: q.text, ...(q.spec ? { spec: specUrl(suite, q.spec) } : {}) })) } : {}) }));
+    .map(([id, t]) => ({ id: prefix + id, title: t.title, features: t.features ?? [], fixtures: fixtureChain(t.fixtures ?? []), readOnly: t.readOnly, spec: specUrl(suite, t.spec, def.spec), ...(t.level ? { level: t.level } : {}), ...(t.quote ? { quote: quotesOf(t.quote).map(q => ({ text: q.text, ...(q.spec ? { spec: specUrl(suite, q.spec) } : {}) })) } : {}) }));
 }
 
 /** All features a test needs: its own plus those of its fixtures; "a or b" counts as both a and b. */

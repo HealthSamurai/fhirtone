@@ -213,6 +213,9 @@ out of suites.
 
 `fhirtone docs <topic>` prints the reference of the installed version:
 
+- **Level of the rule.** `level: "SHALL" | "SHOULD" | "MAY"` — the conformance word the quote uses. A SHALL test fails
+  a non-conformant server; a SHOULD test fails too but reports show it as a recommendation; test a MAY only to check
+  that an advertised option works (otherwise `unsupported`).
 - `suite-package` — `package.json`, the `fhirtone` key, case files, suites as npm packages
 - `testsuite` — test fields, feature gates, fixtures and cleanup, `ctx`, generators, test data and `ctx.test`
 - `match` — `ctx.match` patterns and `ctx.is` predicates

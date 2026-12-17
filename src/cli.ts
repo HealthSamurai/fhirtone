@@ -269,7 +269,7 @@ if (cmd === "plan" || cmd === "caps" || cmd === "suites") {
       if (only && !tests.length) { console.error(`suite ${id}: no test "${only}"`); process.exit(1); }
       const w = Math.max(...tests.map(t => t.id.length));
       for (const t of tests) {
-        console.log(`${t.id.padEnd(w)}  ${t.title}${t.readOnly ? "  (read-only)" : ""}`);
+        console.log(`${t.id.padEnd(w)}  ${t.level ? t.level + "  " : ""}${t.title}${t.readOnly ? "  (read-only)" : ""}`);
         if (t.spec) console.log(`${"".padEnd(w)}  rule: ${t.spec}`);
         for (const q of t.quote ?? []) console.log(`${"".padEnd(w)}  says: "${q.text.replace(/\s+/g, " ")}"${q.spec ? ` (${q.spec})` : ""}`);
         if (t.features.length) console.log(`${"".padEnd(w)}  features: ${t.features.join(", ")}`);
