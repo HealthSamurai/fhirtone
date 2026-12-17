@@ -1,19 +1,28 @@
-import { defineCase } from "fhirtone";
+// The server answers GET [base]/metadata with a CapabilityStatement (R4 http.html#capabilities).
+import { suite } from "../suite";
 
-export default defineCase({
+export default suite.defineCase({
   title: "Server answers /metadata",
-  data: { expectedType: "CapabilityStatement" },   // plain data for tests: ctx.data
+  spec: "https://hl7.org/fhir/R4/http.html#capabilities",
+  quote:
+    "The capabilities interaction retrieves the information about a server's capabilities - which portions of this specification it supports.",
   tests: {
+    // ---- 3.1.0.10 capabilities
     metadata: {
       title: "server returns a CapabilityStatement",
-      readOnly: true,                  // no side effects: the runner checks it
+      spec: "https://hl7.org/fhir/R4/http.html#capabilities",
+      quote:
+        "Applications SHALL return a resource that describes the functionality of the server end-point.",
+      readOnly: true, // no side effects: the runner checks it
       test: async ctx => {
-        const r = await ctx.server.fetch("metadata");
-        ctx.match(r, {
-          status: 200,
-          headers: { "content-type": /fhir\+json/ },
-          body: { resourceType: ctx.data.expectedType },
-        });
+        await ctx.fns.matchGet(
+          { path: "metadata" },
+          {
+            status: 200,
+            headers: { "content-type": /fhir\+json/ },
+            body: { resourceType: "CapabilityStatement" },
+          },
+        );
       },
     },
   },

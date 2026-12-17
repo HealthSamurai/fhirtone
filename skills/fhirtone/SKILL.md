@@ -63,21 +63,31 @@ fhirtone new case my-ig read                                                  # 
 ```
 
 ```ts
-import { defineCase } from "fhirtone";
+// suite.ts — the suite's helpers on ctx.fns: the REST helpers of the SDK plus your own
+import { defineFns, rest } from "fhirtone";
+export const suite = defineFns({ ...rest });
 
-export default defineCase({
-  title: "Read",
+// cases/crud.ts
+import { suite } from "../suite";
+
+export default suite.defineCase({
+  title: "RESTful API: read",
+  spec: "http.html",                                            // resolved against fhirtone.spec.canonical
+  quote: "This page describes the RESTful interactions of FHIR.",
   fixtures: { patient: { resources: { pt: { resourceType: "Patient", birthDate: "1990-02-03" } } } },
   tests: {
+    // ---- 3.1.0.2 read
     read: {                                                     // stable id: results are compared by it
       title: "[3.1.0.2] read returns 200 and the same content", // [section] or [req-id] of the rule
-      spec: "http.html#read",                                   // resolved against fhirtone.spec.canonical
+      spec: "http.html#read",
+      quote: "The read interaction accesses the current contents of a resource.",
       features: ["interaction:Patient.read"],                   // not declared by the server → unsupported
       readOnly: true,                                           // the runner checks the test only reads
       fixtures: ["patient"],
       async test(ctx) {
         const { pt } = ctx.fixtures.patient;
-        ctx.match(await ctx.server.read("Patient", pt.id), { status: 200, body: { id: pt.id, birthDate: "1990-02-03" } });
+        const r = await ctx.fns.get({ path: `Patient/${pt.id}` });
+        ctx.match(r, { status: 200, body: { resourceType: "Patient", id: pt.id, birthDate: "1990-02-03" } });
       },
     },
   },
@@ -89,10 +99,10 @@ export default defineCase({
 2. **One test, one rule.** Stable id, a `spec` link and a `[3.1.0.2]` or `[req-id]` anchor in the title (only a
    dotted section number or a hyphenated id counts). Declare `features` against `/metadata`: a missing required
    interaction is `unsupported`; an omitted optional flag lets the test run; `"a or b"` is met by either. Write
-   every test out in full: no tables of rows, no loops that make tests. Inputs and expected values go into the
-   test's `data` (plain JSON, shown on the web page) and are read as `ctx.test.data`; when many tests differ only
-   in data, generate the case file. Bump `version` in `package.json` when tests change.
-3. **Isolate data.** Disposable servers, lazy fixtures for shared setup, fresh `ctx.gen` data for tests that write
+   every test out in full: no `cases()`, no tables of rows, no loops that make tests. When many tests differ only in data,
+   generate the case file (every test still written out in it). Bump `version` in `package.json` when tests change.
+   See **Readable tests** below.
+3. **Isolate data.** Disposable servers, setup inside the test that needs it (fixtures only for large shared data), fresh `ctx.gen` data for tests that write
    (`ctx.gen.patient({ birthDate: "1950-01-01" })` — overrides replace whole fields; nothing is validated).
    Mark `readOnly: true` only when the test's own requests are safe. Fixture imports can overwrite ids; cleanup
    deletes, it does not restore.
@@ -105,6 +115,75 @@ export default defineCase({
 
 Statuses: pass; fail = an assertion failed (the server breaks the rule); unsupported = not declared or
 `ctx.unsupported`; error = setup, `ctx.ok` or a timeout broke, the rule was not checked.
+
+### Readable tests
+
+A test reads top to bottom as the HTTP exchange it checks: the request as it goes over the wire, then the whole
+expected answer. Repeating data between tests is fine; indirection is not.
+
+- **Inline the request and the expected values.** Put the resources, the view, the query and the expected rows
+  right in the call and in `ctx.match`, even when a neighbouring test has the same ones. Do not move them into
+  `data` or a constant just to share them. `data` + `ctx.test.data` is only for a generated case file.
+- **Inline setup.** A test creates what it needs in its own body: the `ctx.fns.post` / `put` / `delete` calls
+  with the resources written out at the top of the test, ids from `ctx.gen.uid()` or fixed ones, then the request
+  under test and one `ctx.match`. Fixtures only for large shared data (an import of many resources). A test that
+  writes its own setup is not `readOnly`.
+- **Requests as over the wire.** Method, path, query, headers and body stay visible in the test. The SDK's
+  `rest` helpers do that, each taking one request object `{ path, query?, headers?, body? }` — named fields, never
+  positional arguments: `ctx.fns.get({ path, query })`, `post({ path, headers, body })`, `put`, `patch`, `delete` —
+  `ctx.fns.put({ path: `Patient/${id}`, headers: { "If-Match": etag }, body: { resourceType: "Patient", id, gender: "male" } })`,
+  `ctx.fns.post({ path: "", body: { resourceType: "Bundle", type: "transaction", entry: [...] } })`. Not `ctx.server.read/create/…`
+  in tests, and no operation wrappers (`runPost(params)`, `createPatient()`) that hide the method, path or body.
+  Accept and Content-Type default to `application/fhir+json`. `ctx.server.*` stays for fixture setup.
+- **The helper parses, the test asserts.** Each returns `{ status, headers, text, body }` with `body` parsed by
+  its Content-Type (json → value, ndjson → rows, csv → row objects by the header, empty → null), so the test needs
+  no `json(…)`, `ids(…)` chains. Helpers never assert and do not throw on 4xx/5xx.
+- **One request, one check: `match*`.** When the test needs nothing else from the answer, `matchGet(request,
+  expect)`, `matchPost`, `matchPut`, `matchPatch`, `matchDelete` send and `ctx.match` in one step: the request
+  object first, the expected answer `{ status, headers, body }` second — `await ctx.fns.matchGet({ path:
+  `Patient/${pt.id}` }, { status: 200, body: { id: pt.id } })`. Keep `get`/`post` + `ctx.match` when the answer is used later.
+- **One `ctx.match` for the answer.** Status, headers and body in one pattern. Rows whose order the spec leaves
+  open: `body: ctx.is.unordered([{ id: "p1", … }, { id: "p2", … }])` (exactly these, any order).
+- **Shared helpers live in the suite object.** `suite.ts` exports `defineFns({ ...rest, kickOff, … }, { sqlQuery, … })`:
+  the first group gets the test's ctx and each call is a step in the report with its HTTP calls under it, the
+  second group are plain builders and parsers. Cases use `suite.defineCase({...})` and call `ctx.fns.<name>`; the
+  web page lists the helpers on the case page and opens their code.
+- **Follow the spec page.** One case per spec page, a `// ---- 3.1.0.2 read` section per chapter in the page's order, one test
+  per rule of a subsection or per row of an error table, the rule's anchor in the title (`[run-1]`).
+- **Link and quote the spec.** Every test and every case has `spec` (the page and anchor of the rule:
+  `"OperationDefinition-SQLRun.html#run-2"`) and `quote` (the spec's own words for that rule, copied as written,
+  a sentence or two — not a paraphrase). A case's quote says what the page covers. The web page shows the quote
+  under the link, `fhirtone plan` prints it as `says:`.
+
+Bad — the reader has to decode helpers and jump to `data`:
+
+```ts
+const { view, resource, expect } = ctx.test.data;
+const r = await runPost(ctx, [{ name: "subjectResource", resource: view }, ...resource.map(resource => ({ name: "resource", resource }))]);
+ctx.expect(r.status).toBe(200);
+ctx.expect(ids(json(r.text))).toEqual(expect);
+```
+
+Good — the request and the answer as they are:
+
+```ts
+"run-resource": {
+  title: "[run-2] resource: the ViewDefinition runs over inline resources, not server data",
+  features: ["op:sql-run"], readOnly: true,
+  test: async ctx => {
+    const r = await ctx.fns.post({ path: "$sql-run", body: {
+      resourceType: "Parameters",
+      parameter: [
+        { name: "subjectResource", resource: { resourceType: "ViewDefinition", status: "active", resource: "Patient", select: [{ column: [{ name: "id", path: "id" }] }] } },
+        { name: "resource", resource: { resourceType: "Patient", id: "inline-1" } },
+        { name: "resource", resource: { resourceType: "Patient", id: "inline-2" } },
+        { name: "_format", valueCode: "json" },
+      ],
+    } });
+    ctx.match(r, { status: 200, body: ctx.is.unordered([{ id: "inline-1" }, { id: "inline-2" }]) });
+  },
+},
+```
 
 ## Add a server
 
@@ -138,6 +217,9 @@ out of suites.
 
 `fhirtone docs <topic>` prints the reference of the installed version:
 
+- **Level of the rule.** `level: "SHALL" | "SHOULD" | "MAY"` — the conformance word the quote uses. A SHALL test fails
+  a non-conformant server; a SHOULD test fails too but reports show it as a recommendation; test a MAY only to check
+  that an advertised option works (otherwise `unsupported`).
 - `suite-package` — `package.json`, the `fhirtone` key, case files, suites as npm packages
 - `testsuite` — test fields, feature gates, fixtures and cleanup, `ctx`, generators, test data and `ctx.test`
 - `match` — `ctx.match` patterns and `ctx.is` predicates

@@ -5,15 +5,45 @@ export const U = "http://fhirtone.dev/sof";
 export const VD = "ViewDefinition/ftsof-patients";
 export const P = (parameter: unknown[]) => ({ resourceType: "Parameters", parameter });
 
-/** GET $sql-run with query parameters (repeated keys allowed). Raw response, body as text. */
-export async function run(ctx: TestCtx, q: [string, string][], headers: Record<string, string> = {}) {
-  const r = await ctx.server.fetch(`$sql-run?${new URLSearchParams(q)}`, { headers: { accept: "*/*", ...headers } });
-  return { status: r.status, headers: r.headers, text: await r.text() };
+/** An answer as a test reads it: status, headers, the raw text, and `body` parsed by its Content-Type —
+ *  json / fhir+json → the value, ndjson → an array of the lines' values, csv → an array of row objects keyed by
+ *  the header row (values as strings), anything else or unparseable → the text itself. */
+export interface Answer { status: number; headers: Headers; text: string; body: unknown }
+
+export function answer(status: number, headers: Headers, text: string): Answer {
+  const type = headers.get("content-type") ?? "";
+  let body: unknown = text;
+  try {
+    if (/ndjson/.test(type)) body = text.split("\n").filter(l => l.trim()).map(l => JSON.parse(l));
+    else if (/json/.test(type)) body = JSON.parse(text);
+    else if (/text\/csv/.test(type)) {
+      const [head, ...data] = csvRows(text);
+      body = head ? data.map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""]))) : [];
+    } else if (text.trim().startsWith("{") || text.trim().startsWith("[")) body = JSON.parse(text);
+  } catch { body = text; }
+  return { status, headers, text, body };
 }
-/** POST $sql-run with a Parameters body. */
-export async function runPost(ctx: TestCtx, parameter: unknown[], headers: Record<string, string> = {}) {
-  const r = await ctx.server.fetch("$sql-run", { method: "POST", body: JSON.stringify(P(parameter)), headers: { accept: "*/*", ...headers } });
-  return { status: r.status, headers: r.headers, text: await r.text() };
+
+/** Query parameters by name; a list repeats the key: { patient: ["Patient/a", "Patient/b"] }. */
+export type Query = Record<string, string | string[]>;
+
+/** A request: the path relative to the server base, the query (GET only), headers and the body. */
+export interface Req { path: string; query?: Query; headers?: Record<string, string>; body?: unknown }
+
+/** GET [base]/<path>?<query>: get({ path: "$sql-run", query: { subjectReference: VD, _format: "json" } }). Accept
+ *  defaults to any type (the operation answers csv, ndjson, …). The answer with its body parsed (see Answer). */
+export async function get(ctx: TestCtx, { path, query = {}, headers = {} }: Omit<Req, "body">): Promise<Answer> {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) for (const one of Array.isArray(v) ? v : [v]) q.append(k, one);
+  const r = await ctx.server.fetch(`${path}${[...q].length ? "?" + q : ""}`, { headers: { accept: "*/*", ...headers } });
+  return answer(r.status, r.headers, await r.text());
+}
+
+/** POST [base]/<path> with a JSON body (an object, sent as application/fhir+json):
+ *  post({ path: "$sql-run", body: { resourceType: "Parameters", parameter: [...] } }). The answer with its body parsed. */
+export async function post(ctx: TestCtx, { path, body, headers = {} }: Omit<Req, "query">): Promise<Answer> {
+  const r = await ctx.server.fetch(path, { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers: { accept: "*/*", ...headers } });
+  return answer(r.status, r.headers, await r.text());
 }
 
 /** Status and body of a raw response, for ctx.match: the body parsed as JSON, or the text itself when it is not
@@ -135,13 +165,14 @@ export function param(resource: unknown, name: string): Row | undefined {
   return rows((resource as Row).parameter).find(p => p.name === name);
 }
 
-/** POST $sql-export with Prefer: respond-async (unless headers override it) and a Parameters body; raw response,
- *  body as text. A rejection is synchronous, so this is the whole answer for a bad request. */
-export async function kickOff(ctx: TestCtx, parameter: unknown[], headers: Record<string, string> = {}) {
+/** POST [base]/$sql-export with Prefer: respond-async (unless headers override it) and the body
+ *  { resourceType: "Parameters", parameter }. The answer with its body parsed (see Answer). A rejection is
+ *  synchronous, so this is the whole answer for a bad request. */
+export async function kickOff(ctx: TestCtx, parameter: unknown[], headers: Record<string, string> = {}): Promise<Answer> {
   const h = new Headers({ prefer: "respond-async", ...headers });
   if (!h.get("prefer")) h.delete("prefer"); // prefer: "" sends no Prefer header at all
   const r = await ctx.server.fetch("$sql-export", { method: "POST", headers: h, body: JSON.stringify(P(parameter)) });
-  return { status: r.status, headers: r.headers, text: await r.text() };
+  return answer(r.status, r.headers, await r.text());
 }
 
 /** Poll a status URL (redirects not followed) until it stops answering 202; the last response, body as text. */
@@ -158,7 +189,7 @@ export async function pollDone(ctx: TestCtx, statusUrl: string) {
  *  status completed). Returns the kick-off body, the status and result URLs, the manifest and its output entries. */
 export async function exportRun(ctx: TestCtx, parameter: unknown[], headers: Record<string, string> = {}) {
   const k = await kickOff(ctx, parameter, headers);
-  ctx.match(reply(k), { status: 202 });
+  ctx.match(k, { status: 202 });
   ctx.match(k.headers, { "content-location": ctx.is.String });
   const statusUrl = string(k.headers.get("content-location"));
   const done = await pollDone(ctx, statusUrl);
@@ -168,8 +199,8 @@ export async function exportRun(ctx: TestCtx, parameter: unknown[], headers: Rec
   const m = await ctx.server.request("GET", resultUrl);
   ctx.match(m, { status: 200, body: { resourceType: "Parameters", parameter: ctx.is.contains({ name: "status", valueCode: "completed" }) } });
   const manifest = object(ctx.ok(m));
-  let accepted: unknown = null;
-  try { accepted = json(k.text); } catch { /* the kick-off body is optional (com-19) */ }
+  // the kick-off body is optional (com-19): null when there is none
+  const accepted: unknown = k.body && typeof k.body === "object" ? k.body : null;
   return { accepted, statusUrl, resultUrl, manifest, outputs: rows(manifest.parameter).filter(p => p.name === "output") };
 }
 
@@ -185,8 +216,8 @@ export function outputUrl(ctx: TestCtx, outputs: Row[], name: string) {
   return outputPart(o, "location", "valueUri");
 }
 
-/** GET an export file (any media type); raw response, body as text. */
-export async function download(ctx: TestCtx, url: string) {
+/** GET an export file (any media type). The answer with its body parsed by its Content-Type (see Answer). */
+export async function download(ctx: TestCtx, url: string): Promise<Answer> {
   const r = await ctx.server.fetch(url, { headers: { accept: "*/*" } });
-  return { status: r.status, headers: r.headers, text: await r.text() };
+  return answer(r.status, r.headers, await r.text());
 }

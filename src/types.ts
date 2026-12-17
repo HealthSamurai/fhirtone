@@ -155,6 +155,10 @@ export interface PlannedTest {
   anchors: string[];     // from "[exp-6]" in titles
   /** Full URL of the rule: the test's (or its case's) spec resolved against the suite's spec.canonical. */
   spec?: string;
+  /** SHALL / SHOULD / MAY of the rule (TestDef.level). */
+  level?: "SHALL" | "SHOULD" | "MAY";
+  /** The spec's own words for the rule (TestDef.quote), each with the full URL of its place when it names one. */
+  quote?: { text: string; spec?: string; author?: string }[];
   line?: number;
 }
 /** One cell of the matrix as the framework receives it. */
@@ -193,6 +197,16 @@ export interface Result {
   line?: number;
   /** HTTP calls the test made, in order (bodies truncated) */
   exchanges?: Exchange[];
+  /** Calls of the suite's helpers (ctx.fns.*) in order; an exchange made inside one points at it by `step`. */
+  steps?: Step[];
+}
+/** One call of a suite helper, ctx.fns.<name>(...args): arguments and result as short JSON. */
+export interface Step {
+  name: string;
+  args: string;
+  result?: string;
+  error?: string;
+  ms: number;
 }
 /** One HTTP request/response pair made by a test. */
 export interface Exchange {
@@ -207,6 +221,8 @@ export interface Exchange {
   error?: string;
   /** Where the call came from when not the test itself, e.g. "fixture patient". */
   note?: string;
+  /** Index in Result.steps of the ctx.fns call that made this request. */
+  step?: number;
 }
 export interface RunInfo {
   runId: string;

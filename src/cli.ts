@@ -154,10 +154,13 @@ options: --config fhirtone.config.ts  --out dir  --store <spec>  --registry <git
   process.exit(!cmd || cmd === "--help" || cmd === "-h" || cmd === "help" ? 0 : 1);
 }
 const configPath = resolve(flag("config") ?? "fhirtone.config.ts");
-const servers = flag("server")?.split(",");
+let servers = flag("server")?.split(",");
 const storeFlag = flag("store");
 const runId = flag("run-id");
 const config = existsSync(configPath) ? (await import(configPath)).default : {};
+// a project may fix its servers and suites: fhirtone.config.ts { servers: ["aidbox"], suites: ["sql-on-fhir"] } — flags still win
+if (!servers && Array.isArray(config.servers)) servers = config.servers;
+if (cmd === "run" && !args.length && Array.isArray(config.suites)) args.push(...config.suites);
 const baseDir = dirname(configPath);
 const out = flag("out");
 const outDir = resolve(baseDir, (cmd === "report" ? undefined : out) ?? config.out ?? ".fhirtone/reports");
@@ -266,8 +269,9 @@ if (cmd === "plan" || cmd === "caps" || cmd === "suites") {
       if (only && !tests.length) { console.error(`suite ${id}: no test "${only}"`); process.exit(1); }
       const w = Math.max(...tests.map(t => t.id.length));
       for (const t of tests) {
-        console.log(`${t.id.padEnd(w)}  ${t.title}${t.readOnly ? "  (read-only)" : ""}`);
+        console.log(`${t.id.padEnd(w)}  ${t.level ? t.level + "  " : ""}${t.title}${t.readOnly ? "  (read-only)" : ""}`);
         if (t.spec) console.log(`${"".padEnd(w)}  rule: ${t.spec}`);
+        for (const q of t.quote ?? []) console.log(`${"".padEnd(w)}  says: "${q.text.replace(/\s+/g, " ")}"${q.spec ? ` (${q.spec})` : ""}`);
         if (t.features.length) console.log(`${"".padEnd(w)}  features: ${t.features.join(", ")}`);
         for (const f of t.fixtures) console.log(`${"".padEnd(w)}  fixture ${f.key} (${f.steps.join(", ") || "empty"})${f.features.length ? " features: " + f.features.join(", ") : ""}`);
       }

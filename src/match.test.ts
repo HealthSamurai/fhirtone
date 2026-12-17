@@ -82,3 +82,25 @@ test('built-in predicates accept their advertised values and reject near misses'
   for (const v of ['', null, undefined]) expect(is.NotEmpty(v)).toBe(false);
   for (const v of [0, false, ' ']) expect(is.NotEmpty(v)).toBe(true);
 });
+
+test('is.unordered: exactly these items in any order, each pattern its own item', () => {
+  const rows = [{ id: 'b', n: 2 }, { id: 'a', n: 1 }];
+  expect(match(rows, is.unordered([{ id: 'a' }, { id: 'b', n: 2 }]))).toEqual([]);
+  expect(match(rows, is.unordered([{ id: 'a' }]))).toHaveLength(1);
+  expect(match(rows, is.unordered([{ id: 'a' }, { id: 'a' }]))).toHaveLength(1);
+  expect(match(rows, is.unordered([{ id: 'a' }, { id: 'c' }]))).toHaveLength(1);
+  expect(match('ab', is.unordered(['a', 'b']))).toHaveLength(1);
+});
+
+test('is.all matches every pattern: an exact length and an ordered prefix together', () => {
+  const entry = [{ id: 'a' }, { id: 'b' }];
+  expect(match(entry, is.all(is.length(2), [{ id: 'a' }, { id: 'b' }]))).toEqual([]);
+  expect(match([...entry, { id: 'c' }], is.all(is.length(2), [{ id: 'a' }, { id: 'b' }])).length).toBe(1);
+});
+
+test('is.EmptyString takes an empty or whitespace-only string and nothing else', () => {
+  expect(match({ text: "" }, { text: is.EmptyString })).toEqual([]);
+  expect(match({ text: " \n" }, { text: is.EmptyString })).toEqual([]);
+  expect(match({ text: "{}" }, { text: is.EmptyString }).length).toBe(1);
+  expect(match({ text: null }, { text: is.EmptyString }).length).toBe(1);
+});

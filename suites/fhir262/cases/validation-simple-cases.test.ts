@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import { connection } from "../../../lib/fhir262";
 
-
 describe("minimal resource (Patient)", () => {
   it("is valid", async () => {
     const res = await connection.rest.operation("Patient", "$validate", {

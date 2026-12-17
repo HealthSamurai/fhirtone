@@ -18,11 +18,13 @@ export { FHIRServer, FHIRError, resolve } from "./server";
 export { ComposeServer } from "./compose-server";
 export type { Bundle, FHIRResponse, StartOpts, ImportResult, SearchParams, RequestOpts } from "./server";
 export type * from "./types";
-export { Unsupported, SetupError, defineSuite, defineCase } from "./suite";
-export type { TestSuite, TestDef, FixtureDef, TestCtx, TestInfo } from "./suite";
+export { Unsupported, SetupError, defineSuite, defineCase, defineFns } from "./suite";
+export type { TestSuite, TestDef, FixtureDef, TestCtx, TestInfo, Suite as SuiteHelpers, SuiteFn, BoundFns, CtxFns, Quote, SpecQuote, Level } from "./suite";
 export type { Gen } from "./gen";
 export type { Receiver, ReceiverOpts, Incoming } from "./receiver";
 export { match } from "./match";
+export { rest, get, post, put, patch, answer, matchGet, matchPost, matchPut, matchPatch, matchDelete } from "./rest";
+export type { Answer, Query } from "./rest";
 export { is } from "./is";
 
 export interface FhirtoneGlobal {

@@ -4,6 +4,10 @@ Each section is one example: what the suite author writes, and what happens when
 See the [package format](suite-package.md), [native test reference](testsuite.md), [matcher](match.md) and [server adapter contract](server.md) for the current API.
 Working example: `suites/fhir-r4/cases/crud.ts`. Marked **(planned)** = not implemented yet.
 
+The examples here call `ctx.server.read/create/…` to stay short. Real tests write each request as it goes over the
+wire with `ctx.fns.get/post/put/delete` (or `matchGet/…`), data inline, one `ctx.match` per answer, `spec` + verbatim
+`quote` on every test — see [Readable tests](testsuite.md#readable-tests-test-data-and-ctxtest); `ctx.server.*` is for fixtures and setup.
+
 ---
 
 ## 1. A one-test case
@@ -511,28 +515,35 @@ Built from the per-test `features`, so it always matches what the suite really c
 `--coverage` takes a file or URL; the level comes from the `capabilitystatement-expectation` extension.
 Code: `src/requirements.ts`, `src/caps.ts` (tests: `src/caps.test.ts`).
 
-## 17. Test data in the test
+## 17. A test reads as its HTTP exchange
 
 ```ts
-"basic.basic-attribute": {
-  title: "basic: basic attribute",
-  data: {
-    view: { resourceType: "ViewDefinition", status: "active", resource: "Patient", select: [{ column: [{ name: "id", path: "id" }] }] },
-    resources: [{ resourceType: "Patient", id: "pt1" }],
-    expect: [{ id: "pt1" }],
-  },
+"run-reference": {
+  title: "[run-1] subjectReference over GET runs a stored ViewDefinition",
   test: async ctx => {
-    const res = await runView(ctx, ctx.test.data.view, ctx.test.data.resources, "json");
-    ctx.expect(canon(rows(json(res.text)))).toEqual(canon(ctx.test.data.expect));
+    const r = await ctx.fns.get({
+      path: "$sql-run",
+      query: { subjectReference: "ViewDefinition/ftsof-patients", _format: "json" },
+    });
+    ctx.match(r, {
+      status: 200,
+      body: ctx.is.unordered([
+        { id: "ftsof-p1", gender: "male", birth_date: "1980-01-01" },
+        { id: "ftsof-p2", gender: "female", birth_date: "1990-05-05" },
+      ]),
+    });
   },
 },
 ```
 
-Every test is written out in full, with its own data: no tables of rows that make tests. When many tests differ only in
-data, a generator writes the file (`suites/sql-on-fhir/engine/generate.ts` writes the 144 engine tests from JSON).
-`data` is plain JSON, so the web page shows it without running the test: a row per key that opens to YAML or JSON. `ctx.test` is the
-running test's declaration (id, title, spec, features, tags, fixtures, readOnly, after, timeoutMs, data), read-only.
-`fhirtone run sql-on-fhir#engine/basic` runs every `engine/basic.*` test: an id also selects its dotted children.
+The request is written as it goes over the wire and the whole expected answer is one pattern. Data is inlined, even
+when tests repeat it: a reader never has to jump to a constant or a `data` block. Request helpers keep REST semantics
+(`get(path, query)`, `post(path, body)`, body objects instead of strings) and parse the body by its Content-Type; they
+never assert. Shared helpers are the suite object (`suite.ts`, `defineFns`): `ctx.fns.<name>` in tests, each server
+call a step in the report. When many tests differ only in data, a generator writes the file with every test in full
+(`suites/sql-on-fhir/engine/generate.ts`, 144 engine tests; their inputs in `data`, read as `ctx.test.data`).
+`ctx.test` is the running test's declaration (id, title, spec, features, tags, fixtures, readOnly, after, timeoutMs, data),
+read-only. `fhirtone run sql-on-fhir#engine/basic` runs every `engine/basic.*` test: an id also selects its dotted children.
 
 ## 18. One test at a time
 

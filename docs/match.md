@@ -3,8 +3,8 @@
 In a [native test](testsuite.md), `ctx.match(actual, pattern)` returns nothing on success and throws on mismatch. Use it with a [server response](server.md), its body, or any other value. Assert only the part the specification promises.
 
 ```ts
-// A server Interaction result. The body is already parsed; status is a number.
-ctx.match(await ctx.server.create(ctx.gen.patient()), {
+// An answer of a REST helper (docs/testsuite.md): status is a number, the body is already parsed.
+ctx.match(await ctx.fns.post({ path: "Patient", body: { resourceType: "Patient", gender: "female" } }), {
   status: 201,
   headers: { Location: /Patient\/[^/]+/ },
 });

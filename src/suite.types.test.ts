@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { defineSuite, type FHIRResponse, type TestCtx, type TestSuite } from "./sdk";
+import { quotesOf } from "./suite";
+import { defineFns, defineSuite, type FHIRResponse, type TestCtx, type TestSuite } from "./sdk";
 
 // The compiler checks all callbacks; the runner never needs a live FHIR server for this contract.
 const native = defineSuite({
@@ -142,3 +143,34 @@ async function serverContracts(ctx: TestCtx) {
   await ctx.server.resources.transaction(bundle);
 }
 void serverContracts;
+
+test('defineFns: ctx.fns has the helpers with ctx bound, typed by their own parameters', () => {
+  const suite = defineFns({
+    twice: (_ctx: TestCtx, n: number) => n * 2,
+    hello: async (_ctx: TestCtx, name: string) => `hi ${name}`,
+  });
+  const c = suite.defineCase({
+    title: "fns",
+    tests: {
+      a: {
+        title: "a", data: { n: 2 },
+        test: async ctx => {
+          ctx.fns.twice(ctx.test.data.n).toFixed();
+          (await ctx.fns.hello("x")).toUpperCase();
+          // @ts-expect-error twice takes a number
+          ctx.fns.twice("2");
+          // @ts-expect-error no helper named missing
+          ctx.fns.missing();
+        },
+      },
+    },
+  });
+  expect(c.fns).toBe(suite.fns);
+});
+
+test('quote: one string, an object with its own place, or a list of both', () => {
+  expect(quotesOf("a")).toEqual([{ text: "a" }]);
+  expect(quotesOf({ spec: "#run-2", text: "b" })).toEqual([{ text: "b", spec: "#run-2" }]);
+  expect(quotesOf(["a", { text: "b" }])).toEqual([{ text: "a" }, { text: "b" }]);
+  expect(quotesOf(undefined)).toEqual([]);
+});

@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Static export of the fhirtone web UI: the same pages the live server renders, written as plain files.
-//   bun web/export.ts --out site            → site/index.html, site/cell/<suite>/<server>.html, fragments, assets
+//   bun web/export.ts --out site            → site/index.html, matrix fragments, assets
 //   FHIRTONE_CONFIG=path/to/fhirtone.config.ts bun web/export.ts --out site
 // Boots the app on a free port, follows every link and htmx fragment from "/", rewrites them to relative
 // file paths and stops. Host the folder on any static server (GitHub Pages, S3, `bunx serve site`);

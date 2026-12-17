@@ -6,7 +6,7 @@ A suite package (see [docs/suite-package.md](../../docs/suite-package.md)); thre
 | Case | Tests | What |
 |------|-------|------|
 | [crud](cases/crud.ts) | 18 | create / read / vread / update / delete / history, errors, `Prefer`. `[3.1.0.8]` in a title is the section of http.html. |
-| [search](cases/search.ts) | 28 | Patient and Observation search: parameter types, modifiers, prefixes, paging, includes. The `chart` fixture ([search-chart.ts](search-chart.ts)) creates three patients and two observations under a unique identifier system, so runs do not see each other on a shared server. |
+| [search](cases/search.ts) | 28 | Patient and Observation search: parameter types, modifiers, prefixes, paging, includes. The `chart` fixture creates three patients and two observations under a unique identifier system, so runs do not see each other on a shared server. |
 | [transaction](cases/transaction.ts) | 18 | transaction and batch. The [case catalogue](../../notes/transaction-batch-cases.md) links each test to its R4 rule; [measured differences](../../docs/server-runs.md#r4-transactions-and-batches) are kept apart from the tests. |
 
 ```sh

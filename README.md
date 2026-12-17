@@ -151,13 +151,24 @@ of the cases:
 }
 ```
 
+A suite's `suite.ts` puts the SDK's REST helpers on `ctx.fns`, so a test shows each request as it goes over the
+wire — method, path, headers and body:
+
+```ts
+// suites/fhir-r4/suite.ts
+import { defineFns, rest } from "fhirtone";
+export const suite = defineFns({ ...rest });   // get, post, put, patch, delete and matchGet, matchPost, …
+```
+
 A case is plain TypeScript. Shortened from [suites/fhir-r4/cases/crud.ts](suites/fhir-r4/cases/crud.ts):
 
 ```ts
-import { defineCase } from "fhirtone";
+import { suite } from "../suite";
 
-export default defineCase({
+export default suite.defineCase({
   title: "CRUD: create, read, update, delete, history",
+  spec: "http.html",                                          // relative to fhirtone.spec.canonical
+  quote: "FHIR is described as a 'RESTful' specification based on common industry level use of the term REST.",
 
   // Data the tests need: created on first use (once per case and server), deleted after the case.
   fixtures: {
@@ -165,29 +176,37 @@ export default defineCase({
   },
 
   tests: {
+    // ---- 3.1.0.2 read
     // "read" is the test id: results are kept and compared by it, so do not rename it lightly.
     read: {
       title: "[3.1.0.2] read returns 200 and the same content", // [3.1.0.2] = the section of the spec
       spec: "http.html#read",                                   // the rule: http://hl7.org/fhir/R4/http.html#read
+      quote: "The read interaction accesses the current contents of a resource.",   // the spec's own words
       features: ["interaction:Patient.read"],                   // not in the server's CapabilityStatement → unsupported
       readOnly: true,                                           // the runner checks that the test only reads
       fixtures: ["patient"],
       async test(ctx) {
         const { pt } = ctx.fixtures.patient;
-        ctx.match(await ctx.server.read("Patient", pt.id), {   // partial match: only the listed fields
+        await ctx.fns.matchGet({ path: `Patient/${pt.id}` }, {  // one request, one partial match
           status: 200,
           body: { id: pt.id, name: [{ family: "CrudRead" }], birthDate: "1990-02-03" },
         });
       },
     },
 
+    // ---- 3.1.0.8 create
     create: {
       title: "[3.1.0.8] create returns 201 with id, Location and meta.versionId",
+      spec: "http.html#create",
+      quote: "The server SHALL populate the id, meta.versionId and meta.lastUpdated with the new correct values.",
       features: ["interaction:Patient.create"],
       async test(ctx) {
-        // ctx.gen builds test data with unique names; the server call sends it
-        const r = await ctx.server.create(ctx.gen.patient(), { headers: { Prefer: "return=representation" } });
-        ctx.match(r, { status: 201, body: { id: ctx.is.Id, meta: { versionId: ctx.is.Id } } });
+        const r = await ctx.fns.post({
+          path: "Patient",
+          headers: { Prefer: "return=representation" },
+          body: { resourceType: "Patient", name: [{ family: "CrudCreate" }] },
+        });
+        ctx.match(r, { status: 201, headers: { location: /Patient\// }, body: { id: ctx.is.Id, meta: { versionId: ctx.is.Id } } });
       },
     },
   },
@@ -196,8 +215,10 @@ export default defineCase({
 
 What a test gets in `ctx`:
 
-- `ctx.server` — the server under test: `read`, `create`, `update`, `search`, `transaction`, `fetch`, … Every
-  call is recorded as evidence. 4xx and 5xx responses are returned, not thrown, so error behaviour can be tested.
+- `ctx.fns.get/post/put/patch/delete(path, …)` — one HTTP request each, answer `{ status, headers, text, body }`;
+  `matchGet/matchPost/…` also check it with one `ctx.match`. Every call is recorded as evidence. 4xx and 5xx are
+  returned, not thrown, so error behaviour can be tested.
+- `ctx.server` — the server under test: `fetch`, plus `read`, `create`, `search`, … for fixtures and setup.
 - `ctx.match(actual, pattern)` — checks only what the pattern lists; `ctx.is.Id`, `"#^Patient/"` (a regex) and
   `"present?"` match by kind instead of by value.
 - `ctx.gen` — test data: `ctx.gen.patient({ birthDate: "2000-01-01" })`, `observation`, `transaction`, …

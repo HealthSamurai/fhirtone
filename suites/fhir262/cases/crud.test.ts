@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import { connection } from "../../../lib/fhir262";
 
-
 describe("Patient CRUD", () => {
   let id: string;
 

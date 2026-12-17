@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import { connection } from "../../../lib/fhir262";
 
-
 type Bundle = {
   resourceType: "Bundle";
   total?: number;
@@ -9,8 +8,7 @@ type Bundle = {
   link?: { relation: string; url: string }[];
 };
 
-const idsOf = (b: unknown): string[] =>
-  ((b as Bundle).entry ?? []).map((e) => e.resource.id);
+const idsOf = (b: unknown): string[] => ((b as Bundle).entry ?? []).map(e => e.resource.id);
 
 const createOrFail = async (type: string, resource: unknown): Promise<string> => {
   const res = await connection.rest.create(type, resource);
@@ -37,7 +35,7 @@ const cleanup = async (type: string, ids: string[]) => {
   for (const id of ids) await connection.rest.delete(type, id);
 };
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 const IDENT_SYSTEM = "http://fhir262/test";
 
@@ -124,10 +122,7 @@ describe("by-type-general", () => {
   });
 
   it("string: family value may contain spaces", async () => {
-    const res = await connection.rest.search(
-      "Patient",
-      `family=${encodeURIComponent("Van Hel")}`,
-    );
+    const res = await connection.rest.search("Patient", `family=${encodeURIComponent("Van Hel")}`);
     expect(res).toHaveStatus(200);
     const ids = idsOf(res.body);
     expect(ids).toContain(pE);
@@ -270,14 +265,10 @@ describe("paging", () => {
   });
 
   it("_count=2 returns at most 2 entries and a next link", async () => {
-    const res = await connection.rest.search(
-      "Patient",
-      `identifier=${IDENT_SYSTEM}|&_count=2`,
-    );
+    const res = await connection.rest.search("Patient", `identifier=${IDENT_SYSTEM}|&_count=2`);
     expect(res).toHaveStatus(200);
     expect(idsOf(res.body).length).toBeLessThanOrEqual(2);
   });
-
 });
 
 describe("joins-and-or", () => {
@@ -396,10 +387,7 @@ describe("joins-and-or", () => {
   });
 
   it("OR with prefix per value: birthdate outside [1975, 2005)", async () => {
-    const res = await connection.rest.search(
-      "Patient",
-      "birthdate=ge2005-01-01,lt1975-01-01",
-    );
+    const res = await connection.rest.search("Patient", "birthdate=ge2005-01-01,lt1975-01-01");
     expect(res).toHaveStatus(200);
     const ids = idsOf(res.body);
     expect(ids).toEqual(expect.arrayContaining([pA, pB]));
@@ -416,10 +404,7 @@ describe("joins-and-or", () => {
   });
 
   it("OR on array-simple: category=medication,biologic", async () => {
-    const res = await connection.rest.search(
-      "AllergyIntolerance",
-      "category=medication,biologic",
-    );
+    const res = await connection.rest.search("AllergyIntolerance", "category=medication,biologic");
     expect(res).toHaveStatus(200);
     const ids = idsOf(res.body);
     expect(ids).toEqual(expect.arrayContaining([aMB, aM, aB]));
@@ -701,10 +686,7 @@ describe("modifiers", () => {
     });
 
     it("full system|code|value match", async () => {
-      const res = await connection.rest.search(
-        "Patient",
-        `identifier:of-type=${V2_0203}|MR|12345`,
-      );
+      const res = await connection.rest.search("Patient", `identifier:of-type=${V2_0203}|MR|12345`);
       expect(res).toHaveStatus(200);
       const ids = idsOf(res.body);
       expect(ids).toContain(pMR);
@@ -725,10 +707,7 @@ describe("modifiers", () => {
     });
 
     it("different value does not match", async () => {
-      const res = await connection.rest.search(
-        "Patient",
-        `identifier:of-type=${V2_0203}|MR|99999`,
-      );
+      const res = await connection.rest.search("Patient", `identifier:of-type=${V2_0203}|MR|99999`);
       expect(res).toHaveStatus(200);
       const ids = idsOf(res.body);
       expect(ids).toContain(pMRX);
@@ -737,4 +716,3 @@ describe("modifiers", () => {
     });
   });
 });
-

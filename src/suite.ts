@@ -19,6 +19,17 @@ import type { Is } from "./is";
 import type { Receiver, ReceiverOpts } from "./receiver";
 
 type Fields = Record<string, unknown>;
+
+/** Conformance level of a rule, as the spec words it (RFC 2119). */
+export type Level = "SHALL" | "SHOULD" | "MAY";
+/** A quote: its text, or { spec, text } with the place it comes from — a spec page or anchor (relative to the suite's
+ *  canonical) or any full URL, e.g. a chat.fhir.org message where the rule was discussed. */
+export type Quote = string | { spec?: string; text: string; author?: string };
+/** A quote as reports carry it: always an object; `spec` as written in the test (resolve it with specUrl). */
+export interface SpecQuote { text: string; spec?: string; author?: string }
+/** quote → a list of { text, spec? }: one string, one object or a list of both. */
+export const quotesOf = (q: Quote | Quote[] | undefined): SpecQuote[] =>
+  (q === undefined ? [] : Array.isArray(q) ? q : [q]).map(x => typeof x === "string" ? { text: x } : { text: x.text, ...(x.spec ? { spec: x.spec } : {}), ...(x.author ? { author: x.author } : {}) });
 type Resources = Record<string, Resource>;
 
 /** A recorded fetch may substitute parsed JSON for the Web Response's stream. */
@@ -67,6 +78,8 @@ export interface TestInfo<TD = Fields> {
   readonly id: string;
   readonly title: string;
   readonly spec?: string;
+  readonly quote: readonly SpecQuote[];
+  readonly level?: Level;
   readonly features: readonly string[];
   readonly tags: readonly string[];
   readonly fixtures: readonly string[];
@@ -84,6 +97,15 @@ export interface TestDef<F = Fields, D = Fields, Id extends string = string> {
   features?: string[];
   /** The requirement in the spec this test checks, e.g. "http.html#create". */
   spec?: string;
+  /** The words of the spec this test checks, quoted as written there (a sentence or two each). One quote, or several
+   *  when the rule is spread over places: { spec, text } gives a quote its own link (else the test's `spec`). A quote may
+   *  also come from a discussion of the rule: { spec: "https://chat.fhir.org/#narrow/...", text } — the web page
+   *  lists all quotes, each with its source.
+   *  Shown under the spec link on the web page and by `plan`. */
+  quote?: Quote | Quote[];
+  /** How strong the rule is in the spec: SHALL (must), SHOULD (recommended), MAY (optional). Shown next to the test;
+   *  a failed SHOULD is still a fail, but reports can tell it from a failed SHALL. */
+  level?: Level;
   tags?: string[];
   /** Keys of fixtures this test needs; they are set up first (once per server) and come in ctx.fixtures.<key>.
    *  A fixture that failed → this test is "error"; unsupported → "unsupported". Tests never pass data to each other. */
@@ -129,6 +151,8 @@ export interface TestSuite<F = Fields, D extends Fields = Fields, Id extends str
   /** A case: the page it covers, relative to fhirtone.spec.canonical ("http.html") or a full URL.
    *  Legacy suite.ts: { canonical, version }. */
   spec?: string | { canonical: string; version: string };
+  /** A case: what its spec page says the case covers, quoted as written there; one or several. Shown under the case row on the results page. */
+  quote?: Quote | Quote[];
   /** Data loaded INTO the server before the tests that need them (create / truncate / setup). */
   fixtures?: { [K in keyof F]: FixtureDef };
   /** Plain data shared by all tests (ctx.data): inputs, expected values, tables. Never sent to the server. */
@@ -138,6 +162,10 @@ export interface TestSuite<F = Fields, D extends Fields = Fields, Id extends str
   config?: SuiteConfig;
   /** One flat level: id → test. Order = order of keys. */
   tests: Record<Id, TestDef<F, D, Id>>;
+  /** The suite's helpers, set by suite.defineCase (defineFns): ctx.fns in tests and fixtures, ctx bound, each call a step. */
+  fns?: Record<string, SuiteFn>;
+  /** Plain functions of defineFns: on ctx.fns as they are, no steps. */
+  plain?: Record<string, (...args: never[]) => unknown>;
 }
 
 export interface SuiteConfig {
@@ -169,22 +197,51 @@ type SetupDependencies<Shape, Keys> = {
     : Shape[K] extends { setup: (...args: never[]) => infer V } ? ResultOrCreated<Awaited<V>, At<Shape[K], "resources">>
     : Created<At<Shape[K], "resources">>;
 };
-type NativeFixtures<R, S, Deps, D, Shape> = { [K in keyof Shape]: Shape[K] } & {
+type NativeFixtures<R, S, Deps, D, Shape, X = {}> = { [K in keyof Shape]: Shape[K] } & {
   [K in keyof R]: Omit<FixtureDef, "resources" | "fixtures" | "setup"> & {
     resources?: R[K] & Resources;
     fixtures?: (keyof R & string)[];
-    setup?(ctx: TestCtx<SetupDependencies<Shape, At<Deps, K>>, D> & { resources: Created<R[K]> }): unknown;
+    setup?(ctx: TestCtx<SetupDependencies<Shape, At<Deps, K>>, D> & { resources: Created<R[K]> } & X): unknown;
   }
 } & { [K in keyof S]: { setup?: S[K] } } & { [K in keyof Deps]: { fixtures?: Deps[K][] } };
 
-type NativeTests<R, S, TD, Deps, D> = {
+type NativeTests<R, S, TD, Deps, D, X = {}> = {
   [K in keyof TD]: Omit<TestDef, "fixtures" | "after" | "data" | "test"> & {
     data?: TD[K] & Fields;
     fixtures?: (keyof R & string)[];
     after?: NoInfer<keyof TD & string>[];
-    test(ctx: TestCtx<Selected<R, S, At<Deps, K>>, Merged<D, TD[K]>> & { test: TestInfo<Own<TD[K]>> }): unknown;
+    test(ctx: TestCtx<Selected<R, S, At<Deps, K>>, Merged<D, TD[K]>> & { test: TestInfo<Own<TD[K]>> } & X): unknown;
   }
 } & { [K in keyof Deps]: { fixtures?: Deps[K][] } };
+
+/** A shared helper of a suite: takes the test's ctx first. */
+export type SuiteFn = (ctx: TestCtx, ...args: never[]) => unknown;
+/** ctx.fns: the suite's helpers with ctx bound — ctx.fns.run(q) calls run(ctx, q). */
+export type BoundFns<H> = { readonly [K in keyof H]: H[K] extends (ctx: TestCtx, ...args: infer A) => infer V ? (...args: A) => V : never };
+
+/** ctx.fns as a case sees it: helpers with ctx bound, plain functions as they are. */
+export type CtxFns<H, P> = BoundFns<H> & { readonly [K in keyof P]: P[K] };
+
+/** What defineFns returns: the helpers as written, and defineCase for cases whose tests get them as ctx.fns. */
+export interface Suite<H, P = {}> {
+  fns: H;
+  plain: P;
+  defineCase<R, S, FD, TD, Deps, Shape, D extends Fields = {}>(def: Omit<TestSuite, "fixtures" | "data" | "tests" | "fns" | "plain"> & {
+    data?: D; fixtures?: NativeFixtures<R, S, FD, D, Shape, { fns: CtxFns<H, P> }>; tests: NativeTests<R, S, TD, Deps, D, { fns: CtxFns<H, P> }>;
+  }): typeof def & { fns: H; plain: P };
+}
+
+/** The shared helpers of a suite, kept in its suite.ts:
+ *    export const suite = defineFns({ run, runPost }, { ids, json });
+ *    // cases/run.ts
+ *    export default suite.defineCase({ tests: { a: { title, test: async ctx => { const r = await ctx.fns.run({ _format: "json" }); ctx.fns.ids(ctx.fns.json(r.text)); } } } });
+ *  `fns` take the test's ctx first (it is bound: ctx.fns.run(q) calls run(ctx, q)); the runner records each call
+ *  as a step of the test (name, arguments, result, time) and files the HTTP calls made inside it under that step.
+ *  `plain` are ordinary functions (parsers, builders) put on ctx.fns as they are, without steps. */
+export function defineFns<H extends Record<string, SuiteFn>, P extends Record<string, (...args: never[]) => unknown> = {}>(fns: H, plain?: P): Suite<H, P> {
+  const pl = (plain ?? {}) as P;
+  return { fns, plain: pl, defineCase: def => Object.assign(def, { fns, plain: pl }) };
+}
 
 /** Define a native suite with context inferred from its data, fixtures and test ids. */
 export function defineSuite<R, S, FD, TD, Deps, Shape, D extends Fields = {}>(def: Omit<TestSuite, "fixtures" | "data" | "tests"> & {
