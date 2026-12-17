@@ -55,7 +55,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
         if (q.spec) { try { href = new URL(q.spec, t.spec).href; } catch { href = q.spec; } }
         const who = q.author ?? (href && /chat\.fhir\.org/.test(href) ? "" : "FHIR spec");
         const own = `<div class="mt-1 text-[12px] text-ink-subtle">— ${who ? `<span class="font-medium text-ink-muted">${esc(who)}</span>` : ""}${who && href ? " · " : ""}${href ? `<a class="text-accent hover:underline" href="${esc(href)}" target="_blank" rel="noopener">${esc(sourceLabel(href))} ↗</a>` : ""}</div>`;
-        return `<blockquote class="border-l-2 border-hairline pl-3 text-[14px] leading-6 text-ink">${esc(q.text)}${own}</blockquote>`;
+        return `<blockquote class="whitespace-pre-line border-l-2 border-hairline pl-3 text-[14px] leading-6 text-ink">${esc(q.text)}${own}</blockquote>`;
     }).join("");
     const quoteList = quoteHtml ? `<div class="mt-2 space-y-3">${quoteHtml}</div>` : "";
     const spec = trail || quotes.length ? `<div data-part="spec">
