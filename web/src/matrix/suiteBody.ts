@@ -101,7 +101,7 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
                 return `<td class="px-2 text-center text-[13px] tabular-nums ${tone(any ? k2.rate : null)}"${any ? ` title="${k2.pass} pass, ${k2.fail} fail, ${k2.na} not applicable"` : ""}>${!any ? "—" : k2.rate === null ? "n/s" : k2.rate + "%"}</td>`;
             }).join("");
             out.push(`<tr class="border-t border-hairline">
-    <td class="py-0 pl-0 pr-3"><div class="flex min-h-10 min-w-0 items-center gap-2 py-1.5"><button class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left" title="${isOpen ? "Hide" : "Show"} tests" ${swap(href({ open: true, cases: next, test: opts.test }))}><span class="grid size-5 shrink-0 place-items-center">${chev(isOpen, "size-3.5")}</span><span class="min-w-0 truncate font-normal text-ink">${esc(k.title)}</span></button>
+    <td class="py-0 pl-0 pr-3"><div class="flex min-h-10 min-w-0 items-center gap-2 py-1.5"><button class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left" title="${isOpen ? "Hide" : "Show"} tests" ${swap(href({ open: true, cases: next, test: opts.test }))}><span class="grid size-5 shrink-0 place-items-center">${chev(isOpen, "size-3.5")}</span><span class="min-w-0 truncate text-[16px] font-semibold text-ink">${esc(k.title)}</span></button>
       <span class="shrink-0 text-[12px] text-ink-subtle">${n(mine.length, "test")}</span></div></td>
     ${cells}</tr>`);
             if (!isOpen) continue;

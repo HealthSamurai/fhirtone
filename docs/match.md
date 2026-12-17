@@ -4,7 +4,7 @@ In a [native test](testsuite.md), `ctx.match(actual, pattern)` returns nothing o
 
 ```ts
 // An answer of a REST helper (docs/testsuite.md): status is a number, the body is already parsed.
-ctx.match(await ctx.fns.post("Patient", { resourceType: "Patient", gender: "female" }), {
+ctx.match(await ctx.fns.post({ path: "Patient", body: { resourceType: "Patient", gender: "female" } }), {
   status: 201,
   headers: { Location: /Patient\/[^/]+/ },
 });

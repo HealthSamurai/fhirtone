@@ -8,7 +8,8 @@ import { suite } from "../suite";
 export default suite.defineCase({
   title: "CapabilityStatement",
   spec: "operations-capability.html",
-  quote: "The server SHALL support the CapabilityStatement resource to allow clients to discover supported operations.",
+  quote:
+    "The server SHALL support the CapabilityStatement resource to allow clients to discover supported operations.",
 
   tests: {
     // ---------------------------------------------------------------- the data operations at system level
@@ -23,8 +24,18 @@ export default suite.defineCase({
       features: ["op:sql-run or op:sql-export"],
       readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.get("metadata", {}, { accept: "application/fhir+json" });
-        ctx.match(r, { status: 200, body: { rest: ctx.is.contains({ operation: ctx.is.contains({ name: /^\$?sql-run$/, definition: ctx.is.String }) }) } });
+        const r = await ctx.fns.get({
+          path: "metadata",
+          headers: { accept: "application/fhir+json" },
+        });
+        ctx.match(r, {
+          status: 200,
+          body: {
+            rest: ctx.is.contains({
+              operation: ctx.is.contains({ name: /^\$?sql-run$/, definition: ctx.is.String }),
+            }),
+          },
+        });
       },
     },
     "cap-export": {
@@ -37,14 +48,23 @@ export default suite.defineCase({
       features: ["op:sql-run or op:sql-export"],
       readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.get("metadata", {}, { accept: "application/fhir+json" });
-        ctx.match(r, { status: 200, body: { rest: ctx.is.contains({ operation: ctx.is.contains({ name: /^\$?sql-export$/ }) }) } });
+        const r = await ctx.fns.get({
+          path: "metadata",
+          headers: { accept: "application/fhir+json" },
+        });
+        ctx.match(r, {
+          status: 200,
+          body: {
+            rest: ctx.is.contains({ operation: ctx.is.contains({ name: /^\$?sql-export$/ }) }),
+          },
+        });
       },
     },
 
     // ---------------------------------------------------------------- declaring partial operation support
     "cap-definition": {
-      title: "[cap-4] [cap-5] $sql-run definition is the guide's, or the server's own with base = the guide's",
+      title:
+        "[cap-4] [cap-5] $sql-run definition is the guide's, or the server's own with base = the guide's",
       spec: "operations-capability.html#partial-operation-support",
       quote: [
         "Which subset it does support SHALL be discoverable from its CapabilityStatement, using the mechanism base FHIR already defines for CapabilityStatement.rest.operation.definition:",
@@ -53,14 +73,33 @@ export default suite.defineCase({
       features: ["op:sql-run"],
       readOnly: true,
       test: async ctx => {
-        const cs = await ctx.fns.get("metadata", {}, { accept: "application/fhir+json" });
+        const cs = await ctx.fns.get({
+          path: "metadata",
+          headers: { accept: "application/fhir+json" },
+        });
         ctx.match(cs, { status: 200 });
         // the definition the $sql-run entry cites, without a |version
-        const op = ctx.fns.rows(ctx.fns.object(cs.body).rest).flatMap(r => ctx.fns.rows(r.operation ?? [])).find(o => typeof o.name === "string" && /^\$?sql-run$/.test(o.name));
+        const op = ctx.fns
+          .rows(ctx.fns.object(cs.body).rest)
+          .flatMap(r => ctx.fns.rows(r.operation ?? []))
+          .find(o => typeof o.name === "string" && /^\$?sql-run$/.test(o.name));
         const definition = ctx.fns.string(op?.definition).split("|")[0];
         if (definition === "http://hl7.org/fhir/uv/sql-on-fhir/OperationDefinition/SQLRun") return; // the guide's own: full support
-        const r = await ctx.fns.get("OperationDefinition", { url: definition }, { accept: "application/fhir+json" });
-        ctx.match(r, { status: 200, body: { entry: ctx.is.contains({ resource: { base: /^http:\/\/hl7\.org\/fhir\/uv\/sql-on-fhir\/OperationDefinition\/SQLRun/ } }) } });
+        const r = await ctx.fns.get({
+          path: "OperationDefinition",
+          query: { url: definition },
+          headers: { accept: "application/fhir+json" },
+        });
+        ctx.match(r, {
+          status: 200,
+          body: {
+            entry: ctx.is.contains({
+              resource: {
+                base: /^http:\/\/hl7\.org\/fhir\/uv\/sql-on-fhir\/OperationDefinition\/SQLRun/,
+              },
+            }),
+          },
+        });
       },
     },
   },

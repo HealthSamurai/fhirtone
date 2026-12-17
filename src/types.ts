@@ -158,7 +158,7 @@ export interface PlannedTest {
   /** SHALL / SHOULD / MAY of the rule (TestDef.level). */
   level?: "SHALL" | "SHOULD" | "MAY";
   /** The spec's own words for the rule (TestDef.quote), each with the full URL of its place when it names one. */
-  quote?: { text: string; spec?: string }[];
+  quote?: { text: string; spec?: string; author?: string }[];
   line?: number;
 }
 /** One cell of the matrix as the framework receives it. */

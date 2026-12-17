@@ -13,14 +13,22 @@ async function clean(ctx: TestCtx, type: string, identifier: string) {
   const [system, value] = identifier.split("|");
   for (const r of await find(ctx, type, identifier)) {
     const ids = (r as { identifier?: { system?: string; value?: string }[] }).identifier;
-    if (r.id && Array.isArray(ids) && ids.some(i => i?.system === system && i?.value === value)) await ctx.server.resources.delete(type, r.id);
+    if (r.id && Array.isArray(ids) && ids.some(i => i?.system === system && i?.value === value))
+      await ctx.server.resources.delete(type, r.id);
   }
 }
 
 /** The id in an entry.response.location of this type: "Patient/123/_history/1" or an absolute URL → "123". */
 function idOf(location: unknown, type: string): string {
-  const m = typeof location === "string" && location.match(new RegExp(`(?:^|/)${type}/([A-Za-z0-9.-]{1,64})(?:/_history/[A-Za-z0-9.-]+)?/?$`));
-  if (!m) throw Error(`Expected a ${type} identity in entry.response.location, got ${JSON.stringify(location)}`);
+  const m =
+    typeof location === "string" &&
+    location.match(
+      new RegExp(`(?:^|/)${type}/([A-Za-z0-9.-]{1,64})(?:/_history/[A-Za-z0-9.-]+)?/?$`),
+    );
+  if (!m)
+    throw Error(
+      `Expected a ${type} identity in entry.response.location, got ${JSON.stringify(location)}`,
+    );
   return m[1];
 }
 

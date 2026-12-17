@@ -35,7 +35,7 @@ function planUnit(suite: Suite, prefix: string, def: TestSuite): PlannedNative[]
     return [...fixtureChain(f.fixtures ?? [], seen), { key: k, features: f.features ?? [], steps }];
   });
   return Object.entries(def.tests).filter(([id]) => selected(suite.only, prefix + id))
-    .map(([id, t]) => ({ id: prefix + id, title: t.title, features: t.features ?? [], fixtures: fixtureChain(t.fixtures ?? []), readOnly: t.readOnly, spec: specUrl(suite, t.spec, def.spec), ...(t.level ? { level: t.level } : {}), ...(t.quote ? { quote: quotesOf(t.quote).map(q => ({ text: q.text, ...(q.spec ? { spec: specUrl(suite, q.spec) } : {}) })) } : {}) }));
+    .map(([id, t]) => ({ id: prefix + id, title: t.title, features: t.features ?? [], fixtures: fixtureChain(t.fixtures ?? []), readOnly: t.readOnly, spec: specUrl(suite, t.spec, def.spec), ...(t.level ? { level: t.level } : {}), ...(t.quote ? { quote: quotesOf(t.quote).map(q => ({ text: q.text, ...(q.spec ? { spec: specUrl(suite, q.spec) } : {}), ...(q.author ? { author: q.author } : {}) })) } : {}) }));
 }
 
 /** All features a test needs: its own plus those of its fixtures; "a or b" counts as both a and b. */

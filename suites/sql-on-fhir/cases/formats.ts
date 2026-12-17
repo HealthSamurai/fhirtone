@@ -19,7 +19,8 @@ import { suite } from "../suite";
 export default suite.defineCase({
   title: "$sql-run: output formats",
   spec: "operations-common.html#output-formats",
-  quote: "The two operations share a single enumeration of output formats, with one exception: fhir applies to the run operation only.",
+  quote:
+    "The two operations share a single enumeration of output formats, with one exception: fhir applies to the run operation only.",
   config: { safe: [/\/\$sql-run(\?|$)/] }, // $sql-run is a safe operation even over POST
 
   fixtures: {
@@ -36,12 +37,25 @@ export default suite.defineCase({
       spec: "OperationDefinition-SQLRun.html#run-4",
       quote: [
         "If _format is omitted (and no format is derivable from Accept), the server SHALL return the result in ndjson format.",
-        { spec: "operations-common.html#com-3", text: "the server MAY derive the format from the Accept header (see Content Negotiation); if neither _format nor Accept selects one, the server SHALL use ndjson." },
+        {
+          spec: "operations-common.html#com-3",
+          text: "the server MAY derive the format from the Accept header (see Content Negotiation); if neither _format nor Accept selects one, the server SHALL use ndjson.",
+        },
       ],
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.get("$sql-run", { subjectReference: "ViewDefinition/ftsof-patients" }, { accept: "" });
-        ctx.match(r, { status: 200, headers: { "content-type": /application\/x-ndjson/ }, body: ctx.is.length(3) });
+        const r = await ctx.fns.get({
+          path: "$sql-run",
+          query: { subjectReference: "ViewDefinition/ftsof-patients" },
+          headers: { accept: "" },
+        });
+        ctx.match(r, {
+          status: 200,
+          headers: { "content-type": /application\/x-ndjson/ },
+          body: ctx.is.length(3),
+        });
       },
     },
     "format.json": {
@@ -51,10 +65,22 @@ export default suite.defineCase({
         "json | application/json | A single JSON array of row objects",
         "It is RECOMMENDED to support json, ndjson and csv by default.",
       ],
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.get("$sql-run", { subjectReference: "ViewDefinition/ftsof-patients", _format: "json" });
-        ctx.match(r, { status: 200, headers: { "content-type": /application\/json/ }, body: ctx.is.length(3) });
+        const r = await ctx.fns.get({
+          path: "$sql-run",
+          query: {
+            subjectReference: "ViewDefinition/ftsof-patients",
+            _format: "json",
+          },
+        });
+        ctx.match(r, {
+          status: 200,
+          headers: { "content-type": /application\/json/ },
+          body: ctx.is.length(3),
+        });
       },
     },
     "format.ndjson": {
@@ -64,10 +90,22 @@ export default suite.defineCase({
         "ndjson | application/x-ndjson | One JSON object per line, one line per result row",
         "It is RECOMMENDED to support json, ndjson and csv by default.",
       ],
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.get("$sql-run", { subjectReference: "ViewDefinition/ftsof-patients", _format: "ndjson" });
-        ctx.match(r, { status: 200, headers: { "content-type": /application\/x-ndjson/ }, body: ctx.is.length(3) });
+        const r = await ctx.fns.get({
+          path: "$sql-run",
+          query: {
+            subjectReference: "ViewDefinition/ftsof-patients",
+            _format: "ndjson",
+          },
+        });
+        ctx.match(r, {
+          status: 200,
+          headers: { "content-type": /application\/x-ndjson/ },
+          body: ctx.is.length(3),
+        });
       },
     },
     "format.csv": {
@@ -77,9 +115,17 @@ export default suite.defineCase({
         "csv | text/csv | Header row (unless header=false) followed by one row per result row",
         "It is RECOMMENDED to support json, ndjson and csv by default.",
       ],
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.get("$sql-run", { subjectReference: "ViewDefinition/ftsof-patients", _format: "csv" });
+        const r = await ctx.fns.get({
+          path: "$sql-run",
+          query: {
+            subjectReference: "ViewDefinition/ftsof-patients",
+            _format: "csv",
+          },
+        });
         ctx.match(r, {
           status: 200,
           headers: { "content-type": /text\/csv/ },
@@ -93,13 +139,23 @@ export default suite.defineCase({
       spec: "operations-common.html#com-5",
       quote: [
         "When _format is not supplied, the server MAY honor Accept to select an output format; if neither selects a format, the server uses ndjson.",
-        { spec: "operations-common.html#com-3", text: "the server MAY derive the format from the Accept header (see Content Negotiation); if neither _format nor Accept selects one, the server SHALL use ndjson." },
+        {
+          spec: "operations-common.html#com-3",
+          text: "the server MAY derive the format from the Accept header (see Content Negotiation); if neither _format nor Accept selects one, the server SHALL use ndjson.",
+        },
       ],
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.get("$sql-run", { subjectReference: "ViewDefinition/ftsof-patients" }, { accept: "text/csv" });
+        const r = await ctx.fns.get({
+          path: "$sql-run",
+          query: { subjectReference: "ViewDefinition/ftsof-patients" },
+          headers: { accept: "text/csv" },
+        });
         // honouring Accept is a MAY: a server that does not answers in the default format, ndjson
-        if (r.status === 200 && /application\/x-ndjson/.test(r.headers.get("content-type") ?? "")) ctx.unsupported("the server does not derive the format from Accept (MAY)");
+        if (r.status === 200 && /application\/x-ndjson/.test(r.headers.get("content-type") ?? ""))
+          ctx.unsupported("the server does not derive the format from Accept (MAY)");
         ctx.match(r, {
           status: 200,
           headers: { "content-type": /text\/csv/ },
@@ -113,35 +169,74 @@ export default suite.defineCase({
       spec: "OperationDefinition-SQLRun.html#run-5",
       quote: [
         "When _format is supplied, its value SHALL take precedence over Accept.",
-        { spec: "operations-common.html#com-2", text: "A supplied _format SHALL take precedence over the Accept header." },
+        {
+          spec: "operations-common.html#com-2",
+          text: "A supplied _format SHALL take precedence over the Accept header.",
+        },
       ],
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.get("$sql-run", { subjectReference: "ViewDefinition/ftsof-patients", _format: "json" }, { accept: "text/csv" });
+        const r = await ctx.fns.get({
+          path: "$sql-run",
+          query: { subjectReference: "ViewDefinition/ftsof-patients", _format: "json" },
+          headers: { accept: "text/csv" },
+        });
         ctx.match(r, { status: 200, headers: { "content-type": /application\/json/ } });
       },
     },
     "format-unknown": {
       title: "[com-1] an unsupported _format is 400 with OperationOutcome naming _format",
       spec: "operations-common.html#com-1",
-      quote: "any format a server supports SHALL be declared in its CapabilityStatement, and any format it does not support SHALL be rejected with 400 Bad Request and an OperationOutcome.",
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      quote:
+        "any format a server supports SHALL be declared in its CapabilityStatement, and any format it does not support SHALL be rejected with 400 Bad Request and an OperationOutcome.",
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.get("$sql-run", { subjectReference: "ViewDefinition/ftsof-patients", _format: "xlsx-ftsof" });
-        ctx.match(r, { status: 400, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ expression: ctx.is.contains("_format") }) } });
+        const r = await ctx.fns.get({
+          path: "$sql-run",
+          query: {
+            subjectReference: "ViewDefinition/ftsof-patients",
+            _format: "xlsx-ftsof",
+          },
+        });
+        ctx.match(r, {
+          status: 400,
+          body: {
+            resourceType: "OperationOutcome",
+            issue: ctx.is.contains({ expression: ctx.is.contains("_format") }),
+          },
+        });
       },
     },
     "format-parquet-not-supported": {
       title: "[com-1] a known but unsupported format (parquet) is 400 not-supported naming _format",
       spec: "operations-common.html#com-1",
-      quote: "Servers MAY support parquet, and MAY support fhir on the run operation; any format a server supports SHALL be declared in its CapabilityStatement, and any format it does not support SHALL be rejected with 400 Bad Request and an OperationOutcome.",
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      quote:
+        "Servers MAY support parquet, and MAY support fhir on the run operation; any format a server supports SHALL be declared in its CapabilityStatement, and any format it does not support SHALL be rejected with 400 Bad Request and an OperationOutcome.",
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.get("$sql-run", { subjectReference: "ViewDefinition/ftsof-patients", _format: "parquet" });
+        const r = await ctx.fns.get({
+          path: "$sql-run",
+          query: {
+            subjectReference: "ViewDefinition/ftsof-patients",
+            _format: "parquet",
+          },
+        });
         if (r.status === 200) ctx.unsupported("the server supports parquet (MAY)");
         ctx.match(r, {
           status: 400,
-          body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-supported", expression: ctx.is.contains("_format") }) },
+          body: {
+            resourceType: "OperationOutcome",
+            issue: ctx.is.contains({
+              code: "not-supported",
+              expression: ctx.is.contains("_format"),
+            }),
+          },
         });
       },
     },
@@ -154,9 +249,18 @@ export default suite.defineCase({
         "csv | text/csv | Header row (unless header=false) followed by one row per result row",
         "header applies only to csv and defaults to true.",
       ],
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.get("$sql-run", { subjectReference: "ViewDefinition/ftsof-patients", _format: "csv", header: "false" });
+        const r = await ctx.fns.get({
+          path: "$sql-run",
+          query: {
+            subjectReference: "ViewDefinition/ftsof-patients",
+            _format: "csv",
+            header: "false",
+          },
+        });
         // three data lines and no header line
         ctx.match(r, { status: 200, text: /^\s*[^\r\n]+(\r?\n[^\r\n]+){2}\s*$/ });
       },
@@ -168,29 +272,42 @@ export default suite.defineCase({
         "Each select contained in the unionAll SHALL produce the same columns including their specified names and FHIR types.",
         "The columns produced from the unionAll list are effectively added to the parent select, following any other columns from its parent for column ordering.",
       ],
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.post("$sql-run", {
-          resourceType: "Parameters",
-          parameter: [
-            {
-              name: "subjectResource",
-              resource: {
-                resourceType: "ViewDefinition", status: "active", resource: "Patient",
-                where: [{ path: "id.startsWith('ftsof-')" }],
-                select: [
-                  { column: [{ name: "id", path: "id", type: "id" }] },
-                  {
-                    unionAll: [
-                      { forEach: "name", column: [{ name: "family", path: "family", type: "string" }] },
-                      { forEach: "contact.name", column: [{ name: "family", path: "family", type: "string" }] },
-                    ],
-                  },
-                ],
+        const r = await ctx.fns.post({
+          path: "$sql-run",
+          body: {
+            resourceType: "Parameters",
+            parameter: [
+              {
+                name: "subjectResource",
+                resource: {
+                  resourceType: "ViewDefinition",
+                  status: "active",
+                  resource: "Patient",
+                  where: [{ path: "id.startsWith('ftsof-')" }],
+                  select: [
+                    { column: [{ name: "id", path: "id", type: "id" }] },
+                    {
+                      unionAll: [
+                        {
+                          forEach: "name",
+                          column: [{ name: "family", path: "family", type: "string" }],
+                        },
+                        {
+                          forEach: "contact.name",
+                          column: [{ name: "family", path: "family", type: "string" }],
+                        },
+                      ],
+                    },
+                  ],
+                },
               },
-            },
-            { name: "_format", valueCode: "csv" },
-          ],
+              { name: "_format", valueCode: "csv" },
+            ],
+          },
         });
         ctx.match(r, {
           status: 200,
@@ -208,37 +325,66 @@ export default suite.defineCase({
 
     // ---------------------------------------------------------------- FHIR format (_format=fhir)
     "format-fhir": {
-      title: "[fhir-format] _format=fhir returns Parameters with one row per result row, typed values",
+      title:
+        "[fhir-format] _format=fhir returns Parameters with one row per result row, typed values",
       spec: "operations-common.html#fhir-format",
-      quote: "The result is a Parameters resource with one repeating row parameter per result row; each row's columns are parts carrying the appropriate value[x].",
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      quote:
+        "The result is a Parameters resource with one repeating row parameter per result row; each row's columns are parts carrying the appropriate value[x].",
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.get("$sql-run", { subjectReference: "ViewDefinition/ftsof-patients", _format: "fhir" });
-        if (r.status === 400) ctx.unsupported("_format=fhir is optional (MAY) and this server rejects it");
+        const r = await ctx.fns.get({
+          path: "$sql-run",
+          query: {
+            subjectReference: "ViewDefinition/ftsof-patients",
+            _format: "fhir",
+          },
+        });
+        if (r.status === 400)
+          ctx.unsupported("_format=fhir is optional (MAY) and this server rejects it");
         ctx.match(r, {
           status: 200,
-          body: { resourceType: "Parameters", parameter: { $length: 3, $every: { name: "row", part: ctx.is.contains({ name: "birth_date", valueDate: ctx.is.Date }) } } },
+          body: {
+            resourceType: "Parameters",
+            parameter: {
+              $length: 3,
+              $every: {
+                name: "row",
+                part: ctx.is.contains({ name: "birth_date", valueDate: ctx.is.Date }),
+              },
+            },
+          },
         });
       },
     },
     "format-fhir-sqlquery": {
-      title: "_format=fhir on a SQLQuery: Parameters served as application/fhir+json, one row per result row, integers typed",
+      title:
+        "_format=fhir on a SQLQuery: Parameters served as application/fhir+json, one row per result row, integers typed",
       spec: "OperationDefinition-SQLRun.html#sql-to-fhir-type-mapping",
       quote: [
         "When _format=fhir, each result column SHALL be encoded using a FHIR value[x] type.",
         "TINYINT, SMALLINT, INT, INTEGER | valueInteger",
         "BIGINT | valueInteger64",
-        { spec: "operations-common.html#output-formats", text: "fhir | application/fhir+json | A FHIR Parameters resource with one repeating row per result row; run operation only (see FHIR Format)" },
+        {
+          spec: "operations-common.html#output-formats",
+          text: "fhir | application/fhir+json | A FHIR Parameters resource with one repeating row per result row; run operation only (see FHIR Format)",
+        },
       ],
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
         // Library/ftsof-count: SELECT gender, COUNT(*) AS n FROM pts GROUP BY gender ORDER BY gender
-        const r = await ctx.fns.post("$sql-run", {
-          resourceType: "Parameters",
-          parameter: [
-            { name: "subjectReference", valueReference: { reference: "Library/ftsof-count" } },
-            { name: "_format", valueCode: "fhir" },
-          ],
+        const r = await ctx.fns.post({
+          path: "$sql-run",
+          body: {
+            resourceType: "Parameters",
+            parameter: [
+              { name: "subjectReference", valueReference: { reference: "Library/ftsof-count" } },
+              { name: "_format", valueCode: "fhir" },
+            ],
+          },
         });
         ctx.fns.skipIfNoFhirFormat(r);
         // COUNT(*) is INT (valueInteger) or BIGINT (valueInteger64, a JSON string); an engine that types every number
@@ -253,14 +399,22 @@ export default suite.defineCase({
                 name: "row",
                 part: ctx.is.unordered([
                   { name: "gender", valueString: "female" },
-                  ctx.is.oneOf({ name: "n", valueInteger: 2 }, { name: "n", valueInteger64: "2" }, { name: "n", valueDecimal: 2 }),
+                  ctx.is.oneOf(
+                    { name: "n", valueInteger: 2 },
+                    { name: "n", valueInteger64: "2" },
+                    { name: "n", valueDecimal: 2 },
+                  ),
                 ]),
               },
               {
                 name: "row",
                 part: ctx.is.unordered([
                   { name: "gender", valueString: "male" },
-                  ctx.is.oneOf({ name: "n", valueInteger: 1 }, { name: "n", valueInteger64: "1" }, { name: "n", valueDecimal: 1 }),
+                  ctx.is.oneOf(
+                    { name: "n", valueInteger: 1 },
+                    { name: "n", valueInteger64: "1" },
+                    { name: "n", valueDecimal: 1 },
+                  ),
                 ]),
               },
             ]),
@@ -269,21 +423,35 @@ export default suite.defineCase({
       },
     },
     "format-fhir-retyped-column": {
-      title: "_format=fhir types a column by its SQL value: COUNT(*) AS gender is an integer, not the view's code",
+      title:
+        "_format=fhir types a column by its SQL value: COUNT(*) AS gender is an integer, not the view's code",
       spec: "OperationDefinition-SQLRun.html#sql-to-fhir-type-mapping",
       quote: [
         "When _format=fhir, each result column SHALL be encoded using a FHIR value[x] type.",
         "TINYINT, SMALLINT, INT, INTEGER | valueInteger",
         "BIGINT | valueInteger64",
       ],
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.post("$sql-run", {
-          resourceType: "Parameters",
-          parameter: [
-            { name: "subjectResource", resource: ctx.fns.sqlQuery("SELECT COUNT(*) AS gender FROM pts", [{ resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-patients", label: "pts" }]) },
-            { name: "_format", valueCode: "fhir" },
-          ],
+        const r = await ctx.fns.post({
+          path: "$sql-run",
+          body: {
+            resourceType: "Parameters",
+            parameter: [
+              {
+                name: "subjectResource",
+                resource: ctx.fns.sqlQuery("SELECT COUNT(*) AS gender FROM pts", [
+                  {
+                    resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-patients",
+                    label: "pts",
+                  },
+                ]),
+              },
+              { name: "_format", valueCode: "fhir" },
+            ],
+          },
         });
         ctx.fns.skipIfNoFhirFormat(r);
         ctx.match(r, {
@@ -294,7 +462,11 @@ export default suite.defineCase({
               {
                 name: "row",
                 part: ctx.is.unordered([
-                  ctx.is.oneOf({ name: "gender", valueInteger: 3 }, { name: "gender", valueInteger64: "3" }, { name: "gender", valueDecimal: 3 }),
+                  ctx.is.oneOf(
+                    { name: "gender", valueInteger: 3 },
+                    { name: "gender", valueInteger64: "3" },
+                    { name: "gender", valueDecimal: 3 },
+                  ),
                 ]),
               },
             ],
@@ -303,31 +475,42 @@ export default suite.defineCase({
       },
     },
     "format-fhir-case-text": {
-      title: "_format=fhir keeps the text of a CASE expression under a boolean column's name as valueString",
+      title:
+        "_format=fhir keeps the text of a CASE expression under a boolean column's name as valueString",
       spec: "OperationDefinition-SQLRun.html#sql-to-fhir-type-mapping",
       quote: [
         "When _format=fhir, each result column SHALL be encoded using a FHIR value[x] type.",
         "CHARACTER, CHARACTER VARYING, CHARACTER LARGE OBJECT | valueString",
       ],
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.post("$sql-run", {
-          resourceType: "Parameters",
-          parameter: [
-            {
-              name: "subjectResource",
-              resource: ctx.fns.sqlQuery(
-                "SELECT id, CASE WHEN multiple_birth THEN 'yes' ELSE 'no' END AS multiple_birth FROM b WHERE id = 'ftsof-p1'",
-                [{ resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-births", label: "b" }],
-              ),
-            },
-            { name: "_format", valueCode: "fhir" },
-          ],
+        const r = await ctx.fns.post({
+          path: "$sql-run",
+          body: {
+            resourceType: "Parameters",
+            parameter: [
+              {
+                name: "subjectResource",
+                resource: ctx.fns.sqlQuery(
+                  "SELECT id, CASE WHEN multiple_birth THEN 'yes' ELSE 'no' END AS multiple_birth FROM b WHERE id = 'ftsof-p1'",
+                  [{ resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-births", label: "b" }],
+                ),
+              },
+              { name: "_format", valueCode: "fhir" },
+            ],
+          },
         });
         ctx.fns.skipIfNoFhirFormat(r);
         ctx.match(r, {
           status: 200,
-          body: { resourceType: "Parameters", parameter: [{ name: "row", part: ctx.is.contains({ name: "multiple_birth", valueString: "no" }) }] },
+          body: {
+            resourceType: "Parameters",
+            parameter: [
+              { name: "row", part: ctx.is.contains({ name: "multiple_birth", valueString: "no" }) },
+            ],
+          },
         });
       },
     },
@@ -338,24 +521,49 @@ export default suite.defineCase({
         "When _format=fhir, each result column SHALL be encoded using a FHIR value[x] type.",
         "BINARY, BINARY VARYING, BINARY LARGE OBJECT | valueBase64Binary",
       ],
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.post("$sql-run", {
-          resourceType: "Parameters",
-          parameter: [
-            { name: "subjectResource", resource: ctx.fns.sqlQuery("SELECT id, X'00FF' AS blob FROM pts WHERE id = 'ftsof-p1'", [{ resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-patients", label: "pts" }]) },
-            { name: "_format", valueCode: "fhir" },
-          ],
+        const r = await ctx.fns.post({
+          path: "$sql-run",
+          body: {
+            resourceType: "Parameters",
+            parameter: [
+              {
+                name: "subjectResource",
+                resource: ctx.fns.sqlQuery(
+                  "SELECT id, X'00FF' AS blob FROM pts WHERE id = 'ftsof-p1'",
+                  [
+                    {
+                      resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-patients",
+                      label: "pts",
+                    },
+                  ],
+                ),
+              },
+              { name: "_format", valueCode: "fhir" },
+            ],
+          },
         });
         ctx.fns.skipIfNoFhirFormat(r);
         // the binary literal is SQLite and ANSI syntax; an engine that cannot parse it says so with 422
-        if (r.status === 422) ctx.unsupported(`the engine does not accept the binary literal X'00FF': ${r.text.slice(0, 200)}`);
+        if (r.status === 422)
+          ctx.unsupported(
+            `the engine does not accept the binary literal X'00FF': ${r.text.slice(0, 200)}`,
+          );
         ctx.match(r, {
           status: 200,
           body: {
             resourceType: "Parameters",
             parameter: [
-              { name: "row", part: ctx.is.unordered([{ name: "id", valueString: "ftsof-p1" }, { name: "blob", valueBase64Binary: "AP8=" }]) },
+              {
+                name: "row",
+                part: ctx.is.unordered([
+                  { name: "id", valueString: "ftsof-p1" },
+                  { name: "blob", valueBase64Binary: "AP8=" },
+                ]),
+              },
             ],
           },
         });
@@ -365,39 +573,62 @@ export default suite.defineCase({
       title: "_format=fhir omits the part of an SQL NULL",
       spec: "operations-common.html#fhir-format",
       quote: "SQL NULL is represented by omitting the corresponding part.",
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.post("$sql-run", {
-          resourceType: "Parameters",
-          parameter: [
-            { name: "subjectReference", valueReference: { reference: "ViewDefinition/ftsof-births" } },
-            { name: "_format", valueCode: "fhir" },
-          ],
+        const r = await ctx.fns.post({
+          path: "$sql-run",
+          body: {
+            resourceType: "Parameters",
+            parameter: [
+              {
+                name: "subjectReference",
+                valueReference: { reference: "ViewDefinition/ftsof-births" },
+              },
+              { name: "_format", valueCode: "fhir" },
+            ],
+          },
         });
         ctx.fns.skipIfNoFhirFormat(r);
         // ftsof-p3 has no multipleBirth: its row carries the id part only
         ctx.match(r, {
           status: 200,
-          body: { resourceType: "Parameters", parameter: ctx.is.contains({ name: "row", part: ctx.is.unordered([{ name: "id", valueString: "ftsof-p3" }]) }) },
+          body: {
+            resourceType: "Parameters",
+            parameter: ctx.is.contains({
+              name: "row",
+              part: ctx.is.unordered([{ name: "id", valueString: "ftsof-p3" }]),
+            }),
+          },
         });
       },
     },
     "format-fhir-empty": {
       title: "_format=fhir with zero rows is a Parameters with no parameter element",
       spec: "operations-common.html#fhir-format",
-      quote: "A query that yields no rows returns a Parameters resource with no parameter elements.",
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      quote:
+        "A query that yields no rows returns a Parameters resource with no parameter elements.",
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
         // Library/ftsof-empty: SELECT id, gender FROM pts WHERE 1 = 0
-        const r = await ctx.fns.post("$sql-run", {
-          resourceType: "Parameters",
-          parameter: [
-            { name: "subjectReference", valueReference: { reference: "Library/ftsof-empty" } },
-            { name: "_format", valueCode: "fhir" },
-          ],
+        const r = await ctx.fns.post({
+          path: "$sql-run",
+          body: {
+            resourceType: "Parameters",
+            parameter: [
+              { name: "subjectReference", valueReference: { reference: "Library/ftsof-empty" } },
+              { name: "_format", valueCode: "fhir" },
+            ],
+          },
         });
         ctx.fns.skipIfNoFhirFormat(r);
-        ctx.match(r, { status: 200, body: { resourceType: "Parameters", parameter: ctx.is.Undefined } });
+        ctx.match(r, {
+          status: 200,
+          body: { resourceType: "Parameters", parameter: ctx.is.Undefined },
+        });
       },
     },
 
@@ -405,17 +636,37 @@ export default suite.defineCase({
     "format-json-binary-base64": {
       title: "[viewdef-7] a binary column is base64 text in json",
       spec: "StructureDefinition-ViewDefinition.html#viewdef-7",
-      quote: "If implementations do not natively support SQL types, they SHOULD map each of these types to the closest equivalent in their output format.",
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      quote:
+        "If implementations do not natively support SQL types, they SHOULD map each of these types to the closest equivalent in their output format.",
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.post("$sql-run", {
-          resourceType: "Parameters",
-          parameter: [
-            { name: "subjectResource", resource: ctx.fns.sqlQuery("SELECT id, X'00FF' AS blob FROM pts WHERE id = 'ftsof-p1'", [{ resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-patients", label: "pts" }]) },
-            { name: "_format", valueCode: "json" },
-          ],
+        const r = await ctx.fns.post({
+          path: "$sql-run",
+          body: {
+            resourceType: "Parameters",
+            parameter: [
+              {
+                name: "subjectResource",
+                resource: ctx.fns.sqlQuery(
+                  "SELECT id, X'00FF' AS blob FROM pts WHERE id = 'ftsof-p1'",
+                  [
+                    {
+                      resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-patients",
+                      label: "pts",
+                    },
+                  ],
+                ),
+              },
+              { name: "_format", valueCode: "json" },
+            ],
+          },
         });
-        if (r.status === 422) ctx.unsupported(`the engine does not accept the binary literal X'00FF': ${r.text.slice(0, 200)}`);
+        if (r.status === 422)
+          ctx.unsupported(
+            `the engine does not accept the binary literal X'00FF': ${r.text.slice(0, 200)}`,
+          );
         ctx.match(r, { status: 200, body: ctx.is.unordered([{ id: "ftsof-p1", blob: "AP8=" }]) });
       },
     },
@@ -423,20 +674,25 @@ export default suite.defineCase({
       title: "a text CASE expression under a boolean column's name stays text in json",
       spec: "operations-common.html#output-formats",
       quote: "json | application/json | A single JSON array of row objects",
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.post("$sql-run", {
-          resourceType: "Parameters",
-          parameter: [
-            {
-              name: "subjectResource",
-              resource: ctx.fns.sqlQuery(
-                "SELECT id, CASE WHEN multiple_birth THEN 'yes' ELSE 'no' END AS multiple_birth FROM b WHERE multiple_birth IS NOT NULL ORDER BY id",
-                [{ resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-births", label: "b" }],
-              ),
-            },
-            { name: "_format", valueCode: "json" },
-          ],
+        const r = await ctx.fns.post({
+          path: "$sql-run",
+          body: {
+            resourceType: "Parameters",
+            parameter: [
+              {
+                name: "subjectResource",
+                resource: ctx.fns.sqlQuery(
+                  "SELECT id, CASE WHEN multiple_birth THEN 'yes' ELSE 'no' END AS multiple_birth FROM b WHERE multiple_birth IS NOT NULL ORDER BY id",
+                  [{ resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-births", label: "b" }],
+                ),
+              },
+              { name: "_format", valueCode: "json" },
+            ],
+          },
         });
         ctx.match(r, {
           status: 200,
@@ -455,23 +711,41 @@ export default suite.defineCase({
         "TINYINT, SMALLINT, INT, INTEGER | valueInteger",
         "BIGINT | valueInteger64",
       ],
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const json = await ctx.fns.post("$sql-run", {
-          resourceType: "Parameters",
-          parameter: [
-            { name: "subjectResource", resource: ctx.fns.sqlQuery("SELECT COUNT(*) AS multiple_birth FROM b", [{ resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-births", label: "b" }]) },
-            { name: "_format", valueCode: "json" },
-          ],
+        const json = await ctx.fns.post({
+          path: "$sql-run",
+          body: {
+            resourceType: "Parameters",
+            parameter: [
+              {
+                name: "subjectResource",
+                resource: ctx.fns.sqlQuery("SELECT COUNT(*) AS multiple_birth FROM b", [
+                  { resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-births", label: "b" },
+                ]),
+              },
+              { name: "_format", valueCode: "json" },
+            ],
+          },
         });
         ctx.match(json, { status: 200, body: ctx.is.unordered([{ multiple_birth: 3 }]) });
 
-        const fhir = await ctx.fns.post("$sql-run", {
-          resourceType: "Parameters",
-          parameter: [
-            { name: "subjectResource", resource: ctx.fns.sqlQuery("SELECT COUNT(*) AS multiple_birth FROM b", [{ resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-births", label: "b" }]) },
-            { name: "_format", valueCode: "fhir" },
-          ],
+        const fhir = await ctx.fns.post({
+          path: "$sql-run",
+          body: {
+            resourceType: "Parameters",
+            parameter: [
+              {
+                name: "subjectResource",
+                resource: ctx.fns.sqlQuery("SELECT COUNT(*) AS multiple_birth FROM b", [
+                  { resource: "http://fhirtone.dev/sof/ViewDefinition/ftsof-births", label: "b" },
+                ]),
+              },
+              { name: "_format", valueCode: "fhir" },
+            ],
+          },
         });
         ctx.fns.skipIfNoFhirFormat(fhir);
         ctx.match(fhir, {
@@ -482,7 +756,11 @@ export default suite.defineCase({
               {
                 name: "row",
                 part: ctx.is.unordered([
-                  ctx.is.oneOf({ name: "multiple_birth", valueInteger: 3 }, { name: "multiple_birth", valueInteger64: "3" }, { name: "multiple_birth", valueDecimal: 3 }),
+                  ctx.is.oneOf(
+                    { name: "multiple_birth", valueInteger: 3 },
+                    { name: "multiple_birth", valueInteger64: "3" },
+                    { name: "multiple_birth", valueDecimal: 3 },
+                  ),
                 ]),
               },
             ],
@@ -493,17 +771,33 @@ export default suite.defineCase({
 
     // ---------------------------------------------------------------- return representation and content negotiation
     "format-binary-envelope": {
-      title: "[com-6] [content-negotiation] Accept: application/fhir+json wraps the payload in a Binary served as application/fhir+json, or is 406 with an OperationOutcome",
+      title:
+        "[com-6] [content-negotiation] Accept: application/fhir+json wraps the payload in a Binary served as application/fhir+json, or is 406 with an OperationOutcome",
       spec: "operations-common.html#com-6",
       quote: [
-        { spec: "operations-common.html#content-negotiation", text: "Accept: application/fhir+json or application/fhir+xml → a serialized Binary resource whose contentType is the format's native media type and whose data is the base64-encoded payload." },
+        {
+          spec: "operations-common.html#content-negotiation",
+          text: "Accept: application/fhir+json or application/fhir+xml → a serialized Binary resource whose contentType is the format's native media type and whose data is the base64-encoded payload.",
+        },
         "a server that does not support the envelope form for a given format SHALL respond 406 Not Acceptable with an OperationOutcome rather than silently returning raw bytes under a FHIR media type.",
       ],
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.get("$sql-run", { subjectReference: "ViewDefinition/ftsof-patients", _format: "csv" }, { accept: "application/fhir+json" });
+        const r = await ctx.fns.get({
+          path: "$sql-run",
+          query: { subjectReference: "ViewDefinition/ftsof-patients", _format: "csv" },
+          headers: { accept: "application/fhir+json" },
+        });
         if (r.status === 406) {
-          ctx.match(r, { status: 406, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-supported" }) } });
+          ctx.match(r, {
+            status: 406,
+            body: {
+              resourceType: "OperationOutcome",
+              issue: ctx.is.contains({ code: "not-supported" }),
+            },
+          });
           return;
         }
         ctx.match(r, {
@@ -513,7 +807,9 @@ export default suite.defineCase({
             resourceType: "Binary",
             contentType: /^text\/csv/,
             // the base64 data decodes to the csv, header line first
-            data: (data: unknown) => typeof data === "string" && /^id,gender,birth_date(\r?\n|$)/.test(Buffer.from(data, "base64").toString("utf8")),
+            data: (data: unknown) =>
+              typeof data === "string" &&
+              /^id,gender,birth_date(\r?\n|$)/.test(Buffer.from(data, "base64").toString("utf8")),
           },
         });
       },
@@ -521,41 +817,72 @@ export default suite.defineCase({
     "format-xml-envelope-406": {
       title: "[com-6] Accept: application/fhir+xml on a server without XML is 406 not-supported",
       spec: "operations-common.html#com-6",
-      quote: "a server that does not support the envelope form for a given format SHALL respond 406 Not Acceptable with an OperationOutcome rather than silently returning raw bytes under a FHIR media type.",
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      quote:
+        "a server that does not support the envelope form for a given format SHALL respond 406 Not Acceptable with an OperationOutcome rather than silently returning raw bytes under a FHIR media type.",
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
         const cs = ctx.fns.object(ctx.ok(await ctx.server.capabilities()));
-        if (Array.isArray(cs.format) && cs.format.some(f => /xml/.test(String(f)))) ctx.unsupported("the server declares an XML format");
-        const r = await ctx.fns.get("$sql-run", { subjectReference: "ViewDefinition/ftsof-patients", _format: "csv" }, { accept: "application/fhir+xml" });
-        ctx.match(r, { status: 406, body: { resourceType: "OperationOutcome", issue: ctx.is.contains({ code: "not-supported" }) } });
+        if (Array.isArray(cs.format) && cs.format.some(f => /xml/.test(String(f))))
+          ctx.unsupported("the server declares an XML format");
+        const r = await ctx.fns.get({
+          path: "$sql-run",
+          query: { subjectReference: "ViewDefinition/ftsof-patients", _format: "csv" },
+          headers: { accept: "application/fhir+xml" },
+        });
+        ctx.match(r, {
+          status: 406,
+          body: {
+            resourceType: "OperationOutcome",
+            issue: ctx.is.contains({ code: "not-supported" }),
+          },
+        });
       },
     },
 
     // ---------------------------------------------------------------- row limit (_limit)
-    "limit": {
+    limit: {
       title: "[row-limit] _limit caps the rows returned",
       spec: "operations-common.html#row-limit",
-      quote: "When supplied, _limit is the maximum number of rows the server returns to the client.",
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      quote:
+        "When supplied, _limit is the maximum number of rows the server returns to the client.",
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
-        const r = await ctx.fns.get("$sql-run", { subjectReference: "ViewDefinition/ftsof-patients", _limit: "2", _format: "json" });
+        const r = await ctx.fns.get({
+          path: "$sql-run",
+          query: {
+            subjectReference: "ViewDefinition/ftsof-patients",
+            _limit: "2",
+            _format: "json",
+          },
+        });
         ctx.match(r, { status: 200, body: ctx.is.length(2) });
       },
     },
     "limit-sqlquery": {
-      title: "_limit applies after a SQLQuery is evaluated: it truncates rows and never changes an aggregate",
+      title:
+        "_limit applies after a SQLQuery is evaluated: it truncates rows and never changes an aggregate",
       spec: "operations-common.html#row-limit",
-      quote: "The limit is applied after the query has been evaluated, so it truncates the result set rather than changing what the query computes. A _limit never alters an aggregate, an ordering or a join.",
-      features: ["op:sql-run"], fixtures: ["data"], readOnly: true,
+      quote:
+        "The limit is applied after the query has been evaluated, so it truncates the result set rather than changing what the query computes. A _limit never alters an aggregate, an ordering or a join.",
+      features: ["op:sql-run"],
+      fixtures: ["data"],
+      readOnly: true,
       test: async ctx => {
         // Library/ftsof-count: SELECT gender, COUNT(*) AS n FROM pts GROUP BY gender ORDER BY gender
-        const r = await ctx.fns.post("$sql-run", {
-          resourceType: "Parameters",
-          parameter: [
-            { name: "subjectReference", valueReference: { reference: "Library/ftsof-count" } },
-            { name: "_limit", valueInteger: 1 },
-            { name: "_format", valueCode: "json" },
-          ],
+        const r = await ctx.fns.post({
+          path: "$sql-run",
+          body: {
+            resourceType: "Parameters",
+            parameter: [
+              { name: "subjectReference", valueReference: { reference: "Library/ftsof-count" } },
+              { name: "_limit", valueInteger: 1 },
+              { name: "_format", valueCode: "json" },
+            ],
+          },
         });
         // ordered by gender: female (2) comes first, and its count is still 2
         ctx.match(r, { status: 200, body: ctx.is.unordered([{ gender: "female", n: 2 }]) });

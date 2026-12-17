@@ -187,7 +187,7 @@ export default suite.defineCase({
       fixtures: ["patient"],
       async test(ctx) {
         const { pt } = ctx.fixtures.patient;
-        await ctx.fns.matchGet(`Patient/${pt.id}`, {}, {        // one request, one partial match
+        await ctx.fns.matchGet({ path: `Patient/${pt.id}` }, {  // one request, one partial match
           status: 200,
           body: { id: pt.id, name: [{ family: "CrudRead" }], birthDate: "1990-02-03" },
         });
@@ -201,8 +201,11 @@ export default suite.defineCase({
       quote: "The server SHALL populate the id, meta.versionId and meta.lastUpdated with the new correct values.",
       features: ["interaction:Patient.create"],
       async test(ctx) {
-        const r = await ctx.fns.post("Patient", { resourceType: "Patient", name: [{ family: "CrudCreate" }] },
-          { Prefer: "return=representation" });
+        const r = await ctx.fns.post({
+          path: "Patient",
+          headers: { Prefer: "return=representation" },
+          body: { resourceType: "Patient", name: [{ family: "CrudCreate" }] },
+        });
         ctx.match(r, { status: 201, headers: { location: /Patient\// }, body: { id: ctx.is.Id, meta: { versionId: ctx.is.Id } } });
       },
     },

@@ -97,3 +97,10 @@ test('is.all matches every pattern: an exact length and an ordered prefix togeth
   expect(match(entry, is.all(is.length(2), [{ id: 'a' }, { id: 'b' }]))).toEqual([]);
   expect(match([...entry, { id: 'c' }], is.all(is.length(2), [{ id: 'a' }, { id: 'b' }])).length).toBe(1);
 });
+
+test('is.EmptyString takes an empty or whitespace-only string and nothing else', () => {
+  expect(match({ text: "" }, { text: is.EmptyString })).toEqual([]);
+  expect(match({ text: " \n" }, { text: is.EmptyString })).toEqual([]);
+  expect(match({ text: "{}" }, { text: is.EmptyString }).length).toBe(1);
+  expect(match({ text: null }, { text: is.EmptyString }).length).toBe(1);
+});

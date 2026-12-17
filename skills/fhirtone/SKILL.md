@@ -86,7 +86,7 @@ export default suite.defineCase({
       fixtures: ["patient"],
       async test(ctx) {
         const { pt } = ctx.fixtures.patient;
-        const r = await ctx.fns.get(`Patient/${pt.id}`);
+        const r = await ctx.fns.get({ path: `Patient/${pt.id}` });
         ctx.match(r, { status: 200, body: { resourceType: "Patient", id: pt.id, birthDate: "1990-02-03" } });
       },
     },
@@ -129,19 +129,19 @@ expected answer. Repeating data between tests is fine; indirection is not.
   under test and one `ctx.match`. Fixtures only for large shared data (an import of many resources). A test that
   writes its own setup is not `readOnly`.
 - **Requests as over the wire.** Method, path, query, headers and body stay visible in the test. The SDK's
-  `rest` helpers do that: `ctx.fns.get(path, query?, headers?)`, `post(path, body, headers?)`,
-  `put(path, body, headers?)`, `patch(path, body, headers?)`, `delete(path, headers?)` —
-  `ctx.fns.put(`Patient/${id}`, { resourceType: "Patient", id, gender: "male" }, { "If-Match": 'W/"1"' })`,
-  `ctx.fns.post("", { resourceType: "Bundle", type: "transaction", entry: [...] })`. Not `ctx.server.read/create/…`
+  `rest` helpers do that, each taking one request object `{ path, query?, headers?, body? }` — named fields, never
+  positional arguments: `ctx.fns.get({ path, query })`, `post({ path, headers, body })`, `put`, `patch`, `delete` —
+  `ctx.fns.put({ path: `Patient/${id}`, headers: { "If-Match": etag }, body: { resourceType: "Patient", id, gender: "male" } })`,
+  `ctx.fns.post({ path: "", body: { resourceType: "Bundle", type: "transaction", entry: [...] } })`. Not `ctx.server.read/create/…`
   in tests, and no operation wrappers (`runPost(params)`, `createPatient()`) that hide the method, path or body.
   Accept and Content-Type default to `application/fhir+json`. `ctx.server.*` stays for fixture setup.
 - **The helper parses, the test asserts.** Each returns `{ status, headers, text, body }` with `body` parsed by
   its Content-Type (json → value, ndjson → rows, csv → row objects by the header, empty → null), so the test needs
   no `json(…)`, `ids(…)` chains. Helpers never assert and do not throw on 4xx/5xx.
-- **One request, one check: `match*`.** When the test needs nothing else from the answer, `matchGet(path, query,
-  pattern, headers?)`, `matchPost(path, body, pattern, headers?)`, `matchPut`, `matchPatch`, `matchDelete(path,
-  pattern, headers?)` send and `ctx.match` in one step: `await ctx.fns.matchGet(`Patient/${pt.id}`, {}, { status:
-  200, body: { id: pt.id } })`. Keep `get`/`post` + `ctx.match` when the answer is used later.
+- **One request, one check: `match*`.** When the test needs nothing else from the answer, `matchGet(request,
+  expect)`, `matchPost`, `matchPut`, `matchPatch`, `matchDelete` send and `ctx.match` in one step: the request
+  object first, the expected answer `{ status, headers, body }` second — `await ctx.fns.matchGet({ path:
+  `Patient/${pt.id}` }, { status: 200, body: { id: pt.id } })`. Keep `get`/`post` + `ctx.match` when the answer is used later.
 - **One `ctx.match` for the answer.** Status, headers and body in one pattern. Rows whose order the spec leaves
   open: `body: ctx.is.unordered([{ id: "p1", … }, { id: "p2", … }])` (exactly these, any order).
 - **Shared helpers live in the suite object.** `suite.ts` exports `defineFns({ ...rest, kickOff, … }, { sqlQuery, … })`:
@@ -171,7 +171,7 @@ Good — the request and the answer as they are:
   title: "[run-2] resource: the ViewDefinition runs over inline resources, not server data",
   features: ["op:sql-run"], readOnly: true,
   test: async ctx => {
-    const r = await ctx.fns.post("$sql-run", {
+    const r = await ctx.fns.post({ path: "$sql-run", body: {
       resourceType: "Parameters",
       parameter: [
         { name: "subjectResource", resource: { resourceType: "ViewDefinition", status: "active", resource: "Patient", select: [{ column: [{ name: "id", path: "id" }] }] } },
@@ -179,7 +179,7 @@ Good — the request and the answer as they are:
         { name: "resource", resource: { resourceType: "Patient", id: "inline-2" } },
         { name: "_format", valueCode: "json" },
       ],
-    });
+    } });
     ctx.match(r, { status: 200, body: ctx.is.unordered([{ id: "inline-1" }, { id: "inline-2" }]) });
   },
 },

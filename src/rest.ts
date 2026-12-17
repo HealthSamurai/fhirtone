@@ -1,10 +1,15 @@
-// REST request helpers for suites: the HTTP method is the name, the path and the body are the arguments, so a test
+// REST request helpers for suites: the HTTP method is the name, the request is one object { path, query, headers,
+// body } — named fields, no positional arguments — so a test
 // reads as the request that goes over the wire. Put them on ctx.fns through the suite's suite.ts:
 //
 //   import { defineFns, rest } from "fhirtone";
 //   export const suite = defineFns({ ...rest });
 //   // cases/crud.ts
-//   const r = await ctx.fns.post("Patient", { resourceType: "Patient", gender: "female" }, { Prefer: "return=representation" });
+//   const r = await ctx.fns.post({
+//     path: "Patient",
+//     headers: { Prefer: "return=representation" },
+//     body: { resourceType: "Patient", gender: "female" },
+//   });
 //   ctx.match(r, { status: 201, headers: { location: /Patient\// }, body: { id: ctx.is.Id } });
 //
 // Every call goes through ctx.server.fetch (relative paths resolve against the server base, auth is added, the
@@ -20,6 +25,9 @@ export interface Answer<T = any> { status: number; headers: Headers; text: strin
 
 /** Query parameters by name; a list repeats the key: { _include: ["Observation:subject", "Observation:encounter"] }. */
 export type Query = Record<string, string | number | boolean | (string | number | boolean)[]>;
+
+/** A request: the path relative to the server base, the query (GET only), headers and the body (an object is sent as JSON). */
+export interface Req { path: string; query?: Query; headers?: Record<string, string>; body?: unknown }
 
 export async function answer(r: Response): Promise<Answer> {
   const text = await r.text();
@@ -67,43 +75,46 @@ async function send(ctx: TestCtx, method: string, path: string, body: unknown, h
   return answer(await ctx.server.fetch(path, init) as unknown as Response);
 }
 
-/** GET [base]/<path>?<query>: get("Patient/123"), get("Patient", { identifier: "urn:x|1", _count: 5 }). */
-export const get = (ctx: TestCtx, path: string, query: Query = {}, headers: Record<string, string> = {}) =>
-  send(ctx, "GET", url(path, query), undefined, headers);
-/** POST [base]/<path> with a body (an object is sent as JSON): post("Patient", { resourceType: "Patient" }), post("", bundle). */
-export const post = (ctx: TestCtx, path: string, body: unknown, headers: Record<string, string> = {}) =>
-  send(ctx, "POST", path, body, headers);
-/** PUT [base]/<path> with a body: put("Patient/123", { resourceType: "Patient", id: "123" }, { "If-Match": 'W/"1"' }). */
-export const put = (ctx: TestCtx, path: string, body: unknown, headers: Record<string, string> = {}) =>
-  send(ctx, "PUT", path, body, headers);
-/** PATCH [base]/<path>: a JSON Patch needs { "Content-Type": "application/json-patch+json" }. */
-export const patch = (ctx: TestCtx, path: string, body: unknown, headers: Record<string, string> = {}) =>
-  send(ctx, "PATCH", path, body, headers);
-/** DELETE [base]/<path>: delete("Patient/123"). */
-const del = (ctx: TestCtx, path: string, headers: Record<string, string> = {}) =>
-  send(ctx, "DELETE", path, undefined, headers);
+/** GET [base]/<path>?<query>: get({ path: "Patient/123" }), get({ path: "Patient", query: { identifier: "urn:x|1", _count: 5 } }). */
+export const get = (ctx: TestCtx, req: Omit<Req, "body">) =>
+  send(ctx, "GET", url(req.path, req.query ?? {}), undefined, req.headers ?? {});
+/** POST [base]/<path> with a body (an object is sent as JSON): post({ path: "Patient", body: { resourceType: "Patient" } }). */
+export const post = (ctx: TestCtx, req: Omit<Req, "query">) =>
+  send(ctx, "POST", req.path, req.body, req.headers ?? {});
+/** PUT [base]/<path> with a body: put({ path: "Patient/123", headers: { "If-Match": etag }, body: { resourceType: "Patient", id: "123" } }). */
+export const put = (ctx: TestCtx, req: Omit<Req, "query">) =>
+  send(ctx, "PUT", req.path, req.body, req.headers ?? {});
+/** PATCH [base]/<path>: a JSON Patch needs headers { "Content-Type": "application/json-patch+json" }. */
+export const patch = (ctx: TestCtx, req: Omit<Req, "query">) =>
+  send(ctx, "PATCH", req.path, req.body, req.headers ?? {});
+/** DELETE [base]/<path>: delete({ path: "Patient/123" }). */
+const del = (ctx: TestCtx, req: Omit<Req, "query" | "body">) =>
+  send(ctx, "DELETE", req.path, undefined, req.headers ?? {});
 
-// One request + one match, for tests that need nothing else from the answer: the same arguments as get/post/…, the
-// pattern next (before the optional headers, so it is easy to spot); they run ctx.match(answer, pattern) — a
-// mismatch fails the test — and return the answer. One step in the report.
-//   await ctx.fns.matchGet("Patient/pt-1", {}, { status: 200, body: { id: "pt-1" } });
-//   await ctx.fns.matchPost("Patient", { resourceType: "Patient" }, { status: 201, headers: { location: /Patient\// } });
-const checked = (ctx: TestCtx, pattern: unknown) => (a: Answer) => { ctx.match(a, pattern); return a; };
-/** GET then ctx.match(answer, pattern): matchGet("Patient/pt-1", {}, { status: 200, body: { id: "pt-1" } }). */
-export const matchGet = (ctx: TestCtx, path: string, query: Query, pattern: unknown, headers: Record<string, string> = {}) =>
-  get(ctx, path, query, headers).then(checked(ctx, pattern));
-/** POST then ctx.match(answer, pattern): matchPost("Patient", resource, { status: 201 }, { Prefer: "return=minimal" }). */
-export const matchPost = (ctx: TestCtx, path: string, body: unknown, pattern: unknown, headers: Record<string, string> = {}) =>
-  post(ctx, path, body, headers).then(checked(ctx, pattern));
-/** PUT then ctx.match(answer, pattern). */
-export const matchPut = (ctx: TestCtx, path: string, body: unknown, pattern: unknown, headers: Record<string, string> = {}) =>
-  put(ctx, path, body, headers).then(checked(ctx, pattern));
-/** PATCH then ctx.match(answer, pattern). */
-export const matchPatch = (ctx: TestCtx, path: string, body: unknown, pattern: unknown, headers: Record<string, string> = {}) =>
-  patch(ctx, path, body, headers).then(checked(ctx, pattern));
-/** DELETE then ctx.match(answer, pattern): matchDelete("Patient/pt-1", { status: { $enum: [200, 204] } }). */
-export const matchDelete = (ctx: TestCtx, path: string, pattern: unknown, headers: Record<string, string> = {}) =>
-  del(ctx, path, headers).then(checked(ctx, pattern));
+// One request + one match, for tests that need nothing else from the answer: the request as an object, then the
+// expected answer as an object — both read like the HTTP exchange. They run ctx.match(answer, expect) — a mismatch
+// fails the test — and return the answer. One step in the report.
+//   await ctx.fns.matchGet({ path: "Patient/pt-1" }, { status: 200, body: { id: "pt-1" } });
+//   await ctx.fns.matchPost(
+//     { path: "Patient", headers: { Prefer: "return=minimal" }, body: { resourceType: "Patient" } },
+//     { status: 201, headers: { location: /Patient\// } },
+//   );
+const checked = (ctx: TestCtx, expect: unknown) => (a: Answer) => { ctx.match(a, expect); return a; };
+/** GET then ctx.match(answer, expect): matchGet({ path: "Patient/pt-1" }, { status: 200, body: { id: "pt-1" } }). */
+export const matchGet = (ctx: TestCtx, req: Omit<Req, "body">, expect: unknown) =>
+  get(ctx, req).then(checked(ctx, expect));
+/** POST then ctx.match(answer, expect): matchPost({ path: "Patient", body: resource }, { status: 201 }). */
+export const matchPost = (ctx: TestCtx, req: Omit<Req, "query">, expect: unknown) =>
+  post(ctx, req).then(checked(ctx, expect));
+/** PUT then ctx.match(answer, expect): matchPut({ path, headers: { "If-Match": etag }, body }, { status: 200 }). */
+export const matchPut = (ctx: TestCtx, req: Omit<Req, "query">, expect: unknown) =>
+  put(ctx, req).then(checked(ctx, expect));
+/** PATCH then ctx.match(answer, expect). */
+export const matchPatch = (ctx: TestCtx, req: Omit<Req, "query">, expect: unknown) =>
+  patch(ctx, req).then(checked(ctx, expect));
+/** DELETE then ctx.match(answer, expect): matchDelete({ path: "Patient/pt-1" }, { status: { $enum: [200, 204] } }). */
+export const matchDelete = (ctx: TestCtx, req: Omit<Req, "query" | "body">, expect: unknown) =>
+  del(ctx, req).then(checked(ctx, expect));
 
 /** The REST helpers for defineFns: get, post, put, patch, delete and their match* forms. */
 export const rest = { get, post, put, patch, delete: del, matchGet, matchPost, matchPut, matchPatch, matchDelete };

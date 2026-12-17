@@ -102,7 +102,7 @@ export default suite.defineCase({
       features: ["interaction:Patient.read"], fixtures: ["patient"], readOnly: true,
       async test(ctx) {
         const { pt } = ctx.fixtures.patient;
-        await ctx.fns.matchGet(`Patient/${pt.id}`, {}, { status: 200, body: { id: pt.id } });
+        await ctx.fns.matchGet({ path: `Patient/${pt.id}` }, { status: 200, body: { id: pt.id } });
       },
     },
   },

@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { connection } from "../../../lib/fhir262";
 
-
 function buildResource(valueKey: string, value: unknown) {
   return {
     resourceType: "Parameters",
@@ -21,11 +20,11 @@ async function validate(valueKey: string, value: unknown) {
 }
 
 describe("valueBoolean", () => {
-  it.each([true, false])("accepts %p", async (v) => {
+  it.each([true, false])("accepts %p", async v => {
     expect(await validate("valueBoolean", v)).toBeValid();
   });
 
-  it.each([0, 1, "true", "True", "False", "TRUE", "", "yes", "no"])("rejects %p", async (v) => {
+  it.each([0, 1, "true", "True", "False", "TRUE", "", "yes", "no"])("rejects %p", async v => {
     expect(await validate("valueBoolean", v)).toBeInvalid();
   });
 
@@ -36,13 +35,13 @@ describe("valueBoolean", () => {
 });
 
 describe("valueInteger", () => {
-  it.each([0, 12, -300, 2147483647, -2147483648])("accepts %p", async (v) => {
+  it.each([0, 12, -300, 2147483647, -2147483648])("accepts %p", async v => {
     expect(await validate("valueInteger", v)).toBeValid();
   });
 
   it.each([3.1, "42", 2147483648, -2147483649, true, "3.14", "+42", "  42", ""])(
     "rejects %p",
-    async (v) => {
+    async v => {
       expect(await validate("valueInteger", v)).toBeInvalid();
     },
   );
@@ -54,11 +53,11 @@ describe("valueInteger", () => {
 });
 
 describe("valueUnsignedInt", () => {
-  it.each([0, 1, 100, 2147483647])("accepts %p", async (v) => {
+  it.each([0, 1, 100, 2147483647])("accepts %p", async v => {
     expect(await validate("valueUnsignedInt", v)).toBeValid();
   });
 
-  it.each([-1, 9.2, 2147483648, true, ""])("rejects %p", async (v) => {
+  it.each([-1, 9.2, 2147483648, true, ""])("rejects %p", async v => {
     expect(await validate("valueUnsignedInt", v)).toBeInvalid();
   });
 
@@ -69,11 +68,11 @@ describe("valueUnsignedInt", () => {
 });
 
 describe("valuePositiveInt", () => {
-  it.each([1, 100, 2147483647])("accepts %p", async (v) => {
+  it.each([1, 100, 2147483647])("accepts %p", async v => {
     expect(await validate("valuePositiveInt", v)).toBeValid();
   });
 
-  it.each([0, -1, 9.2, 2147483648, true, ""])("rejects %p", async (v) => {
+  it.each([0, -1, 9.2, 2147483648, true, ""])("rejects %p", async v => {
     expect(await validate("valuePositiveInt", v)).toBeInvalid();
   });
 
@@ -84,11 +83,11 @@ describe("valuePositiveInt", () => {
 });
 
 describe("valueDecimal", () => {
-  it.each([0, 12, 3.14, 0.1, -0.1, -62e3, 1.5e-3, 2147483648])("accepts %p", async (v) => {
+  it.each([0, 12, 3.14, 0.1, -0.1, -62e3, 1.5e-3, 2147483648])("accepts %p", async v => {
     expect(await validate("valueDecimal", v)).toBeValid();
   });
 
-  it.each(["9.2", true])("rejects %p", async (v) => {
+  it.each(["9.2", true])("rejects %p", async v => {
     expect(await validate("valueDecimal", v)).toBeInvalid();
   });
 
@@ -113,7 +112,7 @@ describe("valueDateTime", () => {
     "2017-01-01T00:00:00.000Z",
     "2017-01-01T00:00:00.000000000Z",
     "2015-02-07T13:28:17+14:00",
-  ])("accepts %p", async (v) => {
+  ])("accepts %p", async v => {
     expect(await validate("valueDateTime", v)).toBeValid();
   });
 
@@ -154,7 +153,7 @@ describe("valueDateTime", () => {
     "2015-02-07T13:28:17+14:01",
     "2015-02-07T13:28:17-14:01",
     "2015-02-07T13:28:17+14a00",
-  ])("rejects %p", async (v) => {
+  ])("rejects %p", async v => {
     expect(await validate("valueDateTime", v)).toBeInvalid();
   });
 
@@ -167,7 +166,7 @@ describe("valueDateTime", () => {
 describe("valueTime", () => {
   it.each(["00:00:00", "12:03:00", "23:59:59", "13:37:12.132", "12:00:60"])(
     "accepts %p",
-    async (v) => {
+    async v => {
       expect(await validate("valueTime", v)).toBeValid();
     },
   );
@@ -181,7 +180,7 @@ describe("valueTime", () => {
     "12:00:00Z",
     "12:00:00.0000000000",
     "2015-02-07T13:28:17",
-  ])("rejects %p", async (v) => {
+  ])("rejects %p", async v => {
     expect(await validate("valueTime", v)).toBeInvalid();
   });
 
@@ -194,7 +193,7 @@ describe("valueTime", () => {
 describe("valueDate", () => {
   it.each(["0001", "2018", "1973-06", "1905-08-23", "2000-01-02", "2024-02-29", "2000-02-29"])(
     "accepts %p",
-    async (v) => {
+    async v => {
       expect(await validate("valueDate", v)).toBeValid();
     },
   );
@@ -209,7 +208,7 @@ describe("valueDate", () => {
     "2023-02-29",
     "1900-02-29",
     "2017-01-01T00:00:00Z",
-  ])("rejects %p", async (v) => {
+  ])("rejects %p", async v => {
     expect(await validate("valueDate", v)).toBeInvalid();
   });
 
@@ -226,7 +225,7 @@ describe("valueInstant", () => {
     "2015-02-07T13:28:17-14:00",
     "2017-01-01T00:00:00.000000000Z",
     "2017-01-01T00:00:60Z",
-  ])("accepts %p", async (v) => {
+  ])("accepts %p", async v => {
     expect(await validate("valueInstant", v)).toBeValid();
   });
 
@@ -274,7 +273,7 @@ describe("valueInstant", () => {
     "2015-02-07T13:28:17+24:00",
     "2015-02-07T13:28:17+14:01",
     "2015-02-07T13:28:17+14a00",
-  ])("rejects %p", async (v) => {
+  ])("rejects %p", async v => {
     expect(await validate("valueInstant", v)).toBeInvalid();
   });
 
@@ -285,25 +284,23 @@ describe("valueInstant", () => {
 });
 
 describe("valueUrl", () => {
-  it.each([
-    "mailto:a@example.com",
-    "http://example.com",
-    "http://example.com:1337/hello?name=joe",
-  ])("accepts %p", async (v) => {
-    expect(await validate("valueUrl", v)).toBeValid();
-  });
+  it.each(["mailto:a@example.com", "http://example.com", "http://example.com:1337/hello?name=joe"])(
+    "accepts %p",
+    async v => {
+      expect(await validate("valueUrl", v)).toBeValid();
+    },
+  );
 });
 
 describe("valueUri", () => {
-  it.each([
-    "ftp://ftp.example.org/file.txt",
-    "mailto:user@example.com",
-    "tel:+1234567890",
-  ])("accepts %p", async (v) => {
-    expect(await validate("valueUri", v)).toBeValid();
-  });
+  it.each(["ftp://ftp.example.org/file.txt", "mailto:user@example.com", "tel:+1234567890"])(
+    "accepts %p",
+    async v => {
+      expect(await validate("valueUri", v)).toBeValid();
+    },
+  );
 
-  it.each([""])("rejects %p", async (v) => {
+  it.each([""])("rejects %p", async v => {
     expect(await validate("valueUri", v)).toBeInvalid();
   });
 
@@ -314,11 +311,11 @@ describe("valueUri", () => {
 });
 
 describe("valueId", () => {
-  it.each(["user-name", "a.b.c.d.e.f.g.h.i.j.k"])("accepts %p", async (v) => {
+  it.each(["user-name", "a.b.c.d.e.f.g.h.i.j.k"])("accepts %p", async v => {
     expect(await validate("valueId", v)).toBeValid();
   });
 
-  it.each([""])("rejects %p", async (v) => {
+  it.each([""])("rejects %p", async v => {
     expect(await validate("valueId", v)).toBeInvalid();
   });
 
@@ -329,11 +326,11 @@ describe("valueId", () => {
 });
 
 describe("valueOid", () => {
-  it.each(["urn:oid:1.2.3.4.5"])("accepts %p", async (v) => {
+  it.each(["urn:oid:1.2.3.4.5"])("accepts %p", async v => {
     expect(await validate("valueOid", v)).toBeValid();
   });
 
-  it.each([""])("rejects %p", async (v) => {
+  it.each([""])("rejects %p", async v => {
     expect(await validate("valueOid", v)).toBeInvalid();
   });
 
@@ -344,11 +341,11 @@ describe("valueOid", () => {
 });
 
 describe("valueUuid", () => {
-  it.each(["urn:uuid:c757873d-ec9a-4326-a141-556f43239520"])("accepts %p", async (v) => {
+  it.each(["urn:uuid:c757873d-ec9a-4326-a141-556f43239520"])("accepts %p", async v => {
     expect(await validate("valueUuid", v)).toBeValid();
   });
 
-  it.each([""])("rejects %p", async (v) => {
+  it.each([""])("rejects %p", async v => {
     expect(await validate("valueUuid", v)).toBeInvalid();
   });
 
@@ -359,11 +356,11 @@ describe("valueUuid", () => {
 });
 
 describe("valueString", () => {
-  it.each(["text", "text \n text"])("accepts %p", async (v) => {
+  it.each(["text", "text \n text"])("accepts %p", async v => {
     expect(await validate("valueString", v)).toBeValid();
   });
 
-  it.each([""])("rejects %p", async (v) => {
+  it.each([""])("rejects %p", async v => {
     expect(await validate("valueString", v)).toBeInvalid();
   });
 
@@ -374,11 +371,11 @@ describe("valueString", () => {
 });
 
 describe("valueCode", () => {
-  it.each(["text", "text text"])("accepts %p", async (v) => {
+  it.each(["text", "text text"])("accepts %p", async v => {
     expect(await validate("valueCode", v)).toBeValid();
   });
 
-  it.each([""])("rejects %p", async (v) => {
+  it.each([""])("rejects %p", async v => {
     expect(await validate("valueCode", v)).toBeInvalid();
   });
 
@@ -389,11 +386,11 @@ describe("valueCode", () => {
 });
 
 describe("valueBase64Binary", () => {
-  it.each(["TWFu", "SGVsbG8gV29ybGQ=", "QUJDREVGRw=="])("accepts %p", async (v) => {
+  it.each(["TWFu", "SGVsbG8gV29ybGQ=", "QUJDREVGRw=="])("accepts %p", async v => {
     expect(await validate("valueBase64Binary", v)).toBeValid();
   });
 
-  it.each([""])("rejects %p", async (v) => {
+  it.each([""])("rejects %p", async v => {
     expect(await validate("valueBase64Binary", v)).toBeInvalid();
   });
 
@@ -404,11 +401,11 @@ describe("valueBase64Binary", () => {
 });
 
 describe("valueMarkdown", () => {
-  it.each(["**Bold Text**", "\nCode block\n"])("accepts %p", async (v) => {
+  it.each(["**Bold Text**", "\nCode block\n"])("accepts %p", async v => {
     expect(await validate("valueMarkdown", v)).toBeValid();
   });
 
-  it.each([""])("rejects %p", async (v) => {
+  it.each([""])("rejects %p", async v => {
     expect(await validate("valueMarkdown", v)).toBeInvalid();
   });
 
@@ -422,11 +419,11 @@ describe("valueCanonical", () => {
   it.each([
     "http://example.org/fhir/ValueSet/valueset-example",
     "http://example.org/fhir/ValueSet/valueset-example|1.2.3#definition",
-  ])("accepts %p", async (v) => {
+  ])("accepts %p", async v => {
     expect(await validate("valueCanonical", v)).toBeValid();
   });
 
-  it.each([""])("rejects %p", async (v) => {
+  it.each([""])("rejects %p", async v => {
     expect(await validate("valueCanonical", v)).toBeInvalid();
   });
 

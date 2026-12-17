@@ -22,13 +22,14 @@ type Fields = Record<string, unknown>;
 
 /** Conformance level of a rule, as the spec words it (RFC 2119). */
 export type Level = "SHALL" | "SHOULD" | "MAY";
-/** A quote of the spec: its text, or { spec, text } with the place it comes from (relative to the suite's canonical). */
-export type Quote = string | { spec?: string; text: string };
+/** A quote: its text, or { spec, text } with the place it comes from — a spec page or anchor (relative to the suite's
+ *  canonical) or any full URL, e.g. a chat.fhir.org message where the rule was discussed. */
+export type Quote = string | { spec?: string; text: string; author?: string };
 /** A quote as reports carry it: always an object; `spec` as written in the test (resolve it with specUrl). */
-export interface SpecQuote { text: string; spec?: string }
+export interface SpecQuote { text: string; spec?: string; author?: string }
 /** quote → a list of { text, spec? }: one string, one object or a list of both. */
 export const quotesOf = (q: Quote | Quote[] | undefined): SpecQuote[] =>
-  (q === undefined ? [] : Array.isArray(q) ? q : [q]).map(x => typeof x === "string" ? { text: x } : { text: x.text, ...(x.spec ? { spec: x.spec } : {}) });
+  (q === undefined ? [] : Array.isArray(q) ? q : [q]).map(x => typeof x === "string" ? { text: x } : { text: x.text, ...(x.spec ? { spec: x.spec } : {}), ...(x.author ? { author: x.author } : {}) });
 type Resources = Record<string, Resource>;
 
 /** A recorded fetch may substitute parsed JSON for the Web Response's stream. */
@@ -97,7 +98,9 @@ export interface TestDef<F = Fields, D = Fields, Id extends string = string> {
   /** The requirement in the spec this test checks, e.g. "http.html#create". */
   spec?: string;
   /** The words of the spec this test checks, quoted as written there (a sentence or two each). One quote, or several
-   *  when the rule is spread over places: { spec, text } gives a quote its own link (else the test's `spec`).
+   *  when the rule is spread over places: { spec, text } gives a quote its own link (else the test's `spec`). A quote may
+   *  also come from a discussion of the rule: { spec: "https://chat.fhir.org/#narrow/...", text } — the web page
+   *  lists all quotes, each with its source.
    *  Shown under the spec link on the web page and by `plan`. */
   quote?: Quote | Quote[];
   /** How strong the rule is in the spec: SHALL (must), SHOULD (recommended), MAY (optional). Shown next to the test;

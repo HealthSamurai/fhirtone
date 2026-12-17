@@ -16,6 +16,13 @@ type Outcome = { status: string; reason?: string; message?: string; ms?: number;
  * @param opts.suite Suite id.
  * @param opts.test Test id.
  */
+/** Link text for a quote's source: "zulip › <stream> › <topic>" for chat.fhir.org, else the #anchor, else "spec". */
+const sourceLabel = (href: string): string => {
+    const z = href.match(/chat\.fhir\.org\/#narrow\/(?:stream|channel)\/(?:\d+-)?([^/]+)\/topic\/([^/]+)/);
+    if (z) { const dec = (x: string) => { try { return decodeURIComponent(x.replace(/\.([0-9A-F]{2})/g, "%$1")).replace(/-/g, " "); } catch { return x; } }; return `zulip › ${dec(z[1]!)} › ${dec(z[2]!)}`; }
+    return href.includes("#") ? href.slice(href.indexOf("#") + 1) : "spec";
+};
+
 export default async function (ctx: Context, _session: Session | null, opts: { suite: string; test: string }): Promise<string> {
     const kit = ctx.fns.kit;
     const esc = (s: unknown) => ctx.fns.procs.ui.escape({ text: s });
@@ -46,12 +53,14 @@ export default async function (ctx: Context, _session: Session | null, opts: { s
     const quoteHtml = quotes.map(q => {
         let href = t.spec;
         if (q.spec) { try { href = new URL(q.spec, t.spec).href; } catch { href = q.spec; } }
-        const own = href && href !== t.spec ? ` <a class="whitespace-nowrap text-[12px] text-accent hover:underline" href="${esc(href)}" target="_blank" rel="noopener">${esc(href.includes("#") ? href.slice(href.indexOf("#") + 1) : "spec")} ↗</a>` : "";
-        return `<p class="mt-1 text-[14px] leading-6 text-ink">“${esc(q.text)}”${own}</p>`;
+        const who = q.author ?? (href && /chat\.fhir\.org/.test(href) ? "" : "FHIR spec");
+        const own = `<div class="mt-1 text-[12px] text-ink-subtle">— ${who ? `<span class="font-medium text-ink-muted">${esc(who)}</span>` : ""}${who && href ? " · " : ""}${href ? `<a class="text-accent hover:underline" href="${esc(href)}" target="_blank" rel="noopener">${esc(sourceLabel(href))} ↗</a>` : ""}</div>`;
+        return `<blockquote class="border-l-2 border-hairline pl-3 text-[14px] leading-6 text-ink">${esc(q.text)}${own}</blockquote>`;
     }).join("");
+    const quoteList = quoteHtml ? `<div class="mt-2 space-y-3">${quoteHtml}</div>` : "";
     const spec = trail || quotes.length ? `<div data-part="spec">
     <div class="flex flex-wrap items-center gap-2 text-[12px] text-ink-subtle">${trail}${t.spec ? `<a class="ml-auto text-accent underline underline-offset-2" href="${esc(t.spec)}" target="_blank" rel="noopener">open in spec ↗</a>` : ""}</div>
-    ${quoteHtml}</div>` : "";
+    ${quoteList}</div>` : "";
 
     // ② One line of metadata: features, fixtures and helpers (their code in a popover), read-only, the full id on the right.
     const fixtures = await Promise.all((def?.fixtures ?? []).map(async f => {

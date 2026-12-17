@@ -23,7 +23,7 @@ export default suite.defineCase({
       features: ["interaction:Patient.read"], fixtures: ["patient"], readOnly: true,
       async test(ctx) {
         const { pt } = ctx.fixtures.patient;
-        await ctx.fns.matchGet(`Patient/${pt.id}`, {}, { status: 200, body: { id: pt.id } });
+        await ctx.fns.matchGet({ path: `Patient/${pt.id}` }, { status: 200, body: { id: pt.id } });
       },
     },
   },
@@ -86,8 +86,11 @@ versioned: {
   resources: { v1: { resourceType: "Patient", gender: "female" } },
   setup: async ctx => {
     const v1 = ctx.resources.v1;
-    const v2 = ctx.ok(await ctx.fns.put(`Patient/${v1.id}`, { ...v1, gender: "male" },
-      { Prefer: "return=representation" }));
+    const v2 = ctx.ok(await ctx.fns.put({
+      path: `Patient/${v1.id}`,
+      headers: { Prefer: "return=representation" },
+      body: { ...v1, gender: "male" },
+    }));
     return { v1, v2 }; // tests requesting "versioned" see ctx.fixtures.versioned.v1/v2
   },
 },
@@ -116,18 +119,20 @@ import { defineFns, rest } from "fhirtone";
 export const suite = defineFns({ ...rest });          // get, post, put, patch, delete — plus the suite's own helpers
 ```
 
-`ctx.fns.get(path, query?, headers?)`, `post(path, body, headers?)`, `put(path, body, headers?)`,
-`patch(path, body, headers?)`, `delete(path, headers?)` send through `ctx.server.fetch` (recorded, auth added,
+`ctx.fns.get({ path, query?, headers? })`, `post({ path, headers?, body })`, `put(…)`, `patch(…)`,
+`delete({ path, headers? })` take one request object (named fields, no positional arguments) and send through `ctx.server.fetch` (recorded, auth added,
 Accept/Content-Type `application/fhir+json` unless given) and return `{ status, headers, text, body }`, `body`
 parsed by Content-Type (json, ndjson → rows, csv → row objects, empty → null). They never assert or throw on
 4xx/5xx. Use them in tests instead of `ctx.server.read/create/…`, which hide method and path; those stay for fixtures.
 Rows whose order the spec leaves open: `ctx.is.unordered([...])`.
-A test that is one request and one check uses the `match*` form — same arguments, the pattern before the optional
-headers; it matches, fails the test on a mismatch and returns the answer:
+A test that is one request and one check uses the `match*` form — the same request object, then the expected answer
+as a second object; it matches, fails the test on a mismatch and returns the answer:
 
 ```ts
-await ctx.fns.matchPost("Patient", { resourceType: "Patient", gender: "female" },
-  { status: 201, headers: { location: /Patient\// } }, { Prefer: "return=minimal" });
+await ctx.fns.matchPost(
+  { path: "Patient", headers: { Prefer: "return=minimal" }, body: { resourceType: "Patient", gender: "female" } },
+  { status: 201, headers: { location: /Patient\// } },
+);
 ```
 
 
@@ -136,7 +141,7 @@ await ctx.fns.matchPost("Patient", { resourceType: "Patient", gender: "female" }
   title: "[run-2] resource: the ViewDefinition runs over inline resources, not server data",
   features: ["op:sql-run"], readOnly: true,
   test: async ctx => {
-    const r = await ctx.fns.post("$sql-run", {
+    const r = await ctx.fns.post({ path: "$sql-run", body: {
       resourceType: "Parameters",
       parameter: [
         { name: "subjectResource", resource: { resourceType: "ViewDefinition", status: "active", resource: "Patient", select: [{ column: [{ name: "id", path: "id" }] }] } },
@@ -144,7 +149,7 @@ await ctx.fns.matchPost("Patient", { resourceType: "Patient", gender: "female" }
         { name: "resource", resource: { resourceType: "Patient", id: "inline-2" } },
         { name: "_format", valueCode: "json" },
       ],
-    });
+    } });
     ctx.match(r, { status: 200, body: ctx.is.unordered([{ id: "inline-1" }, { id: "inline-2" }]) });
   },
 },

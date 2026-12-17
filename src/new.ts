@@ -87,7 +87,7 @@ export default suite.defineCase({
       // spec: "http.html#capabilities", quote: "…",
       readOnly: true,
       async test(ctx) {
-        await ctx.fns.matchGet("metadata", {}, { status: 200, body: { resourceType: "CapabilityStatement" } });
+        await ctx.fns.matchGet({ path: "metadata" }, { status: 200, body: { resourceType: "CapabilityStatement" } });
       },
     },
     // A test that writes: generated data (docs/testsuite.md#generators), cleaned up after the run.
@@ -95,8 +95,8 @@ export default suite.defineCase({
     //   title: "a created Patient reads back",
     //   features: ["interaction:Patient.create", "interaction:Patient.read"],
     //   async test(ctx) {
-    //     const pt = ctx.ok(await ctx.fns.post("Patient", { resourceType: "Patient", birthDate: "2000-01-01" }));
-    //     await ctx.fns.matchGet(\`Patient/\${pt.id}\`, {}, { status: 200, body: { birthDate: "2000-01-01" } });
+    //     const pt = ctx.ok(await ctx.fns.post({ path: "Patient", body: { resourceType: "Patient", birthDate: "2000-01-01" } }));
+    //     await ctx.fns.matchGet({ path: \`Patient/\${pt.id}\` }, { status: 200, body: { birthDate: "2000-01-01" } });
     //   },
     // },
   },

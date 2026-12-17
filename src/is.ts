@@ -28,6 +28,8 @@ export const is = {
   Null: named("Null", v => v === null),
   Undefined: named("Undefined", v => v === undefined),
   NotBlank: named("NotBlank", v => typeof v === "string" && v.trim() !== ""),
+  /** A string with nothing but whitespace in it: an empty body, text: is.EmptyString. */
+  EmptyString: named("EmptyString", v => typeof v === "string" && v.trim() === ""),
   NotEmpty: named("NotEmpty", v => Array.isArray(v) ? v.length > 0 : v != null && v !== ""),
   // FHIR primitives
   Integer: named("Integer", v => Number.isInteger(v)),

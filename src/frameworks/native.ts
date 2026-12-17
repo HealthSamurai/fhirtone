@@ -84,7 +84,7 @@ export const nativeFramework: Framework = {
     return (await load(suite)).flatMap(({ case: c, prefix, def, file, text }) => {
       const rel = relative(suite.dir, file);
       return flatten(def.tests).filter(f => selected(suite.only, prefix + f.id))
-        .map(f => ({ id: prefix + f.id, ...(c ? { case: c } : {}), file: rel, path: [], title: f.def.title, anchors: anchorsOf(f.def.title), spec: specUrl(suite, f.def.spec, def.spec), ...(f.def.level ? { level: f.def.level } : {}), ...(f.def.quote ? { quote: quotesOf(f.def.quote).map(q => ({ text: q.text, ...(q.spec ? { spec: specUrl(suite, q.spec) } : {}) })) } : {}), line: lineOf(text, f.id) }));
+        .map(f => ({ id: prefix + f.id, ...(c ? { case: c } : {}), file: rel, path: [], title: f.def.title, anchors: anchorsOf(f.def.title), spec: specUrl(suite, f.def.spec, def.spec), ...(f.def.level ? { level: f.def.level } : {}), ...(f.def.quote ? { quote: quotesOf(f.def.quote).map(q => ({ text: q.text, ...(q.spec ? { spec: specUrl(suite, q.spec) } : {}), ...(q.author ? { author: q.author } : {}) })) } : {}), line: lineOf(text, f.id) }));
     });
   },
 

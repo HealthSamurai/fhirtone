@@ -27,9 +27,12 @@ export function answer(status: number, headers: Headers, text: string): Answer {
 /** Query parameters by name; a list repeats the key: { patient: ["Patient/a", "Patient/b"] }. */
 export type Query = Record<string, string | string[]>;
 
-/** GET [base]/<path>?<query>: get("$sql-run", { subjectReference: VD, _format: "json" }). Accept defaults to any
- *  type (the operation answers csv, ndjson, …). The answer with its body parsed (see Answer). */
-export async function get(ctx: TestCtx, path: string, query: Query = {}, headers: Record<string, string> = {}): Promise<Answer> {
+/** A request: the path relative to the server base, the query (GET only), headers and the body. */
+export interface Req { path: string; query?: Query; headers?: Record<string, string>; body?: unknown }
+
+/** GET [base]/<path>?<query>: get({ path: "$sql-run", query: { subjectReference: VD, _format: "json" } }). Accept
+ *  defaults to any type (the operation answers csv, ndjson, …). The answer with its body parsed (see Answer). */
+export async function get(ctx: TestCtx, { path, query = {}, headers = {} }: Omit<Req, "body">): Promise<Answer> {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(query)) for (const one of Array.isArray(v) ? v : [v]) q.append(k, one);
   const r = await ctx.server.fetch(`${path}${[...q].length ? "?" + q : ""}`, { headers: { accept: "*/*", ...headers } });
@@ -37,8 +40,8 @@ export async function get(ctx: TestCtx, path: string, query: Query = {}, headers
 }
 
 /** POST [base]/<path> with a JSON body (an object, sent as application/fhir+json):
- *  post("$sql-run", { resourceType: "Parameters", parameter: [...] }). The answer with its body parsed (see Answer). */
-export async function post(ctx: TestCtx, path: string, body: unknown, headers: Record<string, string> = {}): Promise<Answer> {
+ *  post({ path: "$sql-run", body: { resourceType: "Parameters", parameter: [...] } }). The answer with its body parsed. */
+export async function post(ctx: TestCtx, { path, body, headers = {} }: Omit<Req, "query">): Promise<Answer> {
   const r = await ctx.server.fetch(path, { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers: { accept: "*/*", ...headers } });
   return answer(r.status, r.headers, await r.text());
 }

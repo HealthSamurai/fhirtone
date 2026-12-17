@@ -82,8 +82,8 @@ ctx.<span class="text-purple-700">match</span>(r, {
     <summary class="flex h-9 cursor-pointer list-none items-center gap-2 px-3 text-[12px] text-gray-500 group-open/ev:border-b group-open/ev:border-gray-200"><span class="text-gray-400 transition group-open/ev:rotate-90">›</span><span class="font-medium text-gray-700">Evidence</span><span>1 failed · 1 passed · 1 n/s · 1 not run</span><span class="ml-auto">last run · Dec 3 00:11</span></summary>
     ${server({ t: "sof-js", s: "fail", why: "match: body — expected 3 items in any order, got 2", meta: "4 calls · 41 ms", open: true, body: `
       ${step({ name: "fixture data", ms: 9, calls: [call({ m: "POST", path: "/ (transaction, 16 entries)", st: 200 })] })}
-      ${step({ name: 'ctx.fns.post("$sql-run", {…})', ms: 14, calls: [call({ m: "POST", path: "/$sql-run", st: 200 })] })}
-      ${step({ name: 'ctx.fns.get("$sql-run", {…})', ms: 18, bad: true, open: true, calls: [
+      ${step({ name: 'ctx.fns.post({ path: "$sql-run", body: {…} })', ms: 14, calls: [call({ m: "POST", path: "/$sql-run", st: 200 })] })}
+      ${step({ name: 'ctx.fns.get({ path: "$sql-run", query: {…} })', ms: 18, bad: true, open: true, calls: [
         call({ m: "GET", path: "/$sql-run?subjectReference=ViewDefinition/ftsof-patients&amp;_format=json", st: 200, open: true,
           body: `content-type: application/json\n\n[{"id":"ftsof-p1","gender":"male","birth_date":"1980-01-01"},\n {"id":"ftsof-p2","gender":"female","birth_date":"1990-05-05"}]`,
           bad: "match: body — expected 3 items in any order, got 2 (ftsof-p3 missing)" }),

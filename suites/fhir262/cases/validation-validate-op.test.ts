@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import { connection } from "../../../lib/fhir262";
 
-
 const validPatient = { resourceType: "Patient", id: "example" };
 // Patient.name is 0..* HumanName; a primitive string violates the type.
 const invalidPatient = { resourceType: "Patient", name: "John" };
@@ -51,10 +50,7 @@ describe("system-level URL /$validate, Parameters-wrapped body", () => {
   describe("invalid Patient wrapped in Parameters", () => {
     let res: { status: number; body: unknown };
     beforeAll(async () => {
-      res = await connection.rest.systemOperation(
-        "$validate",
-        parametersWrapping(invalidPatient),
-      );
+      res = await connection.rest.systemOperation("$validate", parametersWrapping(invalidPatient));
     });
     it("is invalid", () => {
       expect(res).toBeInvalid();

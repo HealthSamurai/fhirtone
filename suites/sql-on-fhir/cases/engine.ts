@@ -33,7 +33,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1" }, { id: "pt2" }, { id: "pt3" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "pt1" }, { id: "pt2" }, { id: "pt3" }]));
       },
     },
     "basic.boolean-attribute-with-false": {
@@ -48,7 +50,10 @@ export default suite.defineCase({
           resource: "Patient",
           select: [
             {
-              column: [{ name: "id", path: "id", type: "id" }, { name: "active", path: "active", type: "boolean" }],
+              column: [
+                { name: "id", path: "id", type: "id" },
+                { name: "active", path: "active", type: "boolean" },
+              ],
             },
           ],
         },
@@ -62,7 +67,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1", active: true }, { id: "pt2", active: false }, { id: "pt3", active: null }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", active: true },
+            { id: "pt2", active: false },
+            { id: "pt3", active: null },
+          ]),
+        );
       },
     },
     "basic.two-columns": {
@@ -94,7 +105,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1", last_name: "F1" }, { id: "pt2", last_name: "F2" }, { id: "pt3", last_name: null }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", last_name: "F1" },
+            { id: "pt2", last_name: "F2" },
+            { id: "pt3", last_name: null },
+          ]),
+        );
       },
     },
     "basic.two-selects-with-columns": {
@@ -122,7 +139,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1", last_name: "F1" }, { id: "pt2", last_name: "F2" }, { id: "pt3", last_name: null }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", last_name: "F1" },
+            { id: "pt2", last_name: "F2" },
+            { id: "pt3", last_name: null },
+          ]),
+        );
       },
     },
     "basic.where-1": {
@@ -148,7 +171,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "pt1" }]));
       },
     },
     "basic.where-2": {
@@ -174,7 +199,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt2" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "pt2" }]));
       },
     },
     "basic.where-returns-non-boolean-for-some-cases": {
@@ -200,7 +227,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "pt1" }]));
       },
     },
     "basic.where-as-expr-1": {
@@ -226,7 +255,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt2" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "pt2" }]));
       },
     },
     "basic.where-as-expr-2": {
@@ -252,7 +283,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "pt1" }]));
       },
     },
     "basic.select-column": {
@@ -282,7 +315,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ c_id: "pt1", s_id: "pt1" }, { c_id: "pt2", s_id: "pt2" }, { c_id: "pt3", s_id: "pt3" }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { c_id: "pt1", s_id: "pt1" },
+            { c_id: "pt2", s_id: "pt2" },
+            { c_id: "pt3", s_id: "pt3" },
+          ]),
+        );
       },
     },
     "basic.column-ordering": {
@@ -297,24 +336,39 @@ export default suite.defineCase({
           resource: "Patient",
           select: [
             {
-              column: [{ path: "'A'", name: "a", type: "string" }, { path: "'B'", name: "b", type: "string" }],
+              column: [
+                { path: "'A'", name: "a", type: "string" },
+                { path: "'B'", name: "b", type: "string" },
+              ],
               select: [
                 {
                   forEach: "name",
-                  column: [{ path: "'C'", name: "c", type: "string" }, { path: "'D'", name: "d", type: "string" }],
+                  column: [
+                    { path: "'C'", name: "c", type: "string" },
+                    { path: "'D'", name: "d", type: "string" },
+                  ],
                 },
               ],
               unionAll: [
                 {
-                  column: [{ path: "'E1'", name: "e", type: "string" }, { path: "'F1'", name: "f", type: "string" }],
+                  column: [
+                    { path: "'E1'", name: "e", type: "string" },
+                    { path: "'F1'", name: "f", type: "string" },
+                  ],
                 },
                 {
-                  column: [{ path: "'E2'", name: "e", type: "string" }, { path: "'F2'", name: "f", type: "string" }],
+                  column: [
+                    { path: "'E2'", name: "e", type: "string" },
+                    { path: "'F2'", name: "f", type: "string" },
+                  ],
                 },
               ],
             },
             {
-              column: [{ path: "'G'", name: "g", type: "string" }, { path: "'H'", name: "h", type: "string" }],
+              column: [
+                { path: "'G'", name: "g", type: "string" },
+                { path: "'H'", name: "h", type: "string" },
+              ],
             },
           ],
         },
@@ -328,15 +382,19 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { a: "A", b: "B", c: "C", d: "D", e: "E1", f: "F1", g: "G", h: "H" },
-          { a: "A", b: "B", c: "C", d: "D", e: "E2", f: "F2", g: "G", h: "H" },
-          { a: "A", b: "B", c: "C", d: "D", e: "E1", f: "F1", g: "G", h: "H" },
-          { a: "A", b: "B", c: "C", d: "D", e: "E2", f: "F2", g: "G", h: "H" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { a: "A", b: "B", c: "C", d: "D", e: "E1", f: "F1", g: "G", h: "H" },
+            { a: "A", b: "B", c: "C", d: "D", e: "E2", f: "F2", g: "G", h: "H" },
+            { a: "A", b: "B", c: "C", d: "D", e: "E1", f: "F1", g: "G", h: "H" },
+            { a: "A", b: "B", c: "C", d: "D", e: "E2", f: "F2", g: "G", h: "H" },
+          ]),
+        );
         // column order is only defined for formats with a header: check it on CSV
         const csv = await ctx.fns.runView(view, resources, "csv");
-        ctx.expect(ctx.fns.csvHeader(csv.text), "CSV header").toEqual(["a", "b", "c", "d", "e", "f", "g", "h"]);
+        ctx
+          .expect(ctx.fns.csvHeader(csv.text), "CSV header")
+          .toEqual(["a", "b", "c", "d", "e", "f", "g", "h"]);
       },
     },
     // ---------------------------------------------------------------- collection.json
@@ -438,10 +496,12 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", last_name: ["f1.1", "f1.2"], first_name: ["g1.1", "g1.2", "g1.3"] },
-          { id: "pt2", last_name: ["f2.1", "f2.2"], first_name: ["g2.1", "g2.2", "g2.3"] },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", last_name: ["f1.1", "f1.2"], first_name: ["g1.1", "g1.2", "g1.3"] },
+            { id: "pt2", last_name: ["f2.1", "f2.2"], first_name: ["g2.1", "g2.2", "g2.3"] },
+          ]),
+        );
       },
     },
     "collection.collection-false-relative-to-foreach-parent": {
@@ -497,12 +557,14 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", last_name: "f1.1", first_name: ["g1.1"] },
-          { id: "pt1", last_name: "f1.2", first_name: ["g1.2", "g1.3"] },
-          { id: "pt2", last_name: "f2.1", first_name: ["g2.1"] },
-          { id: "pt2", last_name: "f2.2", first_name: ["g2.2", "g2.3"] },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", last_name: "f1.1", first_name: ["g1.1"] },
+            { id: "pt1", last_name: "f1.2", first_name: ["g1.2", "g1.3"] },
+            { id: "pt2", last_name: "f2.1", first_name: ["g2.1"] },
+            { id: "pt2", last_name: "f2.2", first_name: ["g2.2", "g2.3"] },
+          ]),
+        );
       },
     },
     "collection.collection-false-relative-to-foreachornull-parent": {
@@ -558,12 +620,14 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", last_name: "f1.1", first_name: ["g1.1"] },
-          { id: "pt1", last_name: "f1.2", first_name: ["g1.2", "g1.3"] },
-          { id: "pt2", last_name: "f2.1", first_name: ["g2.1"] },
-          { id: "pt2", last_name: "f2.2", first_name: ["g2.2", "g2.3"] },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", last_name: "f1.1", first_name: ["g1.1"] },
+            { id: "pt1", last_name: "f1.2", first_name: ["g1.2", "g1.3"] },
+            { id: "pt2", last_name: "f2.1", first_name: ["g2.1"] },
+            { id: "pt2", last_name: "f2.2", first_name: ["g2.2", "g2.3"] },
+          ]),
+        );
       },
     },
     // ---------------------------------------------------------------- combinations.json
@@ -589,7 +653,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1" }, { id: "pt2" }, { id: "pt3" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "pt1" }, { id: "pt2" }, { id: "pt3" }]));
       },
     },
     "combinations.column-select": {
@@ -619,11 +685,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { column_id: "pt1", select_id: "pt1" },
-          { column_id: "pt2", select_id: "pt2" },
-          { column_id: "pt3", select_id: "pt3" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { column_id: "pt1", select_id: "pt1" },
+            { column_id: "pt2", select_id: "pt2" },
+            { column_id: "pt3", select_id: "pt3" },
+          ]),
+        );
       },
     },
     "combinations.sibling-select": {
@@ -651,7 +719,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id_1: "pt1", id_2: "pt1" }, { id_1: "pt2", id_2: "pt2" }, { id_1: "pt3", id_2: "pt3" }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id_1: "pt1", id_2: "pt1" },
+            { id_1: "pt2", id_2: "pt2" },
+            { id_1: "pt3", id_2: "pt3" },
+          ]),
+        );
       },
     },
     "combinations.sibling-select-inside-a-select": {
@@ -683,7 +757,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id_1: "pt1", id_2: "pt1" }, { id_1: "pt2", id_2: "pt2" }, { id_1: "pt3", id_2: "pt3" }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id_1: "pt1", id_2: "pt1" },
+            { id_1: "pt2", id_2: "pt2" },
+            { id_1: "pt3", id_2: "pt3" },
+          ]),
+        );
       },
     },
     "combinations.column-select-with-where": {
@@ -714,7 +794,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ column_id: "pt1", select_id: "pt1" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ column_id: "pt1", select_id: "pt1" }]));
       },
     },
     "combinations.unionall-foreach-column-select": {
@@ -739,7 +821,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1" }, { id: "pt2" }, { id: "pt3" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "pt1" }, { id: "pt2" }, { id: "pt3" }]));
       },
     },
     // ---------------------------------------------------------------- constant.json — constant substitution
@@ -758,7 +842,11 @@ export default suite.defineCase({
             {
               column: [
                 { name: "id", path: "id", type: "id" },
-                { name: "official_name", path: "name.where(use = %name_use).family", type: "string" },
+                {
+                  name: "official_name",
+                  path: "name.where(use = %name_use).family",
+                  type: "string",
+                },
               ],
             },
           ],
@@ -767,13 +855,19 @@ export default suite.defineCase({
           {
             resourceType: "Patient",
             id: "pt1",
-            name: [{ family: "Block", use: "usual" }, { family: "Smith", use: "official" }],
+            name: [
+              { family: "Block", use: "usual" },
+              { family: "Smith", use: "official" },
+            ],
           },
           {
             resourceType: "Patient",
             id: "pt2",
             deceasedBoolean: true,
-            name: [{ family: "Johnson", use: "usual" }, { family: "Menendez", use: "old" }],
+            name: [
+              { family: "Johnson", use: "usual" },
+              { family: "Menendez", use: "old" },
+            ],
           },
         ],
       },
@@ -781,7 +875,12 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1", official_name: "Smith" }, { id: "pt2", official_name: null }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", official_name: "Smith" },
+            { id: "pt2", official_name: null },
+          ]),
+        );
       },
     },
     "constant.constant-in-foreach": {
@@ -806,13 +905,19 @@ export default suite.defineCase({
           {
             resourceType: "Patient",
             id: "pt1",
-            name: [{ family: "Block", use: "usual" }, { family: "Smith", use: "official" }],
+            name: [
+              { family: "Block", use: "usual" },
+              { family: "Smith", use: "official" },
+            ],
           },
           {
             resourceType: "Patient",
             id: "pt2",
             deceasedBoolean: true,
-            name: [{ family: "Johnson", use: "usual" }, { family: "Menendez", use: "old" }],
+            name: [
+              { family: "Johnson", use: "usual" },
+              { family: "Menendez", use: "old" },
+            ],
           },
         ],
       },
@@ -820,7 +925,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ official_name: "Smith" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ official_name: "Smith" }]));
       },
     },
     "constant.constant-in-where-element": {
@@ -841,13 +948,19 @@ export default suite.defineCase({
           {
             resourceType: "Patient",
             id: "pt1",
-            name: [{ family: "Block", use: "usual" }, { family: "Smith", use: "official" }],
+            name: [
+              { family: "Block", use: "usual" },
+              { family: "Smith", use: "official" },
+            ],
           },
           {
             resourceType: "Patient",
             id: "pt2",
             deceasedBoolean: true,
-            name: [{ family: "Johnson", use: "usual" }, { family: "Menendez", use: "old" }],
+            name: [
+              { family: "Johnson", use: "usual" },
+              { family: "Menendez", use: "old" },
+            ],
           },
         ],
       },
@@ -855,7 +968,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "pt1" }]));
       },
     },
     "constant.constant-in-unionall": {
@@ -868,7 +983,10 @@ export default suite.defineCase({
           resourceType: "ViewDefinition",
           status: "active",
           resource: "Patient",
-          constant: [{ name: "use1", valueString: "official" }, { name: "use2", valueString: "usual" }],
+          constant: [
+            { name: "use1", valueString: "official" },
+            { name: "use2", valueString: "usual" },
+          ],
           select: [
             {
               unionAll: [
@@ -888,13 +1006,19 @@ export default suite.defineCase({
           {
             resourceType: "Patient",
             id: "pt1",
-            name: [{ family: "Block", use: "usual" }, { family: "Smith", use: "official" }],
+            name: [
+              { family: "Block", use: "usual" },
+              { family: "Smith", use: "official" },
+            ],
           },
           {
             resourceType: "Patient",
             id: "pt2",
             deceasedBoolean: true,
-            name: [{ family: "Johnson", use: "usual" }, { family: "Menendez", use: "old" }],
+            name: [
+              { family: "Johnson", use: "usual" },
+              { family: "Menendez", use: "old" },
+            ],
           },
         ],
       },
@@ -902,7 +1026,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ name: "Smith" }, { name: "Block" }, { name: "Johnson" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ name: "Smith" }, { name: "Block" }, { name: "Johnson" }]));
       },
     },
     "constant.integer-constant": {
@@ -929,13 +1055,19 @@ export default suite.defineCase({
           {
             resourceType: "Patient",
             id: "pt1",
-            name: [{ family: "Block", use: "usual" }, { family: "Smith", use: "official" }],
+            name: [
+              { family: "Block", use: "usual" },
+              { family: "Smith", use: "official" },
+            ],
           },
           {
             resourceType: "Patient",
             id: "pt2",
             deceasedBoolean: true,
-            name: [{ family: "Johnson", use: "usual" }, { family: "Menendez", use: "old" }],
+            name: [
+              { family: "Johnson", use: "usual" },
+              { family: "Menendez", use: "old" },
+            ],
           },
         ],
       },
@@ -943,7 +1075,12 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1", official_name: "Smith" }, { id: "pt2", official_name: "Menendez" }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", official_name: "Smith" },
+            { id: "pt2", official_name: "Menendez" },
+          ]),
+        );
       },
     },
     "constant.boolean-constant": {
@@ -958,19 +1095,29 @@ export default suite.defineCase({
           resource: "Patient",
           constant: [{ name: "is_deceased", valueBoolean: true }],
           select: [{ column: [{ name: "id", path: "id", type: "id" }] }],
-          where: [{ path: "deceased.ofType(boolean).exists() and deceased.ofType(boolean) = %is_deceased" }],
+          where: [
+            {
+              path: "deceased.ofType(boolean).exists() and deceased.ofType(boolean) = %is_deceased",
+            },
+          ],
         },
         resources: [
           {
             resourceType: "Patient",
             id: "pt1",
-            name: [{ family: "Block", use: "usual" }, { family: "Smith", use: "official" }],
+            name: [
+              { family: "Block", use: "usual" },
+              { family: "Smith", use: "official" },
+            ],
           },
           {
             resourceType: "Patient",
             id: "pt2",
             deceasedBoolean: true,
-            name: [{ family: "Johnson", use: "usual" }, { family: "Menendez", use: "old" }],
+            name: [
+              { family: "Johnson", use: "usual" },
+              { family: "Menendez", use: "old" },
+            ],
           },
         ],
       },
@@ -978,7 +1125,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt2" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "pt2" }]));
       },
     },
     "constant.accessing-an-undefined-constant": {
@@ -1003,13 +1152,19 @@ export default suite.defineCase({
           {
             resourceType: "Patient",
             id: "pt1",
-            name: [{ family: "Block", use: "usual" }, { family: "Smith", use: "official" }],
+            name: [
+              { family: "Block", use: "usual" },
+              { family: "Smith", use: "official" },
+            ],
           },
           {
             resourceType: "Patient",
             id: "pt2",
             deceasedBoolean: true,
-            name: [{ family: "Johnson", use: "usual" }, { family: "Menendez", use: "old" }],
+            name: [
+              { family: "Johnson", use: "usual" },
+              { family: "Menendez", use: "old" },
+            ],
           },
         ],
       },
@@ -1034,7 +1189,11 @@ export default suite.defineCase({
             {
               column: [
                 { name: "id", path: "id", type: "id" },
-                { name: "official_name", path: "name.where(use = %name_use).family", type: "string" },
+                {
+                  name: "official_name",
+                  path: "name.where(use = %name_use).family",
+                  type: "string",
+                },
               ],
             },
           ],
@@ -1043,13 +1202,19 @@ export default suite.defineCase({
           {
             resourceType: "Patient",
             id: "pt1",
-            name: [{ family: "Block", use: "usual" }, { family: "Smith", use: "official" }],
+            name: [
+              { family: "Block", use: "usual" },
+              { family: "Smith", use: "official" },
+            ],
           },
           {
             resourceType: "Patient",
             id: "pt2",
             deceasedBoolean: true,
-            name: [{ family: "Johnson", use: "usual" }, { family: "Menendez", use: "old" }],
+            name: [
+              { family: "Johnson", use: "usual" },
+              { family: "Menendez", use: "old" },
+            ],
           },
         ],
       },
@@ -1085,12 +1250,16 @@ export default suite.defineCase({
           {
             resourceType: "Device",
             id: "d1",
-            udiCarrier: [{ carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           {
             resourceType: "Device",
             id: "d2",
-            udiCarrier: [{ carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           { resourceType: "Device", id: "d3" },
           { resourceType: "Patient", id: "pt1", gender: "female", birthDate: "1978-03-12" },
@@ -1131,8 +1300,18 @@ export default suite.defineCase({
             outcome: "complete",
             status: "active",
           },
-          { resourceType: "DetectedIssue", id: "di1", status: "final", identifiedDateTime: "2023-02-08" },
-          { resourceType: "DetectedIssue", id: "di2", status: "final", identifiedDateTime: "2016-11-12" },
+          {
+            resourceType: "DetectedIssue",
+            id: "di1",
+            status: "final",
+            identifiedDateTime: "2023-02-08",
+          },
+          {
+            resourceType: "DetectedIssue",
+            id: "di2",
+            status: "final",
+            identifiedDateTime: "2016-11-12",
+          },
           { resourceType: "DetectedIssue", id: "di3", status: "final" },
           {
             resourceType: "Observation",
@@ -1232,14 +1411,24 @@ export default suite.defineCase({
             id: "t6",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7",
+              },
+            ],
           },
           {
             resourceType: "Task",
             id: "t7",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385",
+              },
+            ],
           },
           {
             resourceType: "Task",
@@ -1261,7 +1450,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "d1", aidc: true }, { id: "d2", aidc: false }, { id: "d3", aidc: null }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "d1", aidc: true },
+            { id: "d2", aidc: false },
+            { id: "d3", aidc: null },
+          ]),
+        );
       },
     },
     "constant_types.code": {
@@ -1289,12 +1484,16 @@ export default suite.defineCase({
           {
             resourceType: "Device",
             id: "d1",
-            udiCarrier: [{ carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           {
             resourceType: "Device",
             id: "d2",
-            udiCarrier: [{ carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           { resourceType: "Device", id: "d3" },
           { resourceType: "Patient", id: "pt1", gender: "female", birthDate: "1978-03-12" },
@@ -1335,8 +1534,18 @@ export default suite.defineCase({
             outcome: "complete",
             status: "active",
           },
-          { resourceType: "DetectedIssue", id: "di1", status: "final", identifiedDateTime: "2023-02-08" },
-          { resourceType: "DetectedIssue", id: "di2", status: "final", identifiedDateTime: "2016-11-12" },
+          {
+            resourceType: "DetectedIssue",
+            id: "di1",
+            status: "final",
+            identifiedDateTime: "2023-02-08",
+          },
+          {
+            resourceType: "DetectedIssue",
+            id: "di2",
+            status: "final",
+            identifiedDateTime: "2016-11-12",
+          },
           { resourceType: "DetectedIssue", id: "di3", status: "final" },
           {
             resourceType: "Observation",
@@ -1436,14 +1645,24 @@ export default suite.defineCase({
             id: "t6",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7",
+              },
+            ],
           },
           {
             resourceType: "Task",
             id: "t7",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385",
+              },
+            ],
           },
           {
             resourceType: "Task",
@@ -1465,7 +1684,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1", bool: true }, { id: "pt2", bool: false }, { id: "pt3", bool: null }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", bool: true },
+            { id: "pt2", bool: false },
+            { id: "pt3", bool: null },
+          ]),
+        );
       },
     },
     "constant_types.date": {
@@ -1493,12 +1718,16 @@ export default suite.defineCase({
           {
             resourceType: "Device",
             id: "d1",
-            udiCarrier: [{ carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           {
             resourceType: "Device",
             id: "d2",
-            udiCarrier: [{ carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           { resourceType: "Device", id: "d3" },
           { resourceType: "Patient", id: "pt1", gender: "female", birthDate: "1978-03-12" },
@@ -1539,8 +1768,18 @@ export default suite.defineCase({
             outcome: "complete",
             status: "active",
           },
-          { resourceType: "DetectedIssue", id: "di1", status: "final", identifiedDateTime: "2023-02-08" },
-          { resourceType: "DetectedIssue", id: "di2", status: "final", identifiedDateTime: "2016-11-12" },
+          {
+            resourceType: "DetectedIssue",
+            id: "di1",
+            status: "final",
+            identifiedDateTime: "2023-02-08",
+          },
+          {
+            resourceType: "DetectedIssue",
+            id: "di2",
+            status: "final",
+            identifiedDateTime: "2016-11-12",
+          },
           { resourceType: "DetectedIssue", id: "di3", status: "final" },
           {
             resourceType: "Observation",
@@ -1640,14 +1879,24 @@ export default suite.defineCase({
             id: "t6",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7",
+              },
+            ],
           },
           {
             resourceType: "Task",
             id: "t7",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385",
+              },
+            ],
           },
           {
             resourceType: "Task",
@@ -1669,7 +1918,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1", bool: true }, { id: "pt2", bool: false }, { id: "pt3", bool: null }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", bool: true },
+            { id: "pt2", bool: false },
+            { id: "pt3", bool: null },
+          ]),
+        );
       },
     },
     "constant_types.datetime": {
@@ -1697,12 +1952,16 @@ export default suite.defineCase({
           {
             resourceType: "Device",
             id: "d1",
-            udiCarrier: [{ carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           {
             resourceType: "Device",
             id: "d2",
-            udiCarrier: [{ carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           { resourceType: "Device", id: "d3" },
           { resourceType: "Patient", id: "pt1", gender: "female", birthDate: "1978-03-12" },
@@ -1743,8 +2002,18 @@ export default suite.defineCase({
             outcome: "complete",
             status: "active",
           },
-          { resourceType: "DetectedIssue", id: "di1", status: "final", identifiedDateTime: "2023-02-08" },
-          { resourceType: "DetectedIssue", id: "di2", status: "final", identifiedDateTime: "2016-11-12" },
+          {
+            resourceType: "DetectedIssue",
+            id: "di1",
+            status: "final",
+            identifiedDateTime: "2023-02-08",
+          },
+          {
+            resourceType: "DetectedIssue",
+            id: "di2",
+            status: "final",
+            identifiedDateTime: "2016-11-12",
+          },
           { resourceType: "DetectedIssue", id: "di3", status: "final" },
           {
             resourceType: "Observation",
@@ -1844,14 +2113,24 @@ export default suite.defineCase({
             id: "t6",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7",
+              },
+            ],
           },
           {
             resourceType: "Task",
             id: "t7",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385",
+              },
+            ],
           },
           {
             resourceType: "Task",
@@ -1873,7 +2152,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "di1", bool: false }, { id: "di2", bool: true }, { id: "di3", bool: null }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "di1", bool: false },
+            { id: "di2", bool: true },
+            { id: "di3", bool: null },
+          ]),
+        );
       },
     },
     "constant_types.decimal": {
@@ -1901,12 +2186,16 @@ export default suite.defineCase({
           {
             resourceType: "Device",
             id: "d1",
-            udiCarrier: [{ carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           {
             resourceType: "Device",
             id: "d2",
-            udiCarrier: [{ carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           { resourceType: "Device", id: "d3" },
           { resourceType: "Patient", id: "pt1", gender: "female", birthDate: "1978-03-12" },
@@ -1947,8 +2236,18 @@ export default suite.defineCase({
             outcome: "complete",
             status: "active",
           },
-          { resourceType: "DetectedIssue", id: "di1", status: "final", identifiedDateTime: "2023-02-08" },
-          { resourceType: "DetectedIssue", id: "di2", status: "final", identifiedDateTime: "2016-11-12" },
+          {
+            resourceType: "DetectedIssue",
+            id: "di1",
+            status: "final",
+            identifiedDateTime: "2023-02-08",
+          },
+          {
+            resourceType: "DetectedIssue",
+            id: "di2",
+            status: "final",
+            identifiedDateTime: "2016-11-12",
+          },
           { resourceType: "DetectedIssue", id: "di3", status: "final" },
           {
             resourceType: "Observation",
@@ -2048,14 +2347,24 @@ export default suite.defineCase({
             id: "t6",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7",
+              },
+            ],
           },
           {
             resourceType: "Task",
             id: "t7",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385",
+              },
+            ],
           },
           {
             resourceType: "Task",
@@ -2077,13 +2386,15 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "o1", bool: true },
-          { id: "o2", bool: false },
-          { id: "o3", bool: null },
-          { id: "o4", bool: null },
-          { id: "o5", bool: null },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "o1", bool: true },
+            { id: "o2", bool: false },
+            { id: "o3", bool: null },
+            { id: "o4", bool: null },
+            { id: "o5", bool: null },
+          ]),
+        );
       },
     },
     "constant_types.id": {
@@ -2111,12 +2422,16 @@ export default suite.defineCase({
           {
             resourceType: "Device",
             id: "d1",
-            udiCarrier: [{ carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           {
             resourceType: "Device",
             id: "d2",
-            udiCarrier: [{ carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           { resourceType: "Device", id: "d3" },
           { resourceType: "Patient", id: "pt1", gender: "female", birthDate: "1978-03-12" },
@@ -2157,8 +2472,18 @@ export default suite.defineCase({
             outcome: "complete",
             status: "active",
           },
-          { resourceType: "DetectedIssue", id: "di1", status: "final", identifiedDateTime: "2023-02-08" },
-          { resourceType: "DetectedIssue", id: "di2", status: "final", identifiedDateTime: "2016-11-12" },
+          {
+            resourceType: "DetectedIssue",
+            id: "di1",
+            status: "final",
+            identifiedDateTime: "2023-02-08",
+          },
+          {
+            resourceType: "DetectedIssue",
+            id: "di2",
+            status: "final",
+            identifiedDateTime: "2016-11-12",
+          },
           { resourceType: "DetectedIssue", id: "di3", status: "final" },
           {
             resourceType: "Observation",
@@ -2258,14 +2583,24 @@ export default suite.defineCase({
             id: "t6",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7",
+              },
+            ],
           },
           {
             resourceType: "Task",
             id: "t7",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385",
+              },
+            ],
           },
           {
             resourceType: "Task",
@@ -2287,17 +2622,19 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "t1", bool: null },
-          { id: "t2", bool: null },
-          { id: "t3", bool: null },
-          { id: "t4", bool: null },
-          { id: "t5", bool: null },
-          { id: "t6", bool: null },
-          { id: "t7", bool: null },
-          { id: "t8", bool: true },
-          { id: "t9", bool: false },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "t1", bool: null },
+            { id: "t2", bool: null },
+            { id: "t3", bool: null },
+            { id: "t4", bool: null },
+            { id: "t5", bool: null },
+            { id: "t6", bool: null },
+            { id: "t7", bool: null },
+            { id: "t8", bool: true },
+            { id: "t9", bool: false },
+          ]),
+        );
       },
     },
     "constant_types.instant": {
@@ -2325,12 +2662,16 @@ export default suite.defineCase({
           {
             resourceType: "Device",
             id: "d1",
-            udiCarrier: [{ carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           {
             resourceType: "Device",
             id: "d2",
-            udiCarrier: [{ carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           { resourceType: "Device", id: "d3" },
           { resourceType: "Patient", id: "pt1", gender: "female", birthDate: "1978-03-12" },
@@ -2371,8 +2712,18 @@ export default suite.defineCase({
             outcome: "complete",
             status: "active",
           },
-          { resourceType: "DetectedIssue", id: "di1", status: "final", identifiedDateTime: "2023-02-08" },
-          { resourceType: "DetectedIssue", id: "di2", status: "final", identifiedDateTime: "2016-11-12" },
+          {
+            resourceType: "DetectedIssue",
+            id: "di1",
+            status: "final",
+            identifiedDateTime: "2023-02-08",
+          },
+          {
+            resourceType: "DetectedIssue",
+            id: "di2",
+            status: "final",
+            identifiedDateTime: "2016-11-12",
+          },
           { resourceType: "DetectedIssue", id: "di3", status: "final" },
           {
             resourceType: "Observation",
@@ -2472,14 +2823,24 @@ export default suite.defineCase({
             id: "t6",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7",
+              },
+            ],
           },
           {
             resourceType: "Task",
             id: "t7",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385",
+              },
+            ],
           },
           {
             resourceType: "Task",
@@ -2501,13 +2862,15 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "o1", bool: true },
-          { id: "o2", bool: false },
-          { id: "o3", bool: null },
-          { id: "o4", bool: null },
-          { id: "o5", bool: null },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "o1", bool: true },
+            { id: "o2", bool: false },
+            { id: "o3", bool: null },
+            { id: "o4", bool: null },
+            { id: "o5", bool: null },
+          ]),
+        );
       },
     },
     "constant_types.oid": {
@@ -2535,12 +2898,16 @@ export default suite.defineCase({
           {
             resourceType: "Device",
             id: "d1",
-            udiCarrier: [{ carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           {
             resourceType: "Device",
             id: "d2",
-            udiCarrier: [{ carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           { resourceType: "Device", id: "d3" },
           { resourceType: "Patient", id: "pt1", gender: "female", birthDate: "1978-03-12" },
@@ -2581,8 +2948,18 @@ export default suite.defineCase({
             outcome: "complete",
             status: "active",
           },
-          { resourceType: "DetectedIssue", id: "di1", status: "final", identifiedDateTime: "2023-02-08" },
-          { resourceType: "DetectedIssue", id: "di2", status: "final", identifiedDateTime: "2016-11-12" },
+          {
+            resourceType: "DetectedIssue",
+            id: "di1",
+            status: "final",
+            identifiedDateTime: "2023-02-08",
+          },
+          {
+            resourceType: "DetectedIssue",
+            id: "di2",
+            status: "final",
+            identifiedDateTime: "2016-11-12",
+          },
           { resourceType: "DetectedIssue", id: "di3", status: "final" },
           {
             resourceType: "Observation",
@@ -2682,14 +3059,24 @@ export default suite.defineCase({
             id: "t6",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7",
+              },
+            ],
           },
           {
             resourceType: "Task",
             id: "t7",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385",
+              },
+            ],
           },
           {
             resourceType: "Task",
@@ -2711,17 +3098,19 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "t1", bool: null },
-          { id: "t2", bool: null },
-          { id: "t3", bool: null },
-          { id: "t4", bool: true },
-          { id: "t5", bool: false },
-          { id: "t6", bool: null },
-          { id: "t7", bool: null },
-          { id: "t8", bool: null },
-          { id: "t9", bool: null },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "t1", bool: null },
+            { id: "t2", bool: null },
+            { id: "t3", bool: null },
+            { id: "t4", bool: true },
+            { id: "t5", bool: false },
+            { id: "t6", bool: null },
+            { id: "t7", bool: null },
+            { id: "t8", bool: null },
+            { id: "t9", bool: null },
+          ]),
+        );
       },
     },
     "constant_types.positiveint": {
@@ -2749,12 +3138,16 @@ export default suite.defineCase({
           {
             resourceType: "Device",
             id: "d1",
-            udiCarrier: [{ carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           {
             resourceType: "Device",
             id: "d2",
-            udiCarrier: [{ carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           { resourceType: "Device", id: "d3" },
           { resourceType: "Patient", id: "pt1", gender: "female", birthDate: "1978-03-12" },
@@ -2795,8 +3188,18 @@ export default suite.defineCase({
             outcome: "complete",
             status: "active",
           },
-          { resourceType: "DetectedIssue", id: "di1", status: "final", identifiedDateTime: "2023-02-08" },
-          { resourceType: "DetectedIssue", id: "di2", status: "final", identifiedDateTime: "2016-11-12" },
+          {
+            resourceType: "DetectedIssue",
+            id: "di1",
+            status: "final",
+            identifiedDateTime: "2023-02-08",
+          },
+          {
+            resourceType: "DetectedIssue",
+            id: "di2",
+            status: "final",
+            identifiedDateTime: "2016-11-12",
+          },
           { resourceType: "DetectedIssue", id: "di3", status: "final" },
           {
             resourceType: "Observation",
@@ -2896,14 +3299,24 @@ export default suite.defineCase({
             id: "t6",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7",
+              },
+            ],
           },
           {
             resourceType: "Task",
             id: "t7",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385",
+              },
+            ],
           },
           {
             resourceType: "Task",
@@ -2925,7 +3338,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "cr1", bool: true }, { id: "cr2", bool: false }, { id: "cr3", bool: null }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "cr1", bool: true },
+            { id: "cr2", bool: false },
+            { id: "cr3", bool: null },
+          ]),
+        );
       },
     },
     "constant_types.time": {
@@ -2953,12 +3372,16 @@ export default suite.defineCase({
           {
             resourceType: "Device",
             id: "d1",
-            udiCarrier: [{ carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           {
             resourceType: "Device",
             id: "d2",
-            udiCarrier: [{ carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           { resourceType: "Device", id: "d3" },
           { resourceType: "Patient", id: "pt1", gender: "female", birthDate: "1978-03-12" },
@@ -2999,8 +3422,18 @@ export default suite.defineCase({
             outcome: "complete",
             status: "active",
           },
-          { resourceType: "DetectedIssue", id: "di1", status: "final", identifiedDateTime: "2023-02-08" },
-          { resourceType: "DetectedIssue", id: "di2", status: "final", identifiedDateTime: "2016-11-12" },
+          {
+            resourceType: "DetectedIssue",
+            id: "di1",
+            status: "final",
+            identifiedDateTime: "2023-02-08",
+          },
+          {
+            resourceType: "DetectedIssue",
+            id: "di2",
+            status: "final",
+            identifiedDateTime: "2016-11-12",
+          },
           { resourceType: "DetectedIssue", id: "di3", status: "final" },
           {
             resourceType: "Observation",
@@ -3100,14 +3533,24 @@ export default suite.defineCase({
             id: "t6",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7",
+              },
+            ],
           },
           {
             resourceType: "Task",
             id: "t7",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385",
+              },
+            ],
           },
           {
             resourceType: "Task",
@@ -3129,13 +3572,15 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "o1", bool: null },
-          { id: "o2", bool: null },
-          { id: "o3", bool: null },
-          { id: "o4", bool: true },
-          { id: "o5", bool: false },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "o1", bool: null },
+            { id: "o2", bool: null },
+            { id: "o3", bool: null },
+            { id: "o4", bool: true },
+            { id: "o5", bool: false },
+          ]),
+        );
       },
     },
     "constant_types.unsignedint": {
@@ -3163,12 +3608,16 @@ export default suite.defineCase({
           {
             resourceType: "Device",
             id: "d1",
-            udiCarrier: [{ carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           {
             resourceType: "Device",
             id: "d2",
-            udiCarrier: [{ carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           { resourceType: "Device", id: "d3" },
           { resourceType: "Patient", id: "pt1", gender: "female", birthDate: "1978-03-12" },
@@ -3209,8 +3658,18 @@ export default suite.defineCase({
             outcome: "complete",
             status: "active",
           },
-          { resourceType: "DetectedIssue", id: "di1", status: "final", identifiedDateTime: "2023-02-08" },
-          { resourceType: "DetectedIssue", id: "di2", status: "final", identifiedDateTime: "2016-11-12" },
+          {
+            resourceType: "DetectedIssue",
+            id: "di1",
+            status: "final",
+            identifiedDateTime: "2023-02-08",
+          },
+          {
+            resourceType: "DetectedIssue",
+            id: "di2",
+            status: "final",
+            identifiedDateTime: "2016-11-12",
+          },
           { resourceType: "DetectedIssue", id: "di3", status: "final" },
           {
             resourceType: "Observation",
@@ -3310,14 +3769,24 @@ export default suite.defineCase({
             id: "t6",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7",
+              },
+            ],
           },
           {
             resourceType: "Task",
             id: "t7",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385",
+              },
+            ],
           },
           {
             resourceType: "Task",
@@ -3339,7 +3808,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "is1", bool: true }, { id: "is2", bool: false }, { id: "is3", bool: null }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "is1", bool: true },
+            { id: "is2", bool: false },
+            { id: "is3", bool: null },
+          ]),
+        );
       },
     },
     "constant_types.uri": {
@@ -3355,7 +3830,10 @@ export default suite.defineCase({
           constant: [{ name: "uri", valueUri: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7" }],
           select: [
             {
-              column: [{ name: "id", path: "id", type: "id" }, { name: "bool", path: "url = %uri", type: "boolean" }],
+              column: [
+                { name: "id", path: "id", type: "id" },
+                { name: "bool", path: "url = %uri", type: "boolean" },
+              ],
             },
           ],
         },
@@ -3364,12 +3842,16 @@ export default suite.defineCase({
           {
             resourceType: "Device",
             id: "d1",
-            udiCarrier: [{ carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           {
             resourceType: "Device",
             id: "d2",
-            udiCarrier: [{ carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           { resourceType: "Device", id: "d3" },
           { resourceType: "Patient", id: "pt1", gender: "female", birthDate: "1978-03-12" },
@@ -3410,8 +3892,18 @@ export default suite.defineCase({
             outcome: "complete",
             status: "active",
           },
-          { resourceType: "DetectedIssue", id: "di1", status: "final", identifiedDateTime: "2023-02-08" },
-          { resourceType: "DetectedIssue", id: "di2", status: "final", identifiedDateTime: "2016-11-12" },
+          {
+            resourceType: "DetectedIssue",
+            id: "di1",
+            status: "final",
+            identifiedDateTime: "2023-02-08",
+          },
+          {
+            resourceType: "DetectedIssue",
+            id: "di2",
+            status: "final",
+            identifiedDateTime: "2016-11-12",
+          },
           { resourceType: "DetectedIssue", id: "di3", status: "final" },
           {
             resourceType: "Observation",
@@ -3511,14 +4003,24 @@ export default suite.defineCase({
             id: "t6",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7",
+              },
+            ],
           },
           {
             resourceType: "Task",
             id: "t7",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385",
+              },
+            ],
           },
           {
             resourceType: "Task",
@@ -3540,7 +4042,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "m1", bool: true }, { id: "m2", bool: false }, { id: "m3", bool: null }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "m1", bool: true },
+            { id: "m2", bool: false },
+            { id: "m3", bool: null },
+          ]),
+        );
       },
     },
     "constant_types.url": {
@@ -3568,12 +4076,16 @@ export default suite.defineCase({
           {
             resourceType: "Device",
             id: "d1",
-            udiCarrier: [{ carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           {
             resourceType: "Device",
             id: "d2",
-            udiCarrier: [{ carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           { resourceType: "Device", id: "d3" },
           { resourceType: "Patient", id: "pt1", gender: "female", birthDate: "1978-03-12" },
@@ -3614,8 +4126,18 @@ export default suite.defineCase({
             outcome: "complete",
             status: "active",
           },
-          { resourceType: "DetectedIssue", id: "di1", status: "final", identifiedDateTime: "2023-02-08" },
-          { resourceType: "DetectedIssue", id: "di2", status: "final", identifiedDateTime: "2016-11-12" },
+          {
+            resourceType: "DetectedIssue",
+            id: "di1",
+            status: "final",
+            identifiedDateTime: "2023-02-08",
+          },
+          {
+            resourceType: "DetectedIssue",
+            id: "di2",
+            status: "final",
+            identifiedDateTime: "2016-11-12",
+          },
           { resourceType: "DetectedIssue", id: "di3", status: "final" },
           {
             resourceType: "Observation",
@@ -3715,14 +4237,24 @@ export default suite.defineCase({
             id: "t6",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7",
+              },
+            ],
           },
           {
             resourceType: "Task",
             id: "t7",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385",
+              },
+            ],
           },
           {
             resourceType: "Task",
@@ -3744,17 +4276,19 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "t1", bool: true },
-          { id: "t2", bool: false },
-          { id: "t3", bool: null },
-          { id: "t4", bool: null },
-          { id: "t5", bool: null },
-          { id: "t6", bool: null },
-          { id: "t7", bool: null },
-          { id: "t8", bool: null },
-          { id: "t9", bool: null },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "t1", bool: true },
+            { id: "t2", bool: false },
+            { id: "t3", bool: null },
+            { id: "t4", bool: null },
+            { id: "t5", bool: null },
+            { id: "t6", bool: null },
+            { id: "t7", bool: null },
+            { id: "t8", bool: null },
+            { id: "t9", bool: null },
+          ]),
+        );
       },
     },
     "constant_types.uuid": {
@@ -3772,7 +4306,11 @@ export default suite.defineCase({
             {
               column: [
                 { name: "id", path: "id", type: "id" },
-                { name: "bool", path: "output.first().value.ofType(uuid) = %uuid", type: "boolean" },
+                {
+                  name: "bool",
+                  path: "output.first().value.ofType(uuid) = %uuid",
+                  type: "boolean",
+                },
               ],
             },
           ],
@@ -3782,12 +4320,16 @@ export default suite.defineCase({
           {
             resourceType: "Device",
             id: "d1",
-            udiCarrier: [{ carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "aGVsbG8K", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           {
             resourceType: "Device",
             id: "d2",
-            udiCarrier: [{ carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" }],
+            udiCarrier: [
+              { carrierAIDC: "YnllCg==", deviceIdentifier: "device-id", issuer: "issuer" },
+            ],
           },
           { resourceType: "Device", id: "d3" },
           { resourceType: "Patient", id: "pt1", gender: "female", birthDate: "1978-03-12" },
@@ -3828,8 +4370,18 @@ export default suite.defineCase({
             outcome: "complete",
             status: "active",
           },
-          { resourceType: "DetectedIssue", id: "di1", status: "final", identifiedDateTime: "2023-02-08" },
-          { resourceType: "DetectedIssue", id: "di2", status: "final", identifiedDateTime: "2016-11-12" },
+          {
+            resourceType: "DetectedIssue",
+            id: "di1",
+            status: "final",
+            identifiedDateTime: "2023-02-08",
+          },
+          {
+            resourceType: "DetectedIssue",
+            id: "di2",
+            status: "final",
+            identifiedDateTime: "2016-11-12",
+          },
           { resourceType: "DetectedIssue", id: "di3", status: "final" },
           {
             resourceType: "Observation",
@@ -3929,14 +4481,24 @@ export default suite.defineCase({
             id: "t6",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:53fefa32-fcbb-4ff8-8a92-55ee120877b7",
+              },
+            ],
           },
           {
             resourceType: "Task",
             id: "t7",
             intent: "order",
             status: "requested",
-            output: [{ type: { text: "type" }, valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385" }],
+            output: [
+              {
+                type: { text: "type" },
+                valueUuid: "urn:uuid:c4669fc3-0d14-4e54-a77f-525f6d4e8385",
+              },
+            ],
           },
           {
             resourceType: "Task",
@@ -3958,17 +4520,19 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "t1", bool: null },
-          { id: "t2", bool: null },
-          { id: "t3", bool: null },
-          { id: "t4", bool: null },
-          { id: "t5", bool: null },
-          { id: "t6", bool: true },
-          { id: "t7", bool: false },
-          { id: "t8", bool: null },
-          { id: "t9", bool: null },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "t1", bool: null },
+            { id: "t2", bool: null },
+            { id: "t3", bool: null },
+            { id: "t4", bool: null },
+            { id: "t5", bool: null },
+            { id: "t6", bool: true },
+            { id: "t7", bool: false },
+            { id: "t8", bool: null },
+            { id: "t9", bool: null },
+          ]),
+        );
       },
     },
     // ---------------------------------------------------------------- fhirpath.json — fhirpath features
@@ -4010,7 +4574,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1" }, { id: "pt2" }, { id: "pt3" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "pt1" }, { id: "pt2" }, { id: "pt3" }]));
       },
     },
     "fhirpath.two-elements-first": {
@@ -4051,7 +4617,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ v: "f1.1" }, { v: "f2.1" }, { v: null }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ v: "f1.1" }, { v: "f2.1" }, { v: null }]));
       },
     },
     "fhirpath.collection": {
@@ -4064,7 +4632,9 @@ export default suite.defineCase({
           resourceType: "ViewDefinition",
           status: "active",
           resource: "Patient",
-          select: [{ column: [{ name: "v", path: "name.family", type: "string", collection: true }] }],
+          select: [
+            { column: [{ name: "v", path: "name.family", type: "string", collection: true }] },
+          ],
         },
         resources: [
           { resourceType: "Organization", id: "o1", name: "Test Organization" },
@@ -4092,7 +4662,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ v: ["f1.1", "f1.2"] }, { v: ["f2.1", "f2.2"] }, { v: [] }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ v: ["f1.1", "f1.2"] }, { v: ["f2.1", "f2.2"] }, { v: [] }]));
       },
     },
     "fhirpath.index-0": {
@@ -4133,7 +4705,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ v: "f1.1" }, { v: "f2.1" }, { v: null }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ v: "f1.1" }, { v: "f2.1" }, { v: null }]));
       },
     },
     "fhirpath.index-1": {
@@ -4174,7 +4748,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ v: "f1.2" }, { v: "f2.2" }, { v: null }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ v: "f1.2" }, { v: "f2.2" }, { v: null }]));
       },
     },
     "fhirpath.out-of-index": {
@@ -4215,7 +4791,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ v: null }, { v: null }, { v: null }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ v: null }, { v: null }, { v: null }]));
       },
     },
     "fhirpath.where": {
@@ -4228,7 +4806,9 @@ export default suite.defineCase({
           resourceType: "ViewDefinition",
           status: "active",
           resource: "Patient",
-          select: [{ column: [{ name: "v", path: "name.where(use='official').family", type: "string" }] }],
+          select: [
+            { column: [{ name: "v", path: "name.where(use='official').family", type: "string" }] },
+          ],
         },
         resources: [
           { resourceType: "Organization", id: "o1", name: "Test Organization" },
@@ -4256,7 +4836,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ v: "f1.1" }, { v: "f2.2" }, { v: null }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ v: "f1.1" }, { v: "f2.2" }, { v: null }]));
       },
     },
     "fhirpath.exists": {
@@ -4304,7 +4886,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1", has_name: true }, { id: "pt2", has_name: true }, { id: "pt3", has_name: false }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", has_name: true },
+            { id: "pt2", has_name: true },
+            { id: "pt3", has_name: false },
+          ]),
+        );
       },
     },
     "fhirpath.nested-exists": {
@@ -4352,7 +4940,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1", has_given: true }, { id: "pt2", has_given: false }, { id: "pt3", has_given: false }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", has_given: true },
+            { id: "pt2", has_given: false },
+            { id: "pt3", has_given: false },
+          ]),
+        );
       },
     },
     // ---------------------------------------------------------------- fhirpath_numbers.json — fhirpath features
@@ -4433,7 +5027,24 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "o1", add: 5, sub: 1, mul: 6, div: 1.5, eq: false, gt: true, ge: true, lt: false, le: false }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(
+            ctx.fns.canon([
+              {
+                id: "o1",
+                add: 5,
+                sub: 1,
+                mul: 6,
+                div: 1.5,
+                eq: false,
+                gt: true,
+                ge: true,
+                lt: false,
+                le: false,
+              },
+            ]),
+          );
       },
     },
     // ---------------------------------------------------------------- fn_boundary.json
@@ -4451,7 +5062,11 @@ export default suite.defineCase({
             {
               column: [
                 { name: "id", path: "id", type: "id" },
-                { name: "decimal", path: "value.ofType(Quantity).value.lowBoundary()", type: "decimal" },
+                {
+                  name: "decimal",
+                  path: "value.ofType(Quantity).value.lowBoundary()",
+                  type: "decimal",
+                },
               ],
             },
           ],
@@ -4486,12 +5101,14 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "o1", decimal: 0.95 },
-          { id: "o2", decimal: null },
-          { id: "o3", decimal: null },
-          { id: "o4", decimal: null },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "o1", decimal: 0.95 },
+            { id: "o2", decimal: null },
+            { id: "o3", decimal: null },
+            { id: "o4", decimal: null },
+          ]),
+        );
       },
     },
     "fn_boundary.decimal-highboundary": {
@@ -4508,7 +5125,11 @@ export default suite.defineCase({
             {
               column: [
                 { name: "id", path: "id", type: "id" },
-                { name: "decimal", path: "value.ofType(Quantity).value.highBoundary()", type: "decimal" },
+                {
+                  name: "decimal",
+                  path: "value.ofType(Quantity).value.highBoundary()",
+                  type: "decimal",
+                },
               ],
             },
           ],
@@ -4543,12 +5164,14 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "o1", decimal: 1.05 },
-          { id: "o2", decimal: null },
-          { id: "o3", decimal: null },
-          { id: "o4", decimal: null },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "o1", decimal: 1.05 },
+            { id: "o2", decimal: null },
+            { id: "o3", decimal: null },
+            { id: "o4", decimal: null },
+          ]),
+        );
       },
     },
     "fn_boundary.datetime-lowboundary": {
@@ -4565,7 +5188,11 @@ export default suite.defineCase({
             {
               column: [
                 { name: "id", path: "id", type: "id" },
-                { name: "datetime", path: "value.ofType(dateTime).lowBoundary()", type: "dateTime" },
+                {
+                  name: "datetime",
+                  path: "value.ofType(dateTime).lowBoundary()",
+                  type: "dateTime",
+                },
               ],
             },
           ],
@@ -4600,12 +5227,14 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "o1", datetime: null },
-          { id: "o2", datetime: "2010-10-10T00:00:00.000+14:00" },
-          { id: "o3", datetime: null },
-          { id: "o4", datetime: null },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "o1", datetime: null },
+            { id: "o2", datetime: "2010-10-10T00:00:00.000+14:00" },
+            { id: "o3", datetime: null },
+            { id: "o4", datetime: null },
+          ]),
+        );
       },
     },
     "fn_boundary.datetime-highboundary": {
@@ -4622,7 +5251,11 @@ export default suite.defineCase({
             {
               column: [
                 { name: "id", path: "id", type: "id" },
-                { name: "datetime", path: "value.ofType(dateTime).highBoundary()", type: "dateTime" },
+                {
+                  name: "datetime",
+                  path: "value.ofType(dateTime).highBoundary()",
+                  type: "dateTime",
+                },
               ],
             },
           ],
@@ -4657,12 +5290,14 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "o1", datetime: null },
-          { id: "o2", datetime: "2010-10-10T23:59:59.999-12:00" },
-          { id: "o3", datetime: null },
-          { id: "o4", datetime: null },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "o1", datetime: null },
+            { id: "o2", datetime: "2010-10-10T23:59:59.999-12:00" },
+            { id: "o3", datetime: null },
+            { id: "o4", datetime: null },
+          ]),
+        );
       },
     },
     "fn_boundary.date-lowboundary": {
@@ -4714,7 +5349,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "p1", date: "1970-06-01" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "p1", date: "1970-06-01" }]));
       },
     },
     "fn_boundary.date-highboundary": {
@@ -4766,7 +5403,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "p1", date: "1970-06-30" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "p1", date: "1970-06-30" }]));
       },
     },
     "fn_boundary.time-lowboundary": {
@@ -4818,12 +5457,14 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "o1", time: null },
-          { id: "o2", time: null },
-          { id: "o3", time: null },
-          { id: "o4", time: "12:34:00.000" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "o1", time: null },
+            { id: "o2", time: null },
+            { id: "o3", time: null },
+            { id: "o4", time: "12:34:00.000" },
+          ]),
+        );
       },
     },
     "fn_boundary.time-highboundary": {
@@ -4875,12 +5516,14 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "o1", time: null },
-          { id: "o2", time: null },
-          { id: "o3", time: null },
-          { id: "o4", time: "12:34:00.999" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "o1", time: null },
+            { id: "o2", time: null },
+            { id: "o3", time: null },
+            { id: "o4", time: "12:34:00.999" },
+          ]),
+        );
       },
     },
     // ---------------------------------------------------------------- fn_empty.json
@@ -4912,7 +5555,12 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "p1", name_empty: false }, { id: "p2", name_empty: true }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "p1", name_empty: false },
+            { id: "p2", name_empty: true },
+          ]),
+        );
       },
     },
     // ---------------------------------------------------------------- fn_extension.json
@@ -4956,7 +5604,11 @@ export default suite.defineCase({
                 extension: [
                   {
                     url: "ombCategory",
-                    valueCoding: { system: "urn:oid:2.16.840.1.113883.6.238", code: "2106-3", display: "White" },
+                    valueCoding: {
+                      system: "urn:oid:2.16.840.1.113883.6.238",
+                      code: "2106-3",
+                      display: "White",
+                    },
                   },
                   { url: "text", valueString: "Mixed" },
                 ],
@@ -5012,7 +5664,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1", birthsex: "F" }, { id: "pt2", birthsex: "M" }, { id: "pt3", birthsex: null }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", birthsex: "F" },
+            { id: "pt2", birthsex: "M" },
+            { id: "pt3", birthsex: null },
+          ]),
+        );
       },
     },
     "fn_extension.nested-extension": {
@@ -5055,7 +5713,11 @@ export default suite.defineCase({
                 extension: [
                   {
                     url: "ombCategory",
-                    valueCoding: { system: "urn:oid:2.16.840.1.113883.6.238", code: "2106-3", display: "White" },
+                    valueCoding: {
+                      system: "urn:oid:2.16.840.1.113883.6.238",
+                      code: "2106-3",
+                      display: "White",
+                    },
                   },
                   { url: "text", valueString: "Mixed" },
                 ],
@@ -5111,11 +5773,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", race_code: "2106-3" },
-          { id: "pt2", race_code: "2135-2" },
-          { id: "pt3", race_code: null },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", race_code: "2106-3" },
+            { id: "pt2", race_code: "2135-2" },
+            { id: "pt3", race_code: null },
+          ]),
+        );
       },
     },
     // ---------------------------------------------------------------- fn_first.json — FHIRPath `first` function.
@@ -5146,7 +5810,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ use: "official" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ use: "official" }]));
       },
     },
     "fn_first.table-and-field-level-first": {
@@ -5159,7 +5825,9 @@ export default suite.defineCase({
           resourceType: "ViewDefinition",
           status: "active",
           resource: "Patient",
-          select: [{ column: [{ path: "name.first().given.first()", name: "given", type: "string" }] }],
+          select: [
+            { column: [{ path: "name.first().given.first()", name: "given", type: "string" }] },
+          ],
         },
         resources: [
           {
@@ -5176,7 +5844,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ given: "g1.1" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ given: "g1.1" }]));
       },
     },
     // ---------------------------------------------------------------- fn_join.json — FHIRPath `join` function.
@@ -5200,7 +5870,11 @@ export default suite.defineCase({
           ],
         },
         resources: [
-          { resourceType: "Patient", id: "p1", name: [{ use: "official", given: ["p1.g1", "p1.g2"] }] },
+          {
+            resourceType: "Patient",
+            id: "p1",
+            name: [{ use: "official", given: ["p1.g1", "p1.g2"] }],
+          },
           { resourceType: "Patient", id: "p2" },
         ],
       },
@@ -5208,7 +5882,12 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "p1", given: "p1.g1,p1.g2" }, { id: "p2", given: null }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "p1", given: "p1.g1,p1.g2" },
+            { id: "p2", given: null },
+          ]),
+        );
       },
     },
     "fn_join.join-with-empty-value": {
@@ -5231,7 +5910,11 @@ export default suite.defineCase({
           ],
         },
         resources: [
-          { resourceType: "Patient", id: "p1", name: [{ use: "official", given: ["p1.g1", "p1.g2"] }] },
+          {
+            resourceType: "Patient",
+            id: "p1",
+            name: [{ use: "official", given: ["p1.g1", "p1.g2"] }],
+          },
           { resourceType: "Patient", id: "p2" },
         ],
       },
@@ -5239,7 +5922,12 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "p1", given: "p1.g1p1.g2" }, { id: "p2", given: null }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "p1", given: "p1.g1p1.g2" },
+            { id: "p2", given: null },
+          ]),
+        );
       },
     },
     "fn_join.join-with-no-value-default-to-no-separator": {
@@ -5262,7 +5950,11 @@ export default suite.defineCase({
           ],
         },
         resources: [
-          { resourceType: "Patient", id: "p1", name: [{ use: "official", given: ["p1.g1", "p1.g2"] }] },
+          {
+            resourceType: "Patient",
+            id: "p1",
+            name: [{ use: "official", given: ["p1.g1", "p1.g2"] }],
+          },
           { resourceType: "Patient", id: "p2" },
         ],
       },
@@ -5270,7 +5962,12 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "p1", given: "p1.g1p1.g2" }, { id: "p2", given: null }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "p1", given: "p1.g1p1.g2" },
+            { id: "p2", given: null },
+          ]),
+        );
       },
     },
     // ---------------------------------------------------------------- fn_oftype.json
@@ -5301,7 +5998,13 @@ export default suite.defineCase({
             status: "final",
             valueString: "foo",
           },
-          { resourceType: "Observation", id: "o2", code: { text: "code" }, status: "final", valueInteger: 42 },
+          {
+            resourceType: "Observation",
+            id: "o2",
+            code: { text: "code" },
+            status: "final",
+            valueInteger: 42,
+          },
           { resourceType: "Observation", id: "o3", code: { text: "code" }, status: "final" },
         ],
       },
@@ -5309,11 +6012,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "o1", string_value: "foo" },
-          { id: "o2", string_value: null },
-          { id: "o3", string_value: null },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "o1", string_value: "foo" },
+            { id: "o2", string_value: null },
+            { id: "o3", string_value: null },
+          ]),
+        );
       },
     },
     "fn_oftype.select-integer-values": {
@@ -5343,7 +6048,13 @@ export default suite.defineCase({
             status: "final",
             valueString: "foo",
           },
-          { resourceType: "Observation", id: "o2", code: { text: "code" }, status: "final", valueInteger: 42 },
+          {
+            resourceType: "Observation",
+            id: "o2",
+            code: { text: "code" },
+            status: "final",
+            valueInteger: 42,
+          },
           { resourceType: "Observation", id: "o3", code: { text: "code" }, status: "final" },
         ],
       },
@@ -5351,16 +6062,19 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "o1", integer_value: null },
-          { id: "o2", integer_value: 42 },
-          { id: "o3", integer_value: null },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "o1", integer_value: null },
+            { id: "o2", integer_value: 42 },
+            { id: "o3", integer_value: null },
+          ]),
+        );
       },
     },
     // ---------------------------------------------------------------- fn_reference_keys.json
     "fn_reference_keys.getreferencekey-result-matches-getresourcekey-without-type-specifier": {
-      title: "fn_reference_keys: getReferenceKey result matches getResourceKey without type specifier",
+      title:
+        "fn_reference_keys: getReferenceKey result matches getResourceKey without type specifier",
       tags: ["engine", "shareable"],
       features: ["op:sql-run or viewRun"],
       readOnly: true,
@@ -5398,11 +6112,14 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ key_equal_ref: true }, { key_equal_ref: false }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ key_equal_ref: true }, { key_equal_ref: false }]));
       },
     },
     "fn_reference_keys.getreferencekey-result-matches-getresourcekey-with-right-type-specifier": {
-      title: "fn_reference_keys: getReferenceKey result matches getResourceKey with right type specifier",
+      title:
+        "fn_reference_keys: getReferenceKey result matches getResourceKey with right type specifier",
       tags: ["engine", "shareable"],
       features: ["op:sql-run or viewRun"],
       readOnly: true,
@@ -5440,11 +6157,14 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ key_equal_ref: true }, { key_equal_ref: false }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ key_equal_ref: true }, { key_equal_ref: false }]));
       },
     },
     "fn_reference_keys.getreferencekey-result-matches-getresourcekey-with-wrong-type-specifier": {
-      title: "fn_reference_keys: getReferenceKey result matches getResourceKey with wrong type specifier",
+      title:
+        "fn_reference_keys: getReferenceKey result matches getResourceKey with wrong type specifier",
       tags: ["engine", "shareable"],
       features: ["op:sql-run or viewRun"],
       readOnly: true,
@@ -5482,7 +6202,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ key_equal_ref: null }, { key_equal_ref: null }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ key_equal_ref: null }, { key_equal_ref: null }]));
       },
     },
     // ---------------------------------------------------------------- foreach.json
@@ -5508,7 +6230,11 @@ export default suite.defineCase({
             name: [{ family: "F1.1" }, { family: "F1.2" }],
             contact: [
               { telecom: [{ system: "phone" }], name: { family: "FC1.1", given: ["N1", "N1`"] } },
-              { telecom: [{ system: "email" }], gender: "unknown", name: { family: "FC1.2", given: ["N2"] } },
+              {
+                telecom: [{ system: "email" }],
+                gender: "unknown",
+                name: { family: "FC1.2", given: ["N2"] },
+              },
             ],
           },
           { resourceType: "Patient", id: "pt2", name: [{ family: "F2.1" }, { family: "F2.2" }] },
@@ -5519,12 +6245,14 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", family: "F1.1" },
-          { id: "pt1", family: "F1.2" },
-          { id: "pt2", family: "F2.1" },
-          { id: "pt2", family: "F2.2" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", family: "F1.1" },
+            { id: "pt1", family: "F1.2" },
+            { id: "pt2", family: "F2.1" },
+            { id: "pt2", family: "F2.2" },
+          ]),
+        );
       },
     },
     "foreach.foreachornull-basic": {
@@ -5549,7 +6277,11 @@ export default suite.defineCase({
             name: [{ family: "F1.1" }, { family: "F1.2" }],
             contact: [
               { telecom: [{ system: "phone" }], name: { family: "FC1.1", given: ["N1", "N1`"] } },
-              { telecom: [{ system: "email" }], gender: "unknown", name: { family: "FC1.2", given: ["N2"] } },
+              {
+                telecom: [{ system: "email" }],
+                gender: "unknown",
+                name: { family: "FC1.2", given: ["N2"] },
+              },
             ],
           },
           { resourceType: "Patient", id: "pt2", name: [{ family: "F2.1" }, { family: "F2.2" }] },
@@ -5560,13 +6292,15 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", family: "F1.1" },
-          { id: "pt1", family: "F1.2" },
-          { id: "pt2", family: "F2.1" },
-          { id: "pt2", family: "F2.2" },
-          { id: "pt3", family: null },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", family: "F1.1" },
+            { id: "pt1", family: "F1.2" },
+            { id: "pt2", family: "F2.1" },
+            { id: "pt2", family: "F2.2" },
+            { id: "pt3", family: null },
+          ]),
+        );
       },
     },
     "foreach.foreach-empty": {
@@ -5591,7 +6325,11 @@ export default suite.defineCase({
             name: [{ family: "F1.1" }, { family: "F1.2" }],
             contact: [
               { telecom: [{ system: "phone" }], name: { family: "FC1.1", given: ["N1", "N1`"] } },
-              { telecom: [{ system: "email" }], gender: "unknown", name: { family: "FC1.2", given: ["N2"] } },
+              {
+                telecom: [{ system: "email" }],
+                gender: "unknown",
+                name: { family: "FC1.2", given: ["N2"] },
+              },
             ],
           },
           { resourceType: "Patient", id: "pt2", name: [{ family: "F2.1" }, { family: "F2.2" }] },
@@ -5616,7 +6354,10 @@ export default suite.defineCase({
           status: "active",
           resource: "Patient",
           select: [
-            { forEach: "contact", column: [{ name: "cont_family", path: "name.family", type: "string" }] },
+            {
+              forEach: "contact",
+              column: [{ name: "cont_family", path: "name.family", type: "string" }],
+            },
             { forEach: "name", column: [{ name: "pat_family", path: "family", type: "string" }] },
           ],
         },
@@ -5627,7 +6368,11 @@ export default suite.defineCase({
             name: [{ family: "F1.1" }, { family: "F1.2" }],
             contact: [
               { telecom: [{ system: "phone" }], name: { family: "FC1.1", given: ["N1", "N1`"] } },
-              { telecom: [{ system: "email" }], gender: "unknown", name: { family: "FC1.2", given: ["N2"] } },
+              {
+                telecom: [{ system: "email" }],
+                gender: "unknown",
+                name: { family: "FC1.2", given: ["N2"] },
+              },
             ],
           },
           { resourceType: "Patient", id: "pt2", name: [{ family: "F2.1" }, { family: "F2.2" }] },
@@ -5638,12 +6383,14 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { pat_family: "F1.1", cont_family: "FC1.1" },
-          { pat_family: "F1.1", cont_family: "FC1.2" },
-          { pat_family: "F1.2", cont_family: "FC1.1" },
-          { pat_family: "F1.2", cont_family: "FC1.2" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { pat_family: "F1.1", cont_family: "FC1.1" },
+            { pat_family: "F1.1", cont_family: "FC1.2" },
+            { pat_family: "F1.2", cont_family: "FC1.1" },
+            { pat_family: "F1.2", cont_family: "FC1.2" },
+          ]),
+        );
       },
     },
     "foreach.foreach-two-on-the-same-level-empty-result": {
@@ -5669,7 +6416,11 @@ export default suite.defineCase({
             name: [{ family: "F1.1" }, { family: "F1.2" }],
             contact: [
               { telecom: [{ system: "phone" }], name: { family: "FC1.1", given: ["N1", "N1`"] } },
-              { telecom: [{ system: "email" }], gender: "unknown", name: { family: "FC1.2", given: ["N2"] } },
+              {
+                telecom: [{ system: "email" }],
+                gender: "unknown",
+                name: { family: "FC1.2", given: ["N2"] },
+              },
             ],
           },
           { resourceType: "Patient", id: "pt2", name: [{ family: "F2.1" }, { family: "F2.2" }] },
@@ -5695,7 +6446,10 @@ export default suite.defineCase({
           resource: "Patient",
           select: [
             { column: [{ name: "id", path: "id", type: "id" }] },
-            { forEachOrNull: "identifier", column: [{ name: "value", path: "value", type: "string" }] },
+            {
+              forEachOrNull: "identifier",
+              column: [{ name: "value", path: "value", type: "string" }],
+            },
           ],
         },
         resources: [
@@ -5705,7 +6459,11 @@ export default suite.defineCase({
             name: [{ family: "F1.1" }, { family: "F1.2" }],
             contact: [
               { telecom: [{ system: "phone" }], name: { family: "FC1.1", given: ["N1", "N1`"] } },
-              { telecom: [{ system: "email" }], gender: "unknown", name: { family: "FC1.2", given: ["N2"] } },
+              {
+                telecom: [{ system: "email" }],
+                gender: "unknown",
+                name: { family: "FC1.2", given: ["N2"] },
+              },
             ],
           },
           { resourceType: "Patient", id: "pt2", name: [{ family: "F2.1" }, { family: "F2.2" }] },
@@ -5716,7 +6474,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1", value: null }, { id: "pt2", value: null }, { id: "pt3", value: null }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", value: null },
+            { id: "pt2", value: null },
+            { id: "pt3", value: null },
+          ]),
+        );
       },
     },
     "foreach.foreach-and-foreachornull-on-the-same-level": {
@@ -5731,7 +6495,10 @@ export default suite.defineCase({
           resource: "Patient",
           select: [
             { column: [{ name: "id", path: "id", type: "id" }] },
-            { forEachOrNull: "identifier", column: [{ name: "value", path: "value", type: "string" }] },
+            {
+              forEachOrNull: "identifier",
+              column: [{ name: "value", path: "value", type: "string" }],
+            },
             { forEach: "name", column: [{ name: "family", path: "family", type: "string" }] },
           ],
         },
@@ -5742,7 +6509,11 @@ export default suite.defineCase({
             name: [{ family: "F1.1" }, { family: "F1.2" }],
             contact: [
               { telecom: [{ system: "phone" }], name: { family: "FC1.1", given: ["N1", "N1`"] } },
-              { telecom: [{ system: "email" }], gender: "unknown", name: { family: "FC1.2", given: ["N2"] } },
+              {
+                telecom: [{ system: "email" }],
+                gender: "unknown",
+                name: { family: "FC1.2", given: ["N2"] },
+              },
             ],
           },
           { resourceType: "Patient", id: "pt2", name: [{ family: "F2.1" }, { family: "F2.2" }] },
@@ -5753,12 +6524,14 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", family: "F1.1", value: null },
-          { id: "pt1", family: "F1.2", value: null },
-          { id: "pt2", family: "F2.1", value: null },
-          { id: "pt2", family: "F2.2", value: null },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", family: "F1.1", value: null },
+            { id: "pt1", family: "F1.2", value: null },
+            { id: "pt2", family: "F2.1", value: null },
+            { id: "pt2", family: "F2.2", value: null },
+          ]),
+        );
       },
     },
     "foreach.nested-foreach": {
@@ -5777,7 +6550,10 @@ export default suite.defineCase({
               forEach: "contact",
               select: [
                 { column: [{ name: "contact_type", path: "telecom.system", type: "code" }] },
-                { forEach: "name.given", column: [{ name: "name", path: "$this", type: "string" }] },
+                {
+                  forEach: "name.given",
+                  column: [{ name: "name", path: "$this", type: "string" }],
+                },
               ],
             },
           ],
@@ -5789,7 +6565,11 @@ export default suite.defineCase({
             name: [{ family: "F1.1" }, { family: "F1.2" }],
             contact: [
               { telecom: [{ system: "phone" }], name: { family: "FC1.1", given: ["N1", "N1`"] } },
-              { telecom: [{ system: "email" }], gender: "unknown", name: { family: "FC1.2", given: ["N2"] } },
+              {
+                telecom: [{ system: "email" }],
+                gender: "unknown",
+                name: { family: "FC1.2", given: ["N2"] },
+              },
             ],
           },
           { resourceType: "Patient", id: "pt2", name: [{ family: "F2.1" }, { family: "F2.2" }] },
@@ -5800,11 +6580,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { contact_type: "phone", name: "N1", id: "pt1" },
-          { contact_type: "phone", name: "N1`", id: "pt1" },
-          { contact_type: "email", name: "N2", id: "pt1" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { contact_type: "phone", name: "N1", id: "pt1" },
+            { contact_type: "phone", name: "N1`", id: "pt1" },
+            { contact_type: "email", name: "N2", id: "pt1" },
+          ]),
+        );
       },
     },
     "foreach.nested-foreach-select-column": {
@@ -5822,7 +6604,12 @@ export default suite.defineCase({
             {
               forEach: "contact",
               column: [{ name: "contact_type", path: "telecom.system", type: "code" }],
-              select: [{ forEach: "name.given", column: [{ name: "name", path: "$this", type: "string" }] }],
+              select: [
+                {
+                  forEach: "name.given",
+                  column: [{ name: "name", path: "$this", type: "string" }],
+                },
+              ],
             },
           ],
         },
@@ -5833,7 +6620,11 @@ export default suite.defineCase({
             name: [{ family: "F1.1" }, { family: "F1.2" }],
             contact: [
               { telecom: [{ system: "phone" }], name: { family: "FC1.1", given: ["N1", "N1`"] } },
-              { telecom: [{ system: "email" }], gender: "unknown", name: { family: "FC1.2", given: ["N2"] } },
+              {
+                telecom: [{ system: "email" }],
+                gender: "unknown",
+                name: { family: "FC1.2", given: ["N2"] },
+              },
             ],
           },
           { resourceType: "Patient", id: "pt2", name: [{ family: "F2.1" }, { family: "F2.2" }] },
@@ -5844,11 +6635,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { contact_type: "phone", name: "N1", id: "pt1" },
-          { contact_type: "phone", name: "N1`", id: "pt1" },
-          { contact_type: "email", name: "N2", id: "pt1" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { contact_type: "phone", name: "N1", id: "pt1" },
+            { contact_type: "phone", name: "N1`", id: "pt1" },
+            { contact_type: "email", name: "N2", id: "pt1" },
+          ]),
+        );
       },
     },
     "foreach.foreachornull-unionall-on-the-same-level": {
@@ -5867,7 +6660,10 @@ export default suite.defineCase({
               forEachOrNull: "contact",
               unionAll: [
                 { column: [{ path: "name.family", name: "name", type: "string" }] },
-                { forEach: "name.given", column: [{ path: "$this", name: "name", type: "string" }] },
+                {
+                  forEach: "name.given",
+                  column: [{ path: "$this", name: "name", type: "string" }],
+                },
               ],
             },
           ],
@@ -5879,7 +6675,11 @@ export default suite.defineCase({
             name: [{ family: "F1.1" }, { family: "F1.2" }],
             contact: [
               { telecom: [{ system: "phone" }], name: { family: "FC1.1", given: ["N1", "N1`"] } },
-              { telecom: [{ system: "email" }], gender: "unknown", name: { family: "FC1.2", given: ["N2"] } },
+              {
+                telecom: [{ system: "email" }],
+                gender: "unknown",
+                name: { family: "FC1.2", given: ["N2"] },
+              },
             ],
           },
           { resourceType: "Patient", id: "pt2", name: [{ family: "F2.1" }, { family: "F2.2" }] },
@@ -5890,15 +6690,17 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", name: "FC1.1" },
-          { id: "pt1", name: "N1" },
-          { id: "pt1", name: "N1`" },
-          { id: "pt1", name: "FC1.2" },
-          { id: "pt1", name: "N2" },
-          { id: "pt2", name: null },
-          { id: "pt3", name: null },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", name: "FC1.1" },
+            { id: "pt1", name: "N1" },
+            { id: "pt1", name: "N1`" },
+            { id: "pt1", name: "FC1.2" },
+            { id: "pt1", name: "N2" },
+            { id: "pt2", name: null },
+            { id: "pt3", name: null },
+          ]),
+        );
       },
     },
     "foreach.foreach-unionall-on-the-same-level": {
@@ -5917,7 +6719,10 @@ export default suite.defineCase({
               forEach: "contact",
               unionAll: [
                 { column: [{ path: "name.family", name: "name", type: "string" }] },
-                { forEach: "name.given", column: [{ path: "$this", name: "name", type: "string" }] },
+                {
+                  forEach: "name.given",
+                  column: [{ path: "$this", name: "name", type: "string" }],
+                },
               ],
             },
           ],
@@ -5929,7 +6734,11 @@ export default suite.defineCase({
             name: [{ family: "F1.1" }, { family: "F1.2" }],
             contact: [
               { telecom: [{ system: "phone" }], name: { family: "FC1.1", given: ["N1", "N1`"] } },
-              { telecom: [{ system: "email" }], gender: "unknown", name: { family: "FC1.2", given: ["N2"] } },
+              {
+                telecom: [{ system: "email" }],
+                gender: "unknown",
+                name: { family: "FC1.2", given: ["N2"] },
+              },
             ],
           },
           { resourceType: "Patient", id: "pt2", name: [{ family: "F2.1" }, { family: "F2.2" }] },
@@ -5940,13 +6749,15 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", name: "FC1.1" },
-          { id: "pt1", name: "N1" },
-          { id: "pt1", name: "N1`" },
-          { id: "pt1", name: "FC1.2" },
-          { id: "pt1", name: "N2" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", name: "FC1.1" },
+            { id: "pt1", name: "N1" },
+            { id: "pt1", name: "N1`" },
+            { id: "pt1", name: "FC1.2" },
+            { id: "pt1", name: "N2" },
+          ]),
+        );
       },
     },
     "foreach.foreach-unionall-column-select-on-the-same-level": {
@@ -5967,7 +6778,10 @@ export default suite.defineCase({
               select: [{ column: [{ path: "gender", name: "gender", type: "code" }] }],
               unionAll: [
                 { column: [{ path: "name.family", name: "name", type: "string" }] },
-                { forEach: "name.given", column: [{ path: "$this", name: "name", type: "string" }] },
+                {
+                  forEach: "name.given",
+                  column: [{ path: "$this", name: "name", type: "string" }],
+                },
               ],
             },
           ],
@@ -5979,7 +6793,11 @@ export default suite.defineCase({
             name: [{ family: "F1.1" }, { family: "F1.2" }],
             contact: [
               { telecom: [{ system: "phone" }], name: { family: "FC1.1", given: ["N1", "N1`"] } },
-              { telecom: [{ system: "email" }], gender: "unknown", name: { family: "FC1.2", given: ["N2"] } },
+              {
+                telecom: [{ system: "email" }],
+                gender: "unknown",
+                name: { family: "FC1.2", given: ["N2"] },
+              },
             ],
           },
           { resourceType: "Patient", id: "pt2", name: [{ family: "F2.1" }, { family: "F2.2" }] },
@@ -5990,13 +6808,15 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", name: "FC1.1", tel_system: "phone", gender: null },
-          { id: "pt1", name: "N1", tel_system: "phone", gender: null },
-          { id: "pt1", name: "N1`", tel_system: "phone", gender: null },
-          { id: "pt1", name: "FC1.2", tel_system: "email", gender: "unknown" },
-          { id: "pt1", name: "N2", tel_system: "email", gender: "unknown" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", name: "FC1.1", tel_system: "phone", gender: null },
+            { id: "pt1", name: "N1", tel_system: "phone", gender: null },
+            { id: "pt1", name: "N1`", tel_system: "phone", gender: null },
+            { id: "pt1", name: "FC1.2", tel_system: "email", gender: "unknown" },
+            { id: "pt1", name: "N2", tel_system: "email", gender: "unknown" },
+          ]),
+        );
       },
     },
     "foreach.foreachornull-unionall-column-select-on-the-same-level": {
@@ -6017,7 +6837,10 @@ export default suite.defineCase({
               select: [{ column: [{ path: "gender", name: "gender", type: "code" }] }],
               unionAll: [
                 { column: [{ path: "name.family", name: "name", type: "string" }] },
-                { forEach: "name.given", column: [{ path: "$this", name: "name", type: "string" }] },
+                {
+                  forEach: "name.given",
+                  column: [{ path: "$this", name: "name", type: "string" }],
+                },
               ],
             },
           ],
@@ -6029,7 +6852,11 @@ export default suite.defineCase({
             name: [{ family: "F1.1" }, { family: "F1.2" }],
             contact: [
               { telecom: [{ system: "phone" }], name: { family: "FC1.1", given: ["N1", "N1`"] } },
-              { telecom: [{ system: "email" }], gender: "unknown", name: { family: "FC1.2", given: ["N2"] } },
+              {
+                telecom: [{ system: "email" }],
+                gender: "unknown",
+                name: { family: "FC1.2", given: ["N2"] },
+              },
             ],
           },
           { resourceType: "Patient", id: "pt2", name: [{ family: "F2.1" }, { family: "F2.2" }] },
@@ -6040,15 +6867,17 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", name: "FC1.1", tel_system: "phone", gender: null },
-          { id: "pt1", name: "N1", tel_system: "phone", gender: null },
-          { id: "pt1", name: "N1`", tel_system: "phone", gender: null },
-          { id: "pt1", name: "FC1.2", tel_system: "email", gender: "unknown" },
-          { id: "pt1", name: "N2", tel_system: "email", gender: "unknown" },
-          { id: "pt2", name: null, tel_system: null, gender: null },
-          { id: "pt3", name: null, tel_system: null, gender: null },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", name: "FC1.1", tel_system: "phone", gender: null },
+            { id: "pt1", name: "N1", tel_system: "phone", gender: null },
+            { id: "pt1", name: "N1`", tel_system: "phone", gender: null },
+            { id: "pt1", name: "FC1.2", tel_system: "email", gender: "unknown" },
+            { id: "pt1", name: "N2", tel_system: "email", gender: "unknown" },
+            { id: "pt2", name: null, tel_system: null, gender: null },
+            { id: "pt3", name: null, tel_system: null, gender: null },
+          ]),
+        );
       },
     },
     // ---------------------------------------------------------------- logic.json
@@ -6076,7 +6905,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "m0" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "m0" }]));
       },
     },
     "logic.filtering-with-or": {
@@ -6103,7 +6934,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "m0" }, { id: "f0" }, { id: "m1" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "m0" }, { id: "f0" }, { id: "m1" }]));
       },
     },
     "logic.filtering-with-not": {
@@ -6130,7 +6963,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "f0" }, { id: "f1" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "f0" }, { id: "f1" }]));
       },
     },
     // ---------------------------------------------------------------- repeat.json — Recursive traversal with repeat directive
@@ -6190,9 +7025,18 @@ export default suite.defineCase({
                   {
                     linkId: "1.1",
                     text: "Question 1.1",
-                    answer: [{ valueString: "Answer 1.1", item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }] }],
+                    answer: [
+                      {
+                        valueString: "Answer 1.1",
+                        item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }],
+                      },
+                    ],
                   },
-                  { linkId: "1.2", text: "Question 1.2", item: [{ linkId: "1.2.1", text: "Question 1.2.1" }] },
+                  {
+                    linkId: "1.2",
+                    text: "Question 1.2",
+                    item: [{ linkId: "1.2.1", text: "Question 1.2.1" }],
+                  },
                 ],
               },
               { linkId: "2", text: "Group 2" },
@@ -6204,13 +7048,15 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "qr1", linkId: "1", text: "Group 1" },
-          { id: "qr1", linkId: "1.1", text: "Question 1.1" },
-          { id: "qr1", linkId: "1.2", text: "Question 1.2" },
-          { id: "qr1", linkId: "1.2.1", text: "Question 1.2.1" },
-          { id: "qr1", linkId: "2", text: "Group 2" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "qr1", linkId: "1", text: "Group 1" },
+            { id: "qr1", linkId: "1.1", text: "Question 1.1" },
+            { id: "qr1", linkId: "1.2", text: "Question 1.2" },
+            { id: "qr1", linkId: "1.2.1", text: "Question 1.2.1" },
+            { id: "qr1", linkId: "2", text: "Group 2" },
+          ]),
+        );
       },
     },
     "repeat.item-and-answer-item": {
@@ -6269,9 +7115,18 @@ export default suite.defineCase({
                   {
                     linkId: "1.1",
                     text: "Question 1.1",
-                    answer: [{ valueString: "Answer 1.1", item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }] }],
+                    answer: [
+                      {
+                        valueString: "Answer 1.1",
+                        item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }],
+                      },
+                    ],
                   },
-                  { linkId: "1.2", text: "Question 1.2", item: [{ linkId: "1.2.1", text: "Question 1.2.1" }] },
+                  {
+                    linkId: "1.2",
+                    text: "Question 1.2",
+                    item: [{ linkId: "1.2.1", text: "Question 1.2.1" }],
+                  },
                 ],
               },
               { linkId: "2", text: "Group 2" },
@@ -6283,14 +7138,16 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "qr1", linkId: "1", text: "Group 1" },
-          { id: "qr1", linkId: "1.1", text: "Question 1.1" },
-          { id: "qr1", linkId: "1.1.1", text: "Follow-up to 1.1" },
-          { id: "qr1", linkId: "1.2", text: "Question 1.2" },
-          { id: "qr1", linkId: "1.2.1", text: "Question 1.2.1" },
-          { id: "qr1", linkId: "2", text: "Group 2" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "qr1", linkId: "1", text: "Group 1" },
+            { id: "qr1", linkId: "1.1", text: "Question 1.1" },
+            { id: "qr1", linkId: "1.1.1", text: "Follow-up to 1.1" },
+            { id: "qr1", linkId: "1.2", text: "Question 1.2" },
+            { id: "qr1", linkId: "1.2.1", text: "Question 1.2.1" },
+            { id: "qr1", linkId: "2", text: "Group 2" },
+          ]),
+        );
       },
     },
     "repeat.empty-expression": {
@@ -6305,7 +7162,10 @@ export default suite.defineCase({
           resource: "QuestionnaireResponse",
           select: [
             { column: [{ name: "id", path: "id", type: "id" }] },
-            { repeat: ["jurisdiction"], column: [{ name: "code", path: "coding.code", type: "code" }] },
+            {
+              repeat: ["jurisdiction"],
+              column: [{ name: "code", path: "coding.code", type: "code" }],
+            },
           ],
         },
         resources: [
@@ -6343,9 +7203,18 @@ export default suite.defineCase({
                   {
                     linkId: "1.1",
                     text: "Question 1.1",
-                    answer: [{ valueString: "Answer 1.1", item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }] }],
+                    answer: [
+                      {
+                        valueString: "Answer 1.1",
+                        item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }],
+                      },
+                    ],
                   },
-                  { linkId: "1.2", text: "Question 1.2", item: [{ linkId: "1.2.1", text: "Question 1.2.1" }] },
+                  {
+                    linkId: "1.2",
+                    text: "Question 1.2",
+                    item: [{ linkId: "1.2.1", text: "Question 1.2.1" }],
+                  },
                 ],
               },
               { linkId: "2", text: "Group 2" },
@@ -6416,9 +7285,18 @@ export default suite.defineCase({
                   {
                     linkId: "1.1",
                     text: "Question 1.1",
-                    answer: [{ valueString: "Answer 1.1", item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }] }],
+                    answer: [
+                      {
+                        valueString: "Answer 1.1",
+                        item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }],
+                      },
+                    ],
                   },
-                  { linkId: "1.2", text: "Question 1.2", item: [{ linkId: "1.2.1", text: "Question 1.2.1" }] },
+                  {
+                    linkId: "1.2",
+                    text: "Question 1.2",
+                    item: [{ linkId: "1.2.1", text: "Question 1.2.1" }],
+                  },
                 ],
               },
               { linkId: "2", text: "Group 2" },
@@ -6430,13 +7308,15 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "qr1", linkId: "1", definition: null },
-          { id: "qr1", linkId: "1.1", definition: null },
-          { id: "qr1", linkId: "1.2", definition: null },
-          { id: "qr1", linkId: "1.2.1", definition: null },
-          { id: "qr1", linkId: "2", definition: null },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "qr1", linkId: "1", definition: null },
+            { id: "qr1", linkId: "1.1", definition: null },
+            { id: "qr1", linkId: "1.2", definition: null },
+            { id: "qr1", linkId: "1.2.1", definition: null },
+            { id: "qr1", linkId: "2", definition: null },
+          ]),
+        );
       },
     },
     "repeat.combined-with-foreach": {
@@ -6498,9 +7378,18 @@ export default suite.defineCase({
                   {
                     linkId: "1.1",
                     text: "Question 1.1",
-                    answer: [{ valueString: "Answer 1.1", item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }] }],
+                    answer: [
+                      {
+                        valueString: "Answer 1.1",
+                        item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }],
+                      },
+                    ],
                   },
-                  { linkId: "1.2", text: "Question 1.2", item: [{ linkId: "1.2.1", text: "Question 1.2.1" }] },
+                  {
+                    linkId: "1.2",
+                    text: "Question 1.2",
+                    item: [{ linkId: "1.2.1", text: "Question 1.2.1" }],
+                  },
                 ],
               },
               { linkId: "2", text: "Group 2" },
@@ -6512,7 +7401,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "qr1", linkId: "1.1", answerValue: "Answer 1.1" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "qr1", linkId: "1.1", answerValue: "Answer 1.1" }]));
       },
     },
     "repeat.combined-with-foreachornull": {
@@ -6574,9 +7465,18 @@ export default suite.defineCase({
                   {
                     linkId: "1.1",
                     text: "Question 1.1",
-                    answer: [{ valueString: "Answer 1.1", item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }] }],
+                    answer: [
+                      {
+                        valueString: "Answer 1.1",
+                        item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }],
+                      },
+                    ],
                   },
-                  { linkId: "1.2", text: "Question 1.2", item: [{ linkId: "1.2.1", text: "Question 1.2.1" }] },
+                  {
+                    linkId: "1.2",
+                    text: "Question 1.2",
+                    item: [{ linkId: "1.2.1", text: "Question 1.2.1" }],
+                  },
                 ],
               },
               { linkId: "2", text: "Group 2" },
@@ -6588,13 +7488,15 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "qr1", linkId: "1", answerValue: null },
-          { id: "qr1", linkId: "1.1", answerValue: "Answer 1.1" },
-          { id: "qr1", linkId: "1.2", answerValue: null },
-          { id: "qr1", linkId: "1.2.1", answerValue: null },
-          { id: "qr1", linkId: "2", answerValue: null },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "qr1", linkId: "1", answerValue: null },
+            { id: "qr1", linkId: "1.1", answerValue: "Answer 1.1" },
+            { id: "qr1", linkId: "1.2", answerValue: null },
+            { id: "qr1", linkId: "1.2.1", answerValue: null },
+            { id: "qr1", linkId: "2", answerValue: null },
+          ]),
+        );
       },
     },
     "repeat.combined-with-unionall": {
@@ -6666,9 +7568,18 @@ export default suite.defineCase({
                   {
                     linkId: "1.1",
                     text: "Question 1.1",
-                    answer: [{ valueString: "Answer 1.1", item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }] }],
+                    answer: [
+                      {
+                        valueString: "Answer 1.1",
+                        item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }],
+                      },
+                    ],
                   },
-                  { linkId: "1.2", text: "Question 1.2", item: [{ linkId: "1.2.1", text: "Question 1.2.1" }] },
+                  {
+                    linkId: "1.2",
+                    text: "Question 1.2",
+                    item: [{ linkId: "1.2.1", text: "Question 1.2.1" }],
+                  },
                 ],
               },
               { linkId: "2", text: "Group 2" },
@@ -6680,19 +7591,21 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "qr1", type: "item", linkId: "1", text: "Group 1" },
-          { id: "qr1", type: "item", linkId: "1.1", text: "Question 1.1" },
-          { id: "qr1", type: "item", linkId: "1.2", text: "Question 1.2" },
-          { id: "qr1", type: "item", linkId: "1.2.1", text: "Question 1.2.1" },
-          { id: "qr1", type: "item", linkId: "2", text: "Group 2" },
-          { id: "qr1", type: "answer-item", linkId: "1", text: "Group 1" },
-          { id: "qr1", type: "answer-item", linkId: "1.1", text: "Question 1.1" },
-          { id: "qr1", type: "answer-item", linkId: "1.1.1", text: "Follow-up to 1.1" },
-          { id: "qr1", type: "answer-item", linkId: "1.2", text: "Question 1.2" },
-          { id: "qr1", type: "answer-item", linkId: "1.2.1", text: "Question 1.2.1" },
-          { id: "qr1", type: "answer-item", linkId: "2", text: "Group 2" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "qr1", type: "item", linkId: "1", text: "Group 1" },
+            { id: "qr1", type: "item", linkId: "1.1", text: "Question 1.1" },
+            { id: "qr1", type: "item", linkId: "1.2", text: "Question 1.2" },
+            { id: "qr1", type: "item", linkId: "1.2.1", text: "Question 1.2.1" },
+            { id: "qr1", type: "item", linkId: "2", text: "Group 2" },
+            { id: "qr1", type: "answer-item", linkId: "1", text: "Group 1" },
+            { id: "qr1", type: "answer-item", linkId: "1.1", text: "Question 1.1" },
+            { id: "qr1", type: "answer-item", linkId: "1.1.1", text: "Follow-up to 1.1" },
+            { id: "qr1", type: "answer-item", linkId: "1.2", text: "Question 1.2" },
+            { id: "qr1", type: "answer-item", linkId: "1.2.1", text: "Question 1.2.1" },
+            { id: "qr1", type: "answer-item", linkId: "2", text: "Group 2" },
+          ]),
+        );
       },
     },
     "repeat.repeat-inside-foreach": {
@@ -6757,9 +7670,18 @@ export default suite.defineCase({
                   {
                     linkId: "1.1",
                     text: "Question 1.1",
-                    answer: [{ valueString: "Answer 1.1", item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }] }],
+                    answer: [
+                      {
+                        valueString: "Answer 1.1",
+                        item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }],
+                      },
+                    ],
                   },
-                  { linkId: "1.2", text: "Question 1.2", item: [{ linkId: "1.2.1", text: "Question 1.2.1" }] },
+                  {
+                    linkId: "1.2",
+                    text: "Question 1.2",
+                    item: [{ linkId: "1.2.1", text: "Question 1.2.1" }],
+                  },
                 ],
               },
               { linkId: "2", text: "Group 2" },
@@ -6771,10 +7693,12 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "q1", groupLinkId: "g1", linkId: "g1.1", text: "Question 1.1" },
-          { id: "q1", groupLinkId: "g1", linkId: "g1.1.1", text: "Sub-question 1.1.1" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "q1", groupLinkId: "g1", linkId: "g1.1", text: "Question 1.1" },
+            { id: "q1", groupLinkId: "g1", linkId: "g1.1.1", text: "Sub-question 1.1.1" },
+          ]),
+        );
       },
     },
     "repeat.repeat-inside-repeat": {
@@ -6793,7 +7717,10 @@ export default suite.defineCase({
               repeat: ["item"],
               select: [
                 { column: [{ name: "ancestorLinkId", path: "linkId", type: "string" }] },
-                { repeat: ["item"], column: [{ name: "descendantLinkId", path: "linkId", type: "string" }] },
+                {
+                  repeat: ["item"],
+                  column: [{ name: "descendantLinkId", path: "linkId", type: "string" }],
+                },
               ],
             },
           ],
@@ -6833,9 +7760,18 @@ export default suite.defineCase({
                   {
                     linkId: "1.1",
                     text: "Question 1.1",
-                    answer: [{ valueString: "Answer 1.1", item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }] }],
+                    answer: [
+                      {
+                        valueString: "Answer 1.1",
+                        item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }],
+                      },
+                    ],
                   },
-                  { linkId: "1.2", text: "Question 1.2", item: [{ linkId: "1.2.1", text: "Question 1.2.1" }] },
+                  {
+                    linkId: "1.2",
+                    text: "Question 1.2",
+                    item: [{ linkId: "1.2.1", text: "Question 1.2.1" }],
+                  },
                 ],
               },
               { linkId: "2", text: "Group 2" },
@@ -6847,11 +7783,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "q1", ancestorLinkId: "g1", descendantLinkId: "g1.1" },
-          { id: "q1", ancestorLinkId: "g1", descendantLinkId: "g1.1.1" },
-          { id: "q1", ancestorLinkId: "g1.1", descendantLinkId: "g1.1.1" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "q1", ancestorLinkId: "g1", descendantLinkId: "g1.1" },
+            { id: "q1", ancestorLinkId: "g1", descendantLinkId: "g1.1.1" },
+            { id: "q1", ancestorLinkId: "g1.1", descendantLinkId: "g1.1.1" },
+          ]),
+        );
       },
     },
     "repeat.repeat-inside-foreachornull": {
@@ -6910,9 +7848,18 @@ export default suite.defineCase({
                   {
                     linkId: "1.1",
                     text: "Question 1.1",
-                    answer: [{ valueString: "Answer 1.1", item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }] }],
+                    answer: [
+                      {
+                        valueString: "Answer 1.1",
+                        item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }],
+                      },
+                    ],
                   },
-                  { linkId: "1.2", text: "Question 1.2", item: [{ linkId: "1.2.1", text: "Question 1.2.1" }] },
+                  {
+                    linkId: "1.2",
+                    text: "Question 1.2",
+                    item: [{ linkId: "1.2.1", text: "Question 1.2.1" }],
+                  },
                 ],
               },
               { linkId: "2", text: "Group 2" },
@@ -6924,7 +7871,12 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "q1", groupLinkId: "g1", linkId: "g1.1" }, { id: "q1", groupLinkId: "g1", linkId: "g1.1.1" }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "q1", groupLinkId: "g1", linkId: "g1.1" },
+            { id: "q1", groupLinkId: "g1", linkId: "g1.1.1" },
+          ]),
+        );
       },
     },
     "repeat.sibling-repeats-at-top-level": {
@@ -6978,9 +7930,18 @@ export default suite.defineCase({
                   {
                     linkId: "1.1",
                     text: "Question 1.1",
-                    answer: [{ valueString: "Answer 1.1", item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }] }],
+                    answer: [
+                      {
+                        valueString: "Answer 1.1",
+                        item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }],
+                      },
+                    ],
                   },
-                  { linkId: "1.2", text: "Question 1.2", item: [{ linkId: "1.2.1", text: "Question 1.2.1" }] },
+                  {
+                    linkId: "1.2",
+                    text: "Question 1.2",
+                    item: [{ linkId: "1.2.1", text: "Question 1.2.1" }],
+                  },
                 ],
               },
               { linkId: "2", text: "Group 2" },
@@ -6992,24 +7953,26 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "q1", linkIdA: "g1", linkIdB: "g1" },
-          { id: "q1", linkIdA: "g1", linkIdB: "g1.1" },
-          { id: "q1", linkIdA: "g1", linkIdB: "g1.1.1" },
-          { id: "q1", linkIdA: "g1", linkIdB: "g2" },
-          { id: "q1", linkIdA: "g1.1", linkIdB: "g1" },
-          { id: "q1", linkIdA: "g1.1", linkIdB: "g1.1" },
-          { id: "q1", linkIdA: "g1.1", linkIdB: "g1.1.1" },
-          { id: "q1", linkIdA: "g1.1", linkIdB: "g2" },
-          { id: "q1", linkIdA: "g1.1.1", linkIdB: "g1" },
-          { id: "q1", linkIdA: "g1.1.1", linkIdB: "g1.1" },
-          { id: "q1", linkIdA: "g1.1.1", linkIdB: "g1.1.1" },
-          { id: "q1", linkIdA: "g1.1.1", linkIdB: "g2" },
-          { id: "q1", linkIdA: "g2", linkIdB: "g1" },
-          { id: "q1", linkIdA: "g2", linkIdB: "g1.1" },
-          { id: "q1", linkIdA: "g2", linkIdB: "g1.1.1" },
-          { id: "q1", linkIdA: "g2", linkIdB: "g2" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "q1", linkIdA: "g1", linkIdB: "g1" },
+            { id: "q1", linkIdA: "g1", linkIdB: "g1.1" },
+            { id: "q1", linkIdA: "g1", linkIdB: "g1.1.1" },
+            { id: "q1", linkIdA: "g1", linkIdB: "g2" },
+            { id: "q1", linkIdA: "g1.1", linkIdB: "g1" },
+            { id: "q1", linkIdA: "g1.1", linkIdB: "g1.1" },
+            { id: "q1", linkIdA: "g1.1", linkIdB: "g1.1.1" },
+            { id: "q1", linkIdA: "g1.1", linkIdB: "g2" },
+            { id: "q1", linkIdA: "g1.1.1", linkIdB: "g1" },
+            { id: "q1", linkIdA: "g1.1.1", linkIdB: "g1.1" },
+            { id: "q1", linkIdA: "g1.1.1", linkIdB: "g1.1.1" },
+            { id: "q1", linkIdA: "g1.1.1", linkIdB: "g2" },
+            { id: "q1", linkIdA: "g2", linkIdB: "g1" },
+            { id: "q1", linkIdA: "g2", linkIdB: "g1.1" },
+            { id: "q1", linkIdA: "g2", linkIdB: "g1.1.1" },
+            { id: "q1", linkIdA: "g2", linkIdB: "g2" },
+          ]),
+        );
       },
     },
     "repeat.sibling-repeats-inside-foreach": {
@@ -7069,9 +8032,18 @@ export default suite.defineCase({
                   {
                     linkId: "1.1",
                     text: "Question 1.1",
-                    answer: [{ valueString: "Answer 1.1", item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }] }],
+                    answer: [
+                      {
+                        valueString: "Answer 1.1",
+                        item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }],
+                      },
+                    ],
                   },
-                  { linkId: "1.2", text: "Question 1.2", item: [{ linkId: "1.2.1", text: "Question 1.2.1" }] },
+                  {
+                    linkId: "1.2",
+                    text: "Question 1.2",
+                    item: [{ linkId: "1.2.1", text: "Question 1.2.1" }],
+                  },
                 ],
               },
               { linkId: "2", text: "Group 2" },
@@ -7083,12 +8055,14 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "q1", groupLinkId: "g1", linkIdA: "g1.1", linkIdB: "g1.1" },
-          { id: "q1", groupLinkId: "g1", linkIdA: "g1.1", linkIdB: "g1.1.1" },
-          { id: "q1", groupLinkId: "g1", linkIdA: "g1.1.1", linkIdB: "g1.1" },
-          { id: "q1", groupLinkId: "g1", linkIdA: "g1.1.1", linkIdB: "g1.1.1" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "q1", groupLinkId: "g1", linkIdA: "g1.1", linkIdB: "g1.1" },
+            { id: "q1", groupLinkId: "g1", linkIdA: "g1.1", linkIdB: "g1.1.1" },
+            { id: "q1", groupLinkId: "g1", linkIdA: "g1.1.1", linkIdB: "g1.1" },
+            { id: "q1", groupLinkId: "g1", linkIdA: "g1.1.1", linkIdB: "g1.1.1" },
+          ]),
+        );
       },
     },
     "repeat.top-level-repeat-with-sibling-foreach-containing-repeat": {
@@ -7108,7 +8082,10 @@ export default suite.defineCase({
               forEach: "item",
               select: [
                 { column: [{ name: "groupLinkId", path: "linkId", type: "string" }] },
-                { repeat: ["item"], column: [{ name: "innerLinkId", path: "linkId", type: "string" }] },
+                {
+                  repeat: ["item"],
+                  column: [{ name: "innerLinkId", path: "linkId", type: "string" }],
+                },
               ],
             },
           ],
@@ -7148,9 +8125,18 @@ export default suite.defineCase({
                   {
                     linkId: "1.1",
                     text: "Question 1.1",
-                    answer: [{ valueString: "Answer 1.1", item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }] }],
+                    answer: [
+                      {
+                        valueString: "Answer 1.1",
+                        item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }],
+                      },
+                    ],
                   },
-                  { linkId: "1.2", text: "Question 1.2", item: [{ linkId: "1.2.1", text: "Question 1.2.1" }] },
+                  {
+                    linkId: "1.2",
+                    text: "Question 1.2",
+                    item: [{ linkId: "1.2.1", text: "Question 1.2.1" }],
+                  },
                 ],
               },
               { linkId: "2", text: "Group 2" },
@@ -7162,16 +8148,18 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "q1", topLinkId: "g1", groupLinkId: "g1", innerLinkId: "g1.1" },
-          { id: "q1", topLinkId: "g1", groupLinkId: "g1", innerLinkId: "g1.1.1" },
-          { id: "q1", topLinkId: "g1.1", groupLinkId: "g1", innerLinkId: "g1.1" },
-          { id: "q1", topLinkId: "g1.1", groupLinkId: "g1", innerLinkId: "g1.1.1" },
-          { id: "q1", topLinkId: "g1.1.1", groupLinkId: "g1", innerLinkId: "g1.1" },
-          { id: "q1", topLinkId: "g1.1.1", groupLinkId: "g1", innerLinkId: "g1.1.1" },
-          { id: "q1", topLinkId: "g2", groupLinkId: "g1", innerLinkId: "g1.1" },
-          { id: "q1", topLinkId: "g2", groupLinkId: "g1", innerLinkId: "g1.1.1" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "q1", topLinkId: "g1", groupLinkId: "g1", innerLinkId: "g1.1" },
+            { id: "q1", topLinkId: "g1", groupLinkId: "g1", innerLinkId: "g1.1.1" },
+            { id: "q1", topLinkId: "g1.1", groupLinkId: "g1", innerLinkId: "g1.1" },
+            { id: "q1", topLinkId: "g1.1", groupLinkId: "g1", innerLinkId: "g1.1.1" },
+            { id: "q1", topLinkId: "g1.1.1", groupLinkId: "g1", innerLinkId: "g1.1" },
+            { id: "q1", topLinkId: "g1.1.1", groupLinkId: "g1", innerLinkId: "g1.1.1" },
+            { id: "q1", topLinkId: "g2", groupLinkId: "g1", innerLinkId: "g1.1" },
+            { id: "q1", topLinkId: "g2", groupLinkId: "g1", innerLinkId: "g1.1.1" },
+          ]),
+        );
       },
     },
     "repeat.foreach-with-repeat-with-foreach-triple-nesting": {
@@ -7196,7 +8184,9 @@ export default suite.defineCase({
                     { column: [{ name: "midLinkId", path: "linkId", type: "string" }] },
                     {
                       forEach: "answer",
-                      column: [{ name: "answerValue", path: "value.ofType(string)", type: "string" }],
+                      column: [
+                        { name: "answerValue", path: "value.ofType(string)", type: "string" },
+                      ],
                     },
                   ],
                 },
@@ -7239,9 +8229,18 @@ export default suite.defineCase({
                   {
                     linkId: "1.1",
                     text: "Question 1.1",
-                    answer: [{ valueString: "Answer 1.1", item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }] }],
+                    answer: [
+                      {
+                        valueString: "Answer 1.1",
+                        item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }],
+                      },
+                    ],
                   },
-                  { linkId: "1.2", text: "Question 1.2", item: [{ linkId: "1.2.1", text: "Question 1.2.1" }] },
+                  {
+                    linkId: "1.2",
+                    text: "Question 1.2",
+                    item: [{ linkId: "1.2.1", text: "Question 1.2.1" }],
+                  },
                 ],
               },
               { linkId: "2", text: "Group 2" },
@@ -7253,7 +8252,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "qr1", outerLinkId: "1", midLinkId: "1.1", answerValue: "Answer 1.1" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(
+            ctx.fns.canon([
+              { id: "qr1", outerLinkId: "1", midLinkId: "1.1", answerValue: "Answer 1.1" },
+            ]),
+          );
       },
     },
     "repeat.repeat-with-foreach-with-repeat-triple-nesting": {
@@ -7275,8 +8280,13 @@ export default suite.defineCase({
                 {
                   forEach: "answer",
                   select: [
-                    { column: [{ name: "midValue", path: "value.ofType(string)", type: "string" }] },
-                    { repeat: ["item"], column: [{ name: "innerLinkId", path: "linkId", type: "string" }] },
+                    {
+                      column: [{ name: "midValue", path: "value.ofType(string)", type: "string" }],
+                    },
+                    {
+                      repeat: ["item"],
+                      column: [{ name: "innerLinkId", path: "linkId", type: "string" }],
+                    },
                   ],
                 },
               ],
@@ -7318,9 +8328,18 @@ export default suite.defineCase({
                   {
                     linkId: "1.1",
                     text: "Question 1.1",
-                    answer: [{ valueString: "Answer 1.1", item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }] }],
+                    answer: [
+                      {
+                        valueString: "Answer 1.1",
+                        item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }],
+                      },
+                    ],
                   },
-                  { linkId: "1.2", text: "Question 1.2", item: [{ linkId: "1.2.1", text: "Question 1.2.1" }] },
+                  {
+                    linkId: "1.2",
+                    text: "Question 1.2",
+                    item: [{ linkId: "1.2.1", text: "Question 1.2.1" }],
+                  },
                 ],
               },
               { linkId: "2", text: "Group 2" },
@@ -7332,7 +8351,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "qr1", outerLinkId: "1.1", midValue: "Answer 1.1", innerLinkId: "1.1.1" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(
+            ctx.fns.canon([
+              { id: "qr1", outerLinkId: "1.1", midValue: "Answer 1.1", innerLinkId: "1.1.1" },
+            ]),
+          );
       },
     },
     "repeat.unionall-inside-repeat": {
@@ -7401,9 +8426,18 @@ export default suite.defineCase({
                   {
                     linkId: "1.1",
                     text: "Question 1.1",
-                    answer: [{ valueString: "Answer 1.1", item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }] }],
+                    answer: [
+                      {
+                        valueString: "Answer 1.1",
+                        item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }],
+                      },
+                    ],
                   },
-                  { linkId: "1.2", text: "Question 1.2", item: [{ linkId: "1.2.1", text: "Question 1.2.1" }] },
+                  {
+                    linkId: "1.2",
+                    text: "Question 1.2",
+                    item: [{ linkId: "1.2.1", text: "Question 1.2.1" }],
+                  },
                 ],
               },
               { linkId: "2", text: "Group 2" },
@@ -7415,16 +8449,18 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "q1", kind: "link", value: "g1" },
-          { id: "q1", kind: "text", value: "Group 1" },
-          { id: "q1", kind: "link", value: "g1.1" },
-          { id: "q1", kind: "text", value: "Question 1.1" },
-          { id: "q1", kind: "link", value: "g1.1.1" },
-          { id: "q1", kind: "text", value: "Sub-question 1.1.1" },
-          { id: "q1", kind: "link", value: "g2" },
-          { id: "q1", kind: "text", value: "Group 2" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "q1", kind: "link", value: "g1" },
+            { id: "q1", kind: "text", value: "Group 1" },
+            { id: "q1", kind: "link", value: "g1.1" },
+            { id: "q1", kind: "text", value: "Question 1.1" },
+            { id: "q1", kind: "link", value: "g1.1.1" },
+            { id: "q1", kind: "text", value: "Sub-question 1.1.1" },
+            { id: "q1", kind: "link", value: "g2" },
+            { id: "q1", kind: "text", value: "Group 2" },
+          ]),
+        );
       },
     },
     "repeat.repeat-inside-repeat-inside-repeat": {
@@ -7447,7 +8483,10 @@ export default suite.defineCase({
                   repeat: ["item"],
                   select: [
                     { column: [{ name: "level2", path: "linkId", type: "string" }] },
-                    { repeat: ["item"], column: [{ name: "level3", path: "linkId", type: "string" }] },
+                    {
+                      repeat: ["item"],
+                      column: [{ name: "level3", path: "linkId", type: "string" }],
+                    },
                   ],
                 },
               ],
@@ -7489,9 +8528,18 @@ export default suite.defineCase({
                   {
                     linkId: "1.1",
                     text: "Question 1.1",
-                    answer: [{ valueString: "Answer 1.1", item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }] }],
+                    answer: [
+                      {
+                        valueString: "Answer 1.1",
+                        item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }],
+                      },
+                    ],
                   },
-                  { linkId: "1.2", text: "Question 1.2", item: [{ linkId: "1.2.1", text: "Question 1.2.1" }] },
+                  {
+                    linkId: "1.2",
+                    text: "Question 1.2",
+                    item: [{ linkId: "1.2.1", text: "Question 1.2.1" }],
+                  },
                 ],
               },
               { linkId: "2", text: "Group 2" },
@@ -7503,7 +8551,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "q1", level1: "g1", level2: "g1.1", level3: "g1.1.1" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "q1", level1: "g1", level2: "g1.1", level3: "g1.1.1" }]));
       },
     },
     "repeat.multi-path-repeat-inside-foreach": {
@@ -7565,9 +8615,18 @@ export default suite.defineCase({
                   {
                     linkId: "1.1",
                     text: "Question 1.1",
-                    answer: [{ valueString: "Answer 1.1", item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }] }],
+                    answer: [
+                      {
+                        valueString: "Answer 1.1",
+                        item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }],
+                      },
+                    ],
                   },
-                  { linkId: "1.2", text: "Question 1.2", item: [{ linkId: "1.2.1", text: "Question 1.2.1" }] },
+                  {
+                    linkId: "1.2",
+                    text: "Question 1.2",
+                    item: [{ linkId: "1.2.1", text: "Question 1.2.1" }],
+                  },
                 ],
               },
               { linkId: "2", text: "Group 2" },
@@ -7579,12 +8638,14 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "qr1", groupLinkId: "1", linkId: "1.1" },
-          { id: "qr1", groupLinkId: "1", linkId: "1.1.1" },
-          { id: "qr1", groupLinkId: "1", linkId: "1.2" },
-          { id: "qr1", groupLinkId: "1", linkId: "1.2.1" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "qr1", groupLinkId: "1", linkId: "1.1" },
+            { id: "qr1", groupLinkId: "1", linkId: "1.1.1" },
+            { id: "qr1", groupLinkId: "1", linkId: "1.2" },
+            { id: "qr1", groupLinkId: "1", linkId: "1.2.1" },
+          ]),
+        );
       },
     },
     "repeat.unionall-with-repeat-and-non-repeat-branches": {
@@ -7653,9 +8714,18 @@ export default suite.defineCase({
                   {
                     linkId: "1.1",
                     text: "Question 1.1",
-                    answer: [{ valueString: "Answer 1.1", item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }] }],
+                    answer: [
+                      {
+                        valueString: "Answer 1.1",
+                        item: [{ linkId: "1.1.1", text: "Follow-up to 1.1" }],
+                      },
+                    ],
                   },
-                  { linkId: "1.2", text: "Question 1.2", item: [{ linkId: "1.2.1", text: "Question 1.2.1" }] },
+                  {
+                    linkId: "1.2",
+                    text: "Question 1.2",
+                    item: [{ linkId: "1.2.1", text: "Question 1.2.1" }],
+                  },
                 ],
               },
               { linkId: "2", text: "Group 2" },
@@ -7667,13 +8737,15 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "q1", kind: "root", linkId: "g1" },
-          { id: "q1", kind: "item", linkId: "g1" },
-          { id: "q1", kind: "item", linkId: "g1.1" },
-          { id: "q1", kind: "item", linkId: "g1.1.1" },
-          { id: "q1", kind: "item", linkId: "g2" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "q1", kind: "root", linkId: "g1" },
+            { id: "q1", kind: "item", linkId: "g1" },
+            { id: "q1", kind: "item", linkId: "g1.1" },
+            { id: "q1", kind: "item", linkId: "g1.1.1" },
+            { id: "q1", kind: "item", linkId: "g2" },
+          ]),
+        );
       },
     },
     // ---------------------------------------------------------------- row_index.json — %rowIndex environment variable for tracking element positions during iteration
@@ -7700,11 +8772,17 @@ export default suite.defineCase({
           {
             resourceType: "Patient",
             id: "pt1",
-            name: [{ family: "Smith", given: ["John", "James"] }, { family: "Jones", given: ["Jane"] }],
+            name: [
+              { family: "Smith", given: ["John", "James"] },
+              { family: "Jones", given: ["Jane"] },
+            ],
             contact: [
               {
                 name: { family: "Contact1" },
-                telecom: [{ system: "phone", value: "111-1111" }, { system: "email", value: "a@example.com" }],
+                telecom: [
+                  { system: "phone", value: "111-1111" },
+                  { system: "email", value: "a@example.com" },
+                ],
               },
               { name: { family: "Contact2" }, telecom: [{ system: "phone", value: "222-2222" }] },
             ],
@@ -7720,7 +8798,10 @@ export default suite.defineCase({
               {
                 linkId: "1",
                 text: "Group 1",
-                item: [{ linkId: "1.1", text: "Question 1.1" }, { linkId: "1.2", text: "Question 1.2" }],
+                item: [
+                  { linkId: "1.1", text: "Question 1.1" },
+                  { linkId: "1.2", text: "Question 1.2" },
+                ],
               },
               { linkId: "2", text: "Group 2" },
             ],
@@ -7732,7 +8813,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1", row_index: 0 }, { id: "pt2", row_index: 0 }, { id: "pt3", row_index: 0 }]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", row_index: 0 },
+            { id: "pt2", row_index: 0 },
+            { id: "pt3", row_index: 0 },
+          ]),
+        );
       },
     },
     "row_index.rowindex-with-foreach": {
@@ -7760,11 +8847,17 @@ export default suite.defineCase({
           {
             resourceType: "Patient",
             id: "pt1",
-            name: [{ family: "Smith", given: ["John", "James"] }, { family: "Jones", given: ["Jane"] }],
+            name: [
+              { family: "Smith", given: ["John", "James"] },
+              { family: "Jones", given: ["Jane"] },
+            ],
             contact: [
               {
                 name: { family: "Contact1" },
-                telecom: [{ system: "phone", value: "111-1111" }, { system: "email", value: "a@example.com" }],
+                telecom: [
+                  { system: "phone", value: "111-1111" },
+                  { system: "email", value: "a@example.com" },
+                ],
               },
               { name: { family: "Contact2" }, telecom: [{ system: "phone", value: "222-2222" }] },
             ],
@@ -7780,7 +8873,10 @@ export default suite.defineCase({
               {
                 linkId: "1",
                 text: "Group 1",
-                item: [{ linkId: "1.1", text: "Question 1.1" }, { linkId: "1.2", text: "Question 1.2" }],
+                item: [
+                  { linkId: "1.1", text: "Question 1.1" },
+                  { linkId: "1.2", text: "Question 1.2" },
+                ],
               },
               { linkId: "2", text: "Group 2" },
             ],
@@ -7792,11 +8888,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", name_index: 0, family: "Smith" },
-          { id: "pt1", name_index: 1, family: "Jones" },
-          { id: "pt2", name_index: 0, family: "Brown" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", name_index: 0, family: "Smith" },
+            { id: "pt1", name_index: 1, family: "Jones" },
+            { id: "pt2", name_index: 0, family: "Brown" },
+          ]),
+        );
       },
     },
     "row_index.rowindex-with-foreachornull": {
@@ -7824,11 +8922,17 @@ export default suite.defineCase({
           {
             resourceType: "Patient",
             id: "pt1",
-            name: [{ family: "Smith", given: ["John", "James"] }, { family: "Jones", given: ["Jane"] }],
+            name: [
+              { family: "Smith", given: ["John", "James"] },
+              { family: "Jones", given: ["Jane"] },
+            ],
             contact: [
               {
                 name: { family: "Contact1" },
-                telecom: [{ system: "phone", value: "111-1111" }, { system: "email", value: "a@example.com" }],
+                telecom: [
+                  { system: "phone", value: "111-1111" },
+                  { system: "email", value: "a@example.com" },
+                ],
               },
               { name: { family: "Contact2" }, telecom: [{ system: "phone", value: "222-2222" }] },
             ],
@@ -7844,7 +8948,10 @@ export default suite.defineCase({
               {
                 linkId: "1",
                 text: "Group 1",
-                item: [{ linkId: "1.1", text: "Question 1.1" }, { linkId: "1.2", text: "Question 1.2" }],
+                item: [
+                  { linkId: "1.1", text: "Question 1.1" },
+                  { linkId: "1.2", text: "Question 1.2" },
+                ],
               },
               { linkId: "2", text: "Group 2" },
             ],
@@ -7856,12 +8963,14 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", name_index: 0, family: "Smith" },
-          { id: "pt1", name_index: 1, family: "Jones" },
-          { id: "pt2", name_index: 0, family: "Brown" },
-          { id: "pt3", name_index: 0, family: null },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", name_index: 0, family: "Smith" },
+            { id: "pt1", name_index: 1, family: "Jones" },
+            { id: "pt2", name_index: 0, family: "Brown" },
+            { id: "pt3", name_index: 0, family: null },
+          ]),
+        );
       },
     },
     "row_index.rowindex-with-nested-foreach": {
@@ -7898,11 +9007,17 @@ export default suite.defineCase({
           {
             resourceType: "Patient",
             id: "pt1",
-            name: [{ family: "Smith", given: ["John", "James"] }, { family: "Jones", given: ["Jane"] }],
+            name: [
+              { family: "Smith", given: ["John", "James"] },
+              { family: "Jones", given: ["Jane"] },
+            ],
             contact: [
               {
                 name: { family: "Contact1" },
-                telecom: [{ system: "phone", value: "111-1111" }, { system: "email", value: "a@example.com" }],
+                telecom: [
+                  { system: "phone", value: "111-1111" },
+                  { system: "email", value: "a@example.com" },
+                ],
               },
               { name: { family: "Contact2" }, telecom: [{ system: "phone", value: "222-2222" }] },
             ],
@@ -7918,7 +9033,10 @@ export default suite.defineCase({
               {
                 linkId: "1",
                 text: "Group 1",
-                item: [{ linkId: "1.1", text: "Question 1.1" }, { linkId: "1.2", text: "Question 1.2" }],
+                item: [
+                  { linkId: "1.1", text: "Question 1.1" },
+                  { linkId: "1.2", text: "Question 1.2" },
+                ],
               },
               { linkId: "2", text: "Group 2" },
             ],
@@ -7930,11 +9048,31 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", contact_index: 0, contact_family: "Contact1", telecom_index: 0, system: "phone" },
-          { id: "pt1", contact_index: 0, contact_family: "Contact1", telecom_index: 1, system: "email" },
-          { id: "pt1", contact_index: 1, contact_family: "Contact2", telecom_index: 0, system: "phone" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            {
+              id: "pt1",
+              contact_index: 0,
+              contact_family: "Contact1",
+              telecom_index: 0,
+              system: "phone",
+            },
+            {
+              id: "pt1",
+              contact_index: 0,
+              contact_family: "Contact1",
+              telecom_index: 1,
+              system: "email",
+            },
+            {
+              id: "pt1",
+              contact_index: 1,
+              contact_family: "Contact2",
+              telecom_index: 0,
+              system: "phone",
+            },
+          ]),
+        );
       },
     },
     "row_index.rowindex-with-repeat": {
@@ -7962,11 +9100,17 @@ export default suite.defineCase({
           {
             resourceType: "Patient",
             id: "pt1",
-            name: [{ family: "Smith", given: ["John", "James"] }, { family: "Jones", given: ["Jane"] }],
+            name: [
+              { family: "Smith", given: ["John", "James"] },
+              { family: "Jones", given: ["Jane"] },
+            ],
             contact: [
               {
                 name: { family: "Contact1" },
-                telecom: [{ system: "phone", value: "111-1111" }, { system: "email", value: "a@example.com" }],
+                telecom: [
+                  { system: "phone", value: "111-1111" },
+                  { system: "email", value: "a@example.com" },
+                ],
               },
               { name: { family: "Contact2" }, telecom: [{ system: "phone", value: "222-2222" }] },
             ],
@@ -7982,7 +9126,10 @@ export default suite.defineCase({
               {
                 linkId: "1",
                 text: "Group 1",
-                item: [{ linkId: "1.1", text: "Question 1.1" }, { linkId: "1.2", text: "Question 1.2" }],
+                item: [
+                  { linkId: "1.1", text: "Question 1.1" },
+                  { linkId: "1.2", text: "Question 1.2" },
+                ],
               },
               { linkId: "2", text: "Group 2" },
             ],
@@ -7994,12 +9141,14 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "qr1", item_index: 0, linkId: "1" },
-          { id: "qr1", item_index: 1, linkId: "1.1" },
-          { id: "qr1", item_index: 2, linkId: "1.2" },
-          { id: "qr1", item_index: 3, linkId: "2" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "qr1", item_index: 0, linkId: "1" },
+            { id: "qr1", item_index: 1, linkId: "1.1" },
+            { id: "qr1", item_index: 2, linkId: "1.2" },
+            { id: "qr1", item_index: 3, linkId: "2" },
+          ]),
+        );
       },
     },
     "row_index.rowindex-with-unionall": {
@@ -8040,11 +9189,17 @@ export default suite.defineCase({
           {
             resourceType: "Patient",
             id: "pt1",
-            name: [{ family: "Smith", given: ["John", "James"] }, { family: "Jones", given: ["Jane"] }],
+            name: [
+              { family: "Smith", given: ["John", "James"] },
+              { family: "Jones", given: ["Jane"] },
+            ],
             contact: [
               {
                 name: { family: "Contact1" },
-                telecom: [{ system: "phone", value: "111-1111" }, { system: "email", value: "a@example.com" }],
+                telecom: [
+                  { system: "phone", value: "111-1111" },
+                  { system: "email", value: "a@example.com" },
+                ],
               },
               { name: { family: "Contact2" }, telecom: [{ system: "phone", value: "222-2222" }] },
             ],
@@ -8060,7 +9215,10 @@ export default suite.defineCase({
               {
                 linkId: "1",
                 text: "Group 1",
-                item: [{ linkId: "1.1", text: "Question 1.1" }, { linkId: "1.2", text: "Question 1.2" }],
+                item: [
+                  { linkId: "1.1", text: "Question 1.1" },
+                  { linkId: "1.2", text: "Question 1.2" },
+                ],
               },
               { linkId: "2", text: "Group 2" },
             ],
@@ -8072,13 +9230,15 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", index: 0, value: "Smith", source: "name" },
-          { id: "pt1", index: 1, value: "Jones", source: "name" },
-          { id: "pt1", index: 0, value: "Contact1", source: "contact" },
-          { id: "pt1", index: 1, value: "Contact2", source: "contact" },
-          { id: "pt2", index: 0, value: "Brown", source: "name" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", index: 0, value: "Smith", source: "name" },
+            { id: "pt1", index: 1, value: "Jones", source: "name" },
+            { id: "pt1", index: 0, value: "Contact1", source: "contact" },
+            { id: "pt1", index: 1, value: "Contact2", source: "contact" },
+            { id: "pt2", index: 0, value: "Brown", source: "name" },
+          ]),
+        );
       },
     },
     "row_index.rowindex-in-unionall-without-foreach": {
@@ -8116,11 +9276,17 @@ export default suite.defineCase({
           {
             resourceType: "Patient",
             id: "pt1",
-            name: [{ family: "Smith", given: ["John", "James"] }, { family: "Jones", given: ["Jane"] }],
+            name: [
+              { family: "Smith", given: ["John", "James"] },
+              { family: "Jones", given: ["Jane"] },
+            ],
             contact: [
               {
                 name: { family: "Contact1" },
-                telecom: [{ system: "phone", value: "111-1111" }, { system: "email", value: "a@example.com" }],
+                telecom: [
+                  { system: "phone", value: "111-1111" },
+                  { system: "email", value: "a@example.com" },
+                ],
               },
               { name: { family: "Contact2" }, telecom: [{ system: "phone", value: "222-2222" }] },
             ],
@@ -8136,7 +9302,10 @@ export default suite.defineCase({
               {
                 linkId: "1",
                 text: "Group 1",
-                item: [{ linkId: "1.1", text: "Question 1.1" }, { linkId: "1.2", text: "Question 1.2" }],
+                item: [
+                  { linkId: "1.1", text: "Question 1.1" },
+                  { linkId: "1.2", text: "Question 1.2" },
+                ],
               },
               { linkId: "2", text: "Group 2" },
             ],
@@ -8148,14 +9317,16 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", row_index: 0, source: "a" },
-          { id: "pt2", row_index: 0, source: "a" },
-          { id: "pt3", row_index: 0, source: "a" },
-          { id: "pt1", row_index: 0, source: "b" },
-          { id: "pt2", row_index: 0, source: "b" },
-          { id: "pt3", row_index: 0, source: "b" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", row_index: 0, source: "a" },
+            { id: "pt2", row_index: 0, source: "a" },
+            { id: "pt3", row_index: 0, source: "a" },
+            { id: "pt1", row_index: 0, source: "b" },
+            { id: "pt2", row_index: 0, source: "b" },
+            { id: "pt3", row_index: 0, source: "b" },
+          ]),
+        );
       },
     },
     "row_index.rowindex-in-unionall-inside-foreach": {
@@ -8199,11 +9370,17 @@ export default suite.defineCase({
           {
             resourceType: "Patient",
             id: "pt1",
-            name: [{ family: "Smith", given: ["John", "James"] }, { family: "Jones", given: ["Jane"] }],
+            name: [
+              { family: "Smith", given: ["John", "James"] },
+              { family: "Jones", given: ["Jane"] },
+            ],
             contact: [
               {
                 name: { family: "Contact1" },
-                telecom: [{ system: "phone", value: "111-1111" }, { system: "email", value: "a@example.com" }],
+                telecom: [
+                  { system: "phone", value: "111-1111" },
+                  { system: "email", value: "a@example.com" },
+                ],
               },
               { name: { family: "Contact2" }, telecom: [{ system: "phone", value: "222-2222" }] },
             ],
@@ -8219,7 +9396,10 @@ export default suite.defineCase({
               {
                 linkId: "1",
                 text: "Group 1",
-                item: [{ linkId: "1.1", text: "Question 1.1" }, { linkId: "1.2", text: "Question 1.2" }],
+                item: [
+                  { linkId: "1.1", text: "Question 1.1" },
+                  { linkId: "1.2", text: "Question 1.2" },
+                ],
               },
               { linkId: "2", text: "Group 2" },
             ],
@@ -8231,13 +9411,15 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", contact_index: 0, telecom_index: 0, value: "111-1111" },
-          { id: "pt1", contact_index: 0, telecom_index: 1, value: "a@example.com" },
-          { id: "pt1", contact_index: 0, telecom_index: 0, value: "Contact1" },
-          { id: "pt1", contact_index: 1, telecom_index: 0, value: "222-2222" },
-          { id: "pt1", contact_index: 1, telecom_index: 1, value: "Contact2" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", contact_index: 0, telecom_index: 0, value: "111-1111" },
+            { id: "pt1", contact_index: 0, telecom_index: 1, value: "a@example.com" },
+            { id: "pt1", contact_index: 0, telecom_index: 0, value: "Contact1" },
+            { id: "pt1", contact_index: 1, telecom_index: 0, value: "222-2222" },
+            { id: "pt1", contact_index: 1, telecom_index: 1, value: "Contact2" },
+          ]),
+        );
       },
     },
     "row_index.rowindex-for-surrogate-key": {
@@ -8265,11 +9447,17 @@ export default suite.defineCase({
           {
             resourceType: "Patient",
             id: "pt1",
-            name: [{ family: "Smith", given: ["John", "James"] }, { family: "Jones", given: ["Jane"] }],
+            name: [
+              { family: "Smith", given: ["John", "James"] },
+              { family: "Jones", given: ["Jane"] },
+            ],
             contact: [
               {
                 name: { family: "Contact1" },
-                telecom: [{ system: "phone", value: "111-1111" }, { system: "email", value: "a@example.com" }],
+                telecom: [
+                  { system: "phone", value: "111-1111" },
+                  { system: "email", value: "a@example.com" },
+                ],
               },
               { name: { family: "Contact2" }, telecom: [{ system: "phone", value: "222-2222" }] },
             ],
@@ -8285,7 +9473,10 @@ export default suite.defineCase({
               {
                 linkId: "1",
                 text: "Group 1",
-                item: [{ linkId: "1.1", text: "Question 1.1" }, { linkId: "1.2", text: "Question 1.2" }],
+                item: [
+                  { linkId: "1.1", text: "Question 1.1" },
+                  { linkId: "1.2", text: "Question 1.2" },
+                ],
               },
               { linkId: "2", text: "Group 2" },
             ],
@@ -8297,11 +9488,13 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", name_index: 0, family: "Smith" },
-          { id: "pt1", name_index: 1, family: "Jones" },
-          { id: "pt2", name_index: 0, family: "Brown" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", name_index: 0, family: "Smith" },
+            { id: "pt1", name_index: 1, family: "Jones" },
+            { id: "pt2", name_index: 0, family: "Brown" },
+          ]),
+        );
       },
     },
     // ---------------------------------------------------------------- union.json
@@ -8348,19 +9541,32 @@ export default suite.defineCase({
             ],
             contact: [
               { telecom: [{ value: "t1.c1.1", system: "pager" }] },
-              { telecom: [{ value: "t1.c2.1", system: "url" }, { value: "t1.c2.2", system: "sms" }] },
+              {
+                telecom: [
+                  { value: "t1.c2.1", system: "url" },
+                  { value: "t1.c2.2", system: "sms" },
+                ],
+              },
             ],
           },
           {
             resourceType: "Patient",
             id: "pt2",
-            telecom: [{ value: "t2.1", system: "phone" }, { value: "t2.2", system: "fax" }],
+            telecom: [
+              { value: "t2.1", system: "phone" },
+              { value: "t2.2", system: "fax" },
+            ],
           },
           {
             resourceType: "Patient",
             id: "pt3",
             contact: [
-              { telecom: [{ value: "t3.c1.1", system: "email" }, { value: "t3.c1.2", system: "pager" }] },
+              {
+                telecom: [
+                  { value: "t3.c1.1", system: "email" },
+                  { value: "t3.c1.2", system: "pager" },
+                ],
+              },
               { telecom: [{ value: "t3.c2.1", system: "sms" }] },
             ],
           },
@@ -8371,19 +9577,21 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { tel: "t1.1", sys: "phone", id: "pt1" },
-          { tel: "t1.2", sys: "fax", id: "pt1" },
-          { tel: "t1.3", sys: "email", id: "pt1" },
-          { tel: "t1.c1.1", sys: "pager", id: "pt1" },
-          { tel: "t1.c2.1", sys: "url", id: "pt1" },
-          { tel: "t1.c2.2", sys: "sms", id: "pt1" },
-          { tel: "t2.1", sys: "phone", id: "pt2" },
-          { tel: "t2.2", sys: "fax", id: "pt2" },
-          { tel: "t3.c1.1", sys: "email", id: "pt3" },
-          { tel: "t3.c1.2", sys: "pager", id: "pt3" },
-          { tel: "t3.c2.1", sys: "sms", id: "pt3" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { tel: "t1.1", sys: "phone", id: "pt1" },
+            { tel: "t1.2", sys: "fax", id: "pt1" },
+            { tel: "t1.3", sys: "email", id: "pt1" },
+            { tel: "t1.c1.1", sys: "pager", id: "pt1" },
+            { tel: "t1.c2.1", sys: "url", id: "pt1" },
+            { tel: "t1.c2.2", sys: "sms", id: "pt1" },
+            { tel: "t2.1", sys: "phone", id: "pt2" },
+            { tel: "t2.2", sys: "fax", id: "pt2" },
+            { tel: "t3.c1.1", sys: "email", id: "pt3" },
+            { tel: "t3.c1.2", sys: "pager", id: "pt3" },
+            { tel: "t3.c2.1", sys: "sms", id: "pt3" },
+          ]),
+        );
       },
     },
     "union.unionall-column": {
@@ -8429,19 +9637,32 @@ export default suite.defineCase({
             ],
             contact: [
               { telecom: [{ value: "t1.c1.1", system: "pager" }] },
-              { telecom: [{ value: "t1.c2.1", system: "url" }, { value: "t1.c2.2", system: "sms" }] },
+              {
+                telecom: [
+                  { value: "t1.c2.1", system: "url" },
+                  { value: "t1.c2.2", system: "sms" },
+                ],
+              },
             ],
           },
           {
             resourceType: "Patient",
             id: "pt2",
-            telecom: [{ value: "t2.1", system: "phone" }, { value: "t2.2", system: "fax" }],
+            telecom: [
+              { value: "t2.1", system: "phone" },
+              { value: "t2.2", system: "fax" },
+            ],
           },
           {
             resourceType: "Patient",
             id: "pt3",
             contact: [
-              { telecom: [{ value: "t3.c1.1", system: "email" }, { value: "t3.c1.2", system: "pager" }] },
+              {
+                telecom: [
+                  { value: "t3.c1.1", system: "email" },
+                  { value: "t3.c1.2", system: "pager" },
+                ],
+              },
               { telecom: [{ value: "t3.c2.1", system: "sms" }] },
             ],
           },
@@ -8452,19 +9673,21 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { tel: "t1.1", sys: "phone", id: "pt1" },
-          { tel: "t1.2", sys: "fax", id: "pt1" },
-          { tel: "t1.3", sys: "email", id: "pt1" },
-          { tel: "t1.c1.1", sys: "pager", id: "pt1" },
-          { tel: "t1.c2.1", sys: "url", id: "pt1" },
-          { tel: "t1.c2.2", sys: "sms", id: "pt1" },
-          { tel: "t2.1", sys: "phone", id: "pt2" },
-          { tel: "t2.2", sys: "fax", id: "pt2" },
-          { tel: "t3.c1.1", sys: "email", id: "pt3" },
-          { tel: "t3.c1.2", sys: "pager", id: "pt3" },
-          { tel: "t3.c2.1", sys: "sms", id: "pt3" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { tel: "t1.1", sys: "phone", id: "pt1" },
+            { tel: "t1.2", sys: "fax", id: "pt1" },
+            { tel: "t1.3", sys: "email", id: "pt1" },
+            { tel: "t1.c1.1", sys: "pager", id: "pt1" },
+            { tel: "t1.c2.1", sys: "url", id: "pt1" },
+            { tel: "t1.c2.2", sys: "sms", id: "pt1" },
+            { tel: "t2.1", sys: "phone", id: "pt2" },
+            { tel: "t2.2", sys: "fax", id: "pt2" },
+            { tel: "t3.c1.1", sys: "email", id: "pt3" },
+            { tel: "t3.c1.2", sys: "pager", id: "pt3" },
+            { tel: "t3.c2.1", sys: "sms", id: "pt3" },
+          ]),
+        );
       },
     },
     "union.duplicates": {
@@ -8510,19 +9733,32 @@ export default suite.defineCase({
             ],
             contact: [
               { telecom: [{ value: "t1.c1.1", system: "pager" }] },
-              { telecom: [{ value: "t1.c2.1", system: "url" }, { value: "t1.c2.2", system: "sms" }] },
+              {
+                telecom: [
+                  { value: "t1.c2.1", system: "url" },
+                  { value: "t1.c2.2", system: "sms" },
+                ],
+              },
             ],
           },
           {
             resourceType: "Patient",
             id: "pt2",
-            telecom: [{ value: "t2.1", system: "phone" }, { value: "t2.2", system: "fax" }],
+            telecom: [
+              { value: "t2.1", system: "phone" },
+              { value: "t2.2", system: "fax" },
+            ],
           },
           {
             resourceType: "Patient",
             id: "pt3",
             contact: [
-              { telecom: [{ value: "t3.c1.1", system: "email" }, { value: "t3.c1.2", system: "pager" }] },
+              {
+                telecom: [
+                  { value: "t3.c1.1", system: "email" },
+                  { value: "t3.c1.2", system: "pager" },
+                ],
+              },
               { telecom: [{ value: "t3.c2.1", system: "sms" }] },
             ],
           },
@@ -8533,18 +9769,20 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { tel: "t1.1", sys: "phone", id: "pt1" },
-          { tel: "t1.2", sys: "fax", id: "pt1" },
-          { tel: "t1.3", sys: "email", id: "pt1" },
-          { tel: "t1.1", sys: "phone", id: "pt1" },
-          { tel: "t1.2", sys: "fax", id: "pt1" },
-          { tel: "t1.3", sys: "email", id: "pt1" },
-          { tel: "t2.1", sys: "phone", id: "pt2" },
-          { tel: "t2.2", sys: "fax", id: "pt2" },
-          { tel: "t2.1", sys: "phone", id: "pt2" },
-          { tel: "t2.2", sys: "fax", id: "pt2" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { tel: "t1.1", sys: "phone", id: "pt1" },
+            { tel: "t1.2", sys: "fax", id: "pt1" },
+            { tel: "t1.3", sys: "email", id: "pt1" },
+            { tel: "t1.1", sys: "phone", id: "pt1" },
+            { tel: "t1.2", sys: "fax", id: "pt1" },
+            { tel: "t1.3", sys: "email", id: "pt1" },
+            { tel: "t2.1", sys: "phone", id: "pt2" },
+            { tel: "t2.2", sys: "fax", id: "pt2" },
+            { tel: "t2.1", sys: "phone", id: "pt2" },
+            { tel: "t2.2", sys: "fax", id: "pt2" },
+          ]),
+        );
       },
     },
     "union.empty-results": {
@@ -8578,19 +9816,32 @@ export default suite.defineCase({
             ],
             contact: [
               { telecom: [{ value: "t1.c1.1", system: "pager" }] },
-              { telecom: [{ value: "t1.c2.1", system: "url" }, { value: "t1.c2.2", system: "sms" }] },
+              {
+                telecom: [
+                  { value: "t1.c2.1", system: "url" },
+                  { value: "t1.c2.2", system: "sms" },
+                ],
+              },
             ],
           },
           {
             resourceType: "Patient",
             id: "pt2",
-            telecom: [{ value: "t2.1", system: "phone" }, { value: "t2.2", system: "fax" }],
+            telecom: [
+              { value: "t2.1", system: "phone" },
+              { value: "t2.2", system: "fax" },
+            ],
           },
           {
             resourceType: "Patient",
             id: "pt3",
             contact: [
-              { telecom: [{ value: "t3.c1.1", system: "email" }, { value: "t3.c1.2", system: "pager" }] },
+              {
+                telecom: [
+                  { value: "t3.c1.1", system: "email" },
+                  { value: "t3.c1.2", system: "pager" },
+                ],
+              },
               { telecom: [{ value: "t3.c2.1", system: "sms" }] },
             ],
           },
@@ -8618,8 +9869,14 @@ export default suite.defineCase({
             {
               column: [{ name: "id", path: "id", type: "id" }],
               unionAll: [
-                { forEachOrNull: "name", column: [{ name: "given", path: "given", type: "string" }] },
-                { forEachOrNull: "name", column: [{ name: "given", path: "given", type: "string" }] },
+                {
+                  forEachOrNull: "name",
+                  column: [{ name: "given", path: "given", type: "string" }],
+                },
+                {
+                  forEachOrNull: "name",
+                  column: [{ name: "given", path: "given", type: "string" }],
+                },
               ],
             },
           ],
@@ -8635,19 +9892,32 @@ export default suite.defineCase({
             ],
             contact: [
               { telecom: [{ value: "t1.c1.1", system: "pager" }] },
-              { telecom: [{ value: "t1.c2.1", system: "url" }, { value: "t1.c2.2", system: "sms" }] },
+              {
+                telecom: [
+                  { value: "t1.c2.1", system: "url" },
+                  { value: "t1.c2.2", system: "sms" },
+                ],
+              },
             ],
           },
           {
             resourceType: "Patient",
             id: "pt2",
-            telecom: [{ value: "t2.1", system: "phone" }, { value: "t2.2", system: "fax" }],
+            telecom: [
+              { value: "t2.1", system: "phone" },
+              { value: "t2.2", system: "fax" },
+            ],
           },
           {
             resourceType: "Patient",
             id: "pt3",
             contact: [
-              { telecom: [{ value: "t3.c1.1", system: "email" }, { value: "t3.c1.2", system: "pager" }] },
+              {
+                telecom: [
+                  { value: "t3.c1.1", system: "email" },
+                  { value: "t3.c1.2", system: "pager" },
+                ],
+              },
               { telecom: [{ value: "t3.c2.1", system: "sms" }] },
             ],
           },
@@ -8658,16 +9928,18 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { given: null, id: "pt1" },
-          { given: null, id: "pt1" },
-          { given: null, id: "pt2" },
-          { given: null, id: "pt2" },
-          { given: null, id: "pt3" },
-          { given: null, id: "pt3" },
-          { given: null, id: "pt4" },
-          { given: null, id: "pt4" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { given: null, id: "pt1" },
+            { given: null, id: "pt1" },
+            { given: null, id: "pt2" },
+            { given: null, id: "pt2" },
+            { given: null, id: "pt3" },
+            { given: null, id: "pt3" },
+            { given: null, id: "pt4" },
+            { given: null, id: "pt4" },
+          ]),
+        );
       },
     },
     "union.foreachornull-and-foreach": {
@@ -8685,7 +9957,10 @@ export default suite.defineCase({
               column: [{ name: "id", path: "id", type: "id" }],
               unionAll: [
                 { forEach: "name", column: [{ name: "given", path: "given", type: "string" }] },
-                { forEachOrNull: "name", column: [{ name: "given", path: "given", type: "string" }] },
+                {
+                  forEachOrNull: "name",
+                  column: [{ name: "given", path: "given", type: "string" }],
+                },
               ],
             },
           ],
@@ -8701,19 +9976,32 @@ export default suite.defineCase({
             ],
             contact: [
               { telecom: [{ value: "t1.c1.1", system: "pager" }] },
-              { telecom: [{ value: "t1.c2.1", system: "url" }, { value: "t1.c2.2", system: "sms" }] },
+              {
+                telecom: [
+                  { value: "t1.c2.1", system: "url" },
+                  { value: "t1.c2.2", system: "sms" },
+                ],
+              },
             ],
           },
           {
             resourceType: "Patient",
             id: "pt2",
-            telecom: [{ value: "t2.1", system: "phone" }, { value: "t2.2", system: "fax" }],
+            telecom: [
+              { value: "t2.1", system: "phone" },
+              { value: "t2.2", system: "fax" },
+            ],
           },
           {
             resourceType: "Patient",
             id: "pt3",
             contact: [
-              { telecom: [{ value: "t3.c1.1", system: "email" }, { value: "t3.c1.2", system: "pager" }] },
+              {
+                telecom: [
+                  { value: "t3.c1.1", system: "email" },
+                  { value: "t3.c1.2", system: "pager" },
+                ],
+              },
               { telecom: [{ value: "t3.c2.1", system: "sms" }] },
             ],
           },
@@ -8724,12 +10012,14 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { given: null, id: "pt1" },
-          { given: null, id: "pt2" },
-          { given: null, id: "pt3" },
-          { given: null, id: "pt4" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { given: null, id: "pt1" },
+            { given: null, id: "pt2" },
+            { given: null, id: "pt3" },
+            { given: null, id: "pt4" },
+          ]),
+        );
       },
     },
     "union.nested": {
@@ -8749,7 +10039,10 @@ export default suite.defineCase({
                 { forEach: "telecom[0]", column: [{ name: "tel", path: "value", type: "string" }] },
                 {
                   unionAll: [
-                    { forEach: "telecom[0]", column: [{ name: "tel", path: "value", type: "string" }] },
+                    {
+                      forEach: "telecom[0]",
+                      column: [{ name: "tel", path: "value", type: "string" }],
+                    },
                     {
                       forEach: "contact.telecom[0]",
                       column: [{ name: "tel", path: "value", type: "string" }],
@@ -8771,19 +10064,32 @@ export default suite.defineCase({
             ],
             contact: [
               { telecom: [{ value: "t1.c1.1", system: "pager" }] },
-              { telecom: [{ value: "t1.c2.1", system: "url" }, { value: "t1.c2.2", system: "sms" }] },
+              {
+                telecom: [
+                  { value: "t1.c2.1", system: "url" },
+                  { value: "t1.c2.2", system: "sms" },
+                ],
+              },
             ],
           },
           {
             resourceType: "Patient",
             id: "pt2",
-            telecom: [{ value: "t2.1", system: "phone" }, { value: "t2.2", system: "fax" }],
+            telecom: [
+              { value: "t2.1", system: "phone" },
+              { value: "t2.2", system: "fax" },
+            ],
           },
           {
             resourceType: "Patient",
             id: "pt3",
             contact: [
-              { telecom: [{ value: "t3.c1.1", system: "email" }, { value: "t3.c1.2", system: "pager" }] },
+              {
+                telecom: [
+                  { value: "t3.c1.1", system: "email" },
+                  { value: "t3.c1.2", system: "pager" },
+                ],
+              },
               { telecom: [{ value: "t3.c2.1", system: "sms" }] },
             ],
           },
@@ -8794,14 +10100,16 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", tel: "t1.1" },
-          { id: "pt1", tel: "t1.1" },
-          { id: "pt1", tel: "t1.c1.1" },
-          { id: "pt2", tel: "t2.1" },
-          { id: "pt2", tel: "t2.1" },
-          { id: "pt3", tel: "t3.c1.1" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", tel: "t1.1" },
+            { id: "pt1", tel: "t1.1" },
+            { id: "pt1", tel: "t1.c1.1" },
+            { id: "pt2", tel: "t2.1" },
+            { id: "pt2", tel: "t2.1" },
+            { id: "pt3", tel: "t3.c1.1" },
+          ]),
+        );
       },
     },
     "union.one-empty-operand": {
@@ -8847,19 +10155,32 @@ export default suite.defineCase({
             ],
             contact: [
               { telecom: [{ value: "t1.c1.1", system: "pager" }] },
-              { telecom: [{ value: "t1.c2.1", system: "url" }, { value: "t1.c2.2", system: "sms" }] },
+              {
+                telecom: [
+                  { value: "t1.c2.1", system: "url" },
+                  { value: "t1.c2.2", system: "sms" },
+                ],
+              },
             ],
           },
           {
             resourceType: "Patient",
             id: "pt2",
-            telecom: [{ value: "t2.1", system: "phone" }, { value: "t2.2", system: "fax" }],
+            telecom: [
+              { value: "t2.1", system: "phone" },
+              { value: "t2.2", system: "fax" },
+            ],
           },
           {
             resourceType: "Patient",
             id: "pt3",
             contact: [
-              { telecom: [{ value: "t3.c1.1", system: "email" }, { value: "t3.c1.2", system: "pager" }] },
+              {
+                telecom: [
+                  { value: "t3.c1.1", system: "email" },
+                  { value: "t3.c1.2", system: "pager" },
+                ],
+              },
               { telecom: [{ value: "t3.c2.1", system: "sms" }] },
             ],
           },
@@ -8870,14 +10191,16 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([
-          { id: "pt1", sys: "pager", tel: "t1.c1.1" },
-          { id: "pt1", sys: "url", tel: "t1.c2.1" },
-          { id: "pt1", sys: "sms", tel: "t1.c2.2" },
-          { id: "pt3", sys: "email", tel: "t3.c1.1" },
-          { id: "pt3", sys: "pager", tel: "t3.c1.2" },
-          { id: "pt3", sys: "sms", tel: "t3.c2.1" },
-        ]));
+        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(
+          ctx.fns.canon([
+            { id: "pt1", sys: "pager", tel: "t1.c1.1" },
+            { id: "pt1", sys: "url", tel: "t1.c2.1" },
+            { id: "pt1", sys: "sms", tel: "t1.c2.2" },
+            { id: "pt3", sys: "email", tel: "t3.c1.1" },
+            { id: "pt3", sys: "pager", tel: "t3.c1.2" },
+            { id: "pt3", sys: "sms", tel: "t3.c2.1" },
+          ]),
+        );
       },
     },
     "union.column-mismatch": {
@@ -8893,8 +10216,18 @@ export default suite.defineCase({
           select: [
             {
               unionAll: [
-                { column: [{ name: "a", path: "id", type: "id" }, { name: "b", path: "id", type: "id" }] },
-                { column: [{ name: "a", path: "id", type: "id" }, { name: "c", path: "id", type: "id" }] },
+                {
+                  column: [
+                    { name: "a", path: "id", type: "id" },
+                    { name: "b", path: "id", type: "id" },
+                  ],
+                },
+                {
+                  column: [
+                    { name: "a", path: "id", type: "id" },
+                    { name: "c", path: "id", type: "id" },
+                  ],
+                },
               ],
             },
           ],
@@ -8910,19 +10243,32 @@ export default suite.defineCase({
             ],
             contact: [
               { telecom: [{ value: "t1.c1.1", system: "pager" }] },
-              { telecom: [{ value: "t1.c2.1", system: "url" }, { value: "t1.c2.2", system: "sms" }] },
+              {
+                telecom: [
+                  { value: "t1.c2.1", system: "url" },
+                  { value: "t1.c2.2", system: "sms" },
+                ],
+              },
             ],
           },
           {
             resourceType: "Patient",
             id: "pt2",
-            telecom: [{ value: "t2.1", system: "phone" }, { value: "t2.2", system: "fax" }],
+            telecom: [
+              { value: "t2.1", system: "phone" },
+              { value: "t2.2", system: "fax" },
+            ],
           },
           {
             resourceType: "Patient",
             id: "pt3",
             contact: [
-              { telecom: [{ value: "t3.c1.1", system: "email" }, { value: "t3.c1.2", system: "pager" }] },
+              {
+                telecom: [
+                  { value: "t3.c1.1", system: "email" },
+                  { value: "t3.c1.2", system: "pager" },
+                ],
+              },
               { telecom: [{ value: "t3.c2.1", system: "sms" }] },
             ],
           },
@@ -8948,8 +10294,18 @@ export default suite.defineCase({
           select: [
             {
               unionAll: [
-                { column: [{ name: "a", path: "id", type: "id" }, { name: "b", path: "id", type: "id" }] },
-                { column: [{ name: "b", path: "id", type: "id" }, { name: "a", path: "id", type: "id" }] },
+                {
+                  column: [
+                    { name: "a", path: "id", type: "id" },
+                    { name: "b", path: "id", type: "id" },
+                  ],
+                },
+                {
+                  column: [
+                    { name: "b", path: "id", type: "id" },
+                    { name: "a", path: "id", type: "id" },
+                  ],
+                },
               ],
             },
           ],
@@ -8965,19 +10321,32 @@ export default suite.defineCase({
             ],
             contact: [
               { telecom: [{ value: "t1.c1.1", system: "pager" }] },
-              { telecom: [{ value: "t1.c2.1", system: "url" }, { value: "t1.c2.2", system: "sms" }] },
+              {
+                telecom: [
+                  { value: "t1.c2.1", system: "url" },
+                  { value: "t1.c2.2", system: "sms" },
+                ],
+              },
             ],
           },
           {
             resourceType: "Patient",
             id: "pt2",
-            telecom: [{ value: "t2.1", system: "phone" }, { value: "t2.2", system: "fax" }],
+            telecom: [
+              { value: "t2.1", system: "phone" },
+              { value: "t2.2", system: "fax" },
+            ],
           },
           {
             resourceType: "Patient",
             id: "pt3",
             contact: [
-              { telecom: [{ value: "t3.c1.1", system: "email" }, { value: "t3.c1.2", system: "pager" }] },
+              {
+                telecom: [
+                  { value: "t3.c1.1", system: "email" },
+                  { value: "t3.c1.2", system: "pager" },
+                ],
+              },
               { telecom: [{ value: "t3.c2.1", system: "sms" }] },
             ],
           },
@@ -9037,7 +10406,12 @@ export default suite.defineCase({
       features: ["op:sql-run or viewRun"],
       readOnly: true,
       data: {
-        view: { resourceType: "ViewDefinition", status: "active", resource: "Patient", select: [{ forEach: "@@" }] },
+        view: {
+          resourceType: "ViewDefinition",
+          status: "active",
+          resource: "Patient",
+          select: [{ forEach: "@@" }],
+        },
         resources: [
           { resourceType: "Patient", name: [{ family: "F1.1" }], id: "pt1" },
           { resourceType: "Patient", id: "pt2" },
@@ -9055,7 +10429,12 @@ export default suite.defineCase({
       features: ["op:sql-run or viewRun"],
       readOnly: true,
       data: {
-        view: { resourceType: "ViewDefinition", status: "active", resource: "Patient", select: [{ forEach: 1 }] },
+        view: {
+          resourceType: "ViewDefinition",
+          status: "active",
+          resource: "Patient",
+          select: [{ forEach: 1 }],
+        },
         resources: [
           { resourceType: "Patient", name: [{ family: "F1.1" }], id: "pt1" },
           { resourceType: "Patient", id: "pt2" },
@@ -9114,7 +10493,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "pt1" }, { id: "pt2" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "pt1" }, { id: "pt2" }]));
       },
     },
     "view_resource.only-obs": {
@@ -9139,7 +10520,9 @@ export default suite.defineCase({
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "ob1" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "ob1" }]));
       },
     },
     "view_resource.resource-not-specified": {
@@ -9182,16 +10565,34 @@ export default suite.defineCase({
         resources: [
           { resourceType: "Patient", id: "p1", name: [{ use: "official", family: "f1" }] },
           { resourceType: "Patient", id: "p2", name: [{ use: "nickname", family: "f2" }] },
-          { resourceType: "Patient", id: "p3", name: [{ use: "nickname", given: ["g3"], family: "f3" }] },
-          { resourceType: "Observation", id: "o1", status: "final", code: { text: "code" }, valueInteger: 12 },
-          { resourceType: "Observation", id: "o2", status: "final", code: { text: "code" }, valueInteger: 10 },
+          {
+            resourceType: "Patient",
+            id: "p3",
+            name: [{ use: "nickname", given: ["g3"], family: "f3" }],
+          },
+          {
+            resourceType: "Observation",
+            id: "o1",
+            status: "final",
+            code: { text: "code" },
+            valueInteger: 12,
+          },
+          {
+            resourceType: "Observation",
+            id: "o2",
+            status: "final",
+            code: { text: "code" },
+            valueInteger: 10,
+          },
         ],
       },
       test: async ctx => {
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "p1" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "p1" }]));
       },
     },
     "where.where-path-with-no-results": {
@@ -9210,9 +10611,25 @@ export default suite.defineCase({
         resources: [
           { resourceType: "Patient", id: "p1", name: [{ use: "official", family: "f1" }] },
           { resourceType: "Patient", id: "p2", name: [{ use: "nickname", family: "f2" }] },
-          { resourceType: "Patient", id: "p3", name: [{ use: "nickname", given: ["g3"], family: "f3" }] },
-          { resourceType: "Observation", id: "o1", status: "final", code: { text: "code" }, valueInteger: 12 },
-          { resourceType: "Observation", id: "o2", status: "final", code: { text: "code" }, valueInteger: 10 },
+          {
+            resourceType: "Patient",
+            id: "p3",
+            name: [{ use: "nickname", given: ["g3"], family: "f3" }],
+          },
+          {
+            resourceType: "Observation",
+            id: "o1",
+            status: "final",
+            code: { text: "code" },
+            valueInteger: 12,
+          },
+          {
+            resourceType: "Observation",
+            id: "o2",
+            status: "final",
+            code: { text: "code" },
+            valueInteger: 10,
+          },
         ],
       },
       test: async ctx => {
@@ -9238,16 +10655,34 @@ export default suite.defineCase({
         resources: [
           { resourceType: "Patient", id: "p1", name: [{ use: "official", family: "f1" }] },
           { resourceType: "Patient", id: "p2", name: [{ use: "nickname", family: "f2" }] },
-          { resourceType: "Patient", id: "p3", name: [{ use: "nickname", given: ["g3"], family: "f3" }] },
-          { resourceType: "Observation", id: "o1", status: "final", code: { text: "code" }, valueInteger: 12 },
-          { resourceType: "Observation", id: "o2", status: "final", code: { text: "code" }, valueInteger: 10 },
+          {
+            resourceType: "Patient",
+            id: "p3",
+            name: [{ use: "nickname", given: ["g3"], family: "f3" }],
+          },
+          {
+            resourceType: "Observation",
+            id: "o1",
+            status: "final",
+            code: { text: "code" },
+            valueInteger: 12,
+          },
+          {
+            resourceType: "Observation",
+            id: "o2",
+            status: "final",
+            code: { text: "code" },
+            valueInteger: 10,
+          },
         ],
       },
       test: async ctx => {
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "o1" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "o1" }]));
       },
     },
     "where.where-path-with-less-than-inequality": {
@@ -9266,16 +10701,34 @@ export default suite.defineCase({
         resources: [
           { resourceType: "Patient", id: "p1", name: [{ use: "official", family: "f1" }] },
           { resourceType: "Patient", id: "p2", name: [{ use: "nickname", family: "f2" }] },
-          { resourceType: "Patient", id: "p3", name: [{ use: "nickname", given: ["g3"], family: "f3" }] },
-          { resourceType: "Observation", id: "o1", status: "final", code: { text: "code" }, valueInteger: 12 },
-          { resourceType: "Observation", id: "o2", status: "final", code: { text: "code" }, valueInteger: 10 },
+          {
+            resourceType: "Patient",
+            id: "p3",
+            name: [{ use: "nickname", given: ["g3"], family: "f3" }],
+          },
+          {
+            resourceType: "Observation",
+            id: "o1",
+            status: "final",
+            code: { text: "code" },
+            valueInteger: 12,
+          },
+          {
+            resourceType: "Observation",
+            id: "o2",
+            status: "final",
+            code: { text: "code" },
+            valueInteger: 10,
+          },
         ],
       },
       test: async ctx => {
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "o2" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "o2" }]));
       },
     },
     "where.multiple-where-paths": {
@@ -9289,21 +10742,42 @@ export default suite.defineCase({
           status: "active",
           resource: "Patient",
           select: [{ column: [{ path: "id", name: "id", type: "id" }] }],
-          where: [{ path: "name.where(use = 'official').exists()" }, { path: "name.where(family = 'f1').exists()" }],
+          where: [
+            { path: "name.where(use = 'official').exists()" },
+            { path: "name.where(family = 'f1').exists()" },
+          ],
         },
         resources: [
           { resourceType: "Patient", id: "p1", name: [{ use: "official", family: "f1" }] },
           { resourceType: "Patient", id: "p2", name: [{ use: "nickname", family: "f2" }] },
-          { resourceType: "Patient", id: "p3", name: [{ use: "nickname", given: ["g3"], family: "f3" }] },
-          { resourceType: "Observation", id: "o1", status: "final", code: { text: "code" }, valueInteger: 12 },
-          { resourceType: "Observation", id: "o2", status: "final", code: { text: "code" }, valueInteger: 10 },
+          {
+            resourceType: "Patient",
+            id: "p3",
+            name: [{ use: "nickname", given: ["g3"], family: "f3" }],
+          },
+          {
+            resourceType: "Observation",
+            id: "o1",
+            status: "final",
+            code: { text: "code" },
+            valueInteger: 12,
+          },
+          {
+            resourceType: "Observation",
+            id: "o2",
+            status: "final",
+            code: { text: "code" },
+            valueInteger: 10,
+          },
         ],
       },
       test: async ctx => {
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "p1" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "p1" }]));
       },
     },
     "where.where-path-with-an-and-connector": {
@@ -9322,16 +10796,34 @@ export default suite.defineCase({
         resources: [
           { resourceType: "Patient", id: "p1", name: [{ use: "official", family: "f1" }] },
           { resourceType: "Patient", id: "p2", name: [{ use: "nickname", family: "f2" }] },
-          { resourceType: "Patient", id: "p3", name: [{ use: "nickname", given: ["g3"], family: "f3" }] },
-          { resourceType: "Observation", id: "o1", status: "final", code: { text: "code" }, valueInteger: 12 },
-          { resourceType: "Observation", id: "o2", status: "final", code: { text: "code" }, valueInteger: 10 },
+          {
+            resourceType: "Patient",
+            id: "p3",
+            name: [{ use: "nickname", given: ["g3"], family: "f3" }],
+          },
+          {
+            resourceType: "Observation",
+            id: "o1",
+            status: "final",
+            code: { text: "code" },
+            valueInteger: 12,
+          },
+          {
+            resourceType: "Observation",
+            id: "o2",
+            status: "final",
+            code: { text: "code" },
+            valueInteger: 10,
+          },
         ],
       },
       test: async ctx => {
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "p1" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "p1" }]));
       },
     },
     "where.where-path-with-an-or-connector": {
@@ -9350,16 +10842,34 @@ export default suite.defineCase({
         resources: [
           { resourceType: "Patient", id: "p1", name: [{ use: "official", family: "f1" }] },
           { resourceType: "Patient", id: "p2", name: [{ use: "nickname", family: "f2" }] },
-          { resourceType: "Patient", id: "p3", name: [{ use: "nickname", given: ["g3"], family: "f3" }] },
-          { resourceType: "Observation", id: "o1", status: "final", code: { text: "code" }, valueInteger: 12 },
-          { resourceType: "Observation", id: "o2", status: "final", code: { text: "code" }, valueInteger: 10 },
+          {
+            resourceType: "Patient",
+            id: "p3",
+            name: [{ use: "nickname", given: ["g3"], family: "f3" }],
+          },
+          {
+            resourceType: "Observation",
+            id: "o1",
+            status: "final",
+            code: { text: "code" },
+            valueInteger: 12,
+          },
+          {
+            resourceType: "Observation",
+            id: "o2",
+            status: "final",
+            code: { text: "code" },
+            valueInteger: 10,
+          },
         ],
       },
       test: async ctx => {
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "p1" }, { id: "p2" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "p1" }, { id: "p2" }]));
       },
     },
     "where.where-path-that-evaluates-to-true-when-empty": {
@@ -9378,16 +10888,34 @@ export default suite.defineCase({
         resources: [
           { resourceType: "Patient", id: "p1", name: [{ use: "official", family: "f1" }] },
           { resourceType: "Patient", id: "p2", name: [{ use: "nickname", family: "f2" }] },
-          { resourceType: "Patient", id: "p3", name: [{ use: "nickname", given: ["g3"], family: "f3" }] },
-          { resourceType: "Observation", id: "o1", status: "final", code: { text: "code" }, valueInteger: 12 },
-          { resourceType: "Observation", id: "o2", status: "final", code: { text: "code" }, valueInteger: 10 },
+          {
+            resourceType: "Patient",
+            id: "p3",
+            name: [{ use: "nickname", given: ["g3"], family: "f3" }],
+          },
+          {
+            resourceType: "Observation",
+            id: "o1",
+            status: "final",
+            code: { text: "code" },
+            valueInteger: 12,
+          },
+          {
+            resourceType: "Observation",
+            id: "o2",
+            status: "final",
+            code: { text: "code" },
+            valueInteger: 10,
+          },
         ],
       },
       test: async ctx => {
         const { view, resources } = ctx.test.data;
         const res = await ctx.fns.runView(view, resources, "json");
         ctx.expect(res.status, res.text.slice(0, 500)).toBe(200);
-        ctx.expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text)))).toEqual(ctx.fns.canon([{ id: "p1" }, { id: "p3" }]));
+        ctx
+          .expect(ctx.fns.canon(ctx.fns.rows(ctx.fns.json(res.text))))
+          .toEqual(ctx.fns.canon([{ id: "p1" }, { id: "p3" }]));
       },
     },
   },

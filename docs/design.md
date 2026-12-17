@@ -521,7 +521,10 @@ Code: `src/requirements.ts`, `src/caps.ts` (tests: `src/caps.test.ts`).
 "run-reference": {
   title: "[run-1] subjectReference over GET runs a stored ViewDefinition",
   test: async ctx => {
-    const r = await ctx.fns.get("$sql-run", { subjectReference: "ViewDefinition/ftsof-patients", _format: "json" });
+    const r = await ctx.fns.get({
+      path: "$sql-run",
+      query: { subjectReference: "ViewDefinition/ftsof-patients", _format: "json" },
+    });
     ctx.match(r, {
       status: 200,
       body: ctx.is.unordered([

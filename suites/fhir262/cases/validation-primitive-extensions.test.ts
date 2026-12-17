@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { connection } from "../../../lib/fhir262";
 
-
 async function validatePatient(body: object) {
   return connection.rest.operation("Patient", "$validate", {
     resourceType: "Patient",
