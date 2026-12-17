@@ -102,7 +102,7 @@ export default suite.defineCase({
    every test out in full: no `cases()`, no tables of rows, no loops that make tests. When many tests differ only in data,
    generate the case file (every test still written out in it). Bump `version` in `package.json` when tests change.
    See **Readable tests** below.
-3. **Isolate data.** Disposable servers, lazy fixtures for shared setup, fresh `ctx.gen` data for tests that write
+3. **Isolate data.** Disposable servers, setup inside the test that needs it (fixtures only for large shared data), fresh `ctx.gen` data for tests that write
    (`ctx.gen.patient({ birthDate: "1950-01-01" })` — overrides replace whole fields; nothing is validated).
    Mark `readOnly: true` only when the test's own requests are safe. Fixture imports can overwrite ids; cleanup
    deletes, it does not restore.
@@ -124,6 +124,10 @@ expected answer. Repeating data between tests is fine; indirection is not.
 - **Inline the request and the expected values.** Put the resources, the view, the query and the expected rows
   right in the call and in `ctx.match`, even when a neighbouring test has the same ones. Do not move them into
   `data` or a constant just to share them. `data` + `ctx.test.data` is only for a generated case file.
+- **Inline setup.** A test creates what it needs in its own body: the `ctx.fns.post` / `put` / `delete` calls
+  with the resources written out at the top of the test, ids from `ctx.gen.uid()` or fixed ones, then the request
+  under test and one `ctx.match`. Fixtures only for large shared data (an import of many resources). A test that
+  writes its own setup is not `readOnly`.
 - **Requests as over the wire.** Method, path, query, headers and body stay visible in the test. The SDK's
   `rest` helpers do that: `ctx.fns.get(path, query?, headers?)`, `post(path, body, headers?)`,
   `put(path, body, headers?)`, `patch(path, body, headers?)`, `delete(path, headers?)` —
