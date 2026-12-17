@@ -126,7 +126,14 @@ export default async function (ctx: Context, _session: Session | null, opts: { m
             skip: `<span class="text-ink-subtle">–</span>`,
         };
         const out: string[] = [];
-        for (const t of plan) {
+        // tests in the order of the spec: by the first [x.y.z] section number of the title; tests without one keep file order, last
+        const num = (t: { title: string }) => /^\[(\d+(?:\.\d+)*)\]/.exec(t.title)?.[1]?.split(".").map(Number);
+        const bySpec = plan.map((t, i) => ({ t, i, n: num(t) })).sort((a, b) => {
+            if (!a.n || !b.n) return a.n ? -1 : b.n ? 1 : a.i - b.i;
+            for (let k = 0; k < Math.max(a.n.length, b.n.length); k++) { const d = (a.n[k] ?? -1) - (b.n[k] ?? -1); if (d) return d; }
+            return a.i - b.i;
+        }).map(x => x.t);
+        for (const t of bySpec) {
             const m = /^((?:\[[^\]]+\]\s*)+)(.*)$/.exec(t.title);
             const section = m ? [...m[1]!.matchAll(/\[([^\]]+)\]/g)].map(x => x[1]).join(" ") : "";
             const title = m ? m[2] : t.title;
